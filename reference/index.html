@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.7.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -36,6 +36,7 @@
     <li><a class="dropdown-item" href="../articles/stability.html">Stability, deprecation and the contract</a></li>
     <li><a class="dropdown-item" href="../articles/control-charts.html">Control charts are changepoint detectors</a></li>
     <li><a class="dropdown-item" href="../articles/beyond-detection.html">Beyond the location: which, how sure, and what if</a></li>
+    <li><a class="dropdown-item" href="../articles/panels-regimes.html">Panels and regimes: many series, and series that come back</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">News</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><a class="external-link nav-link" href="https://github.com/PursuitOfDataScience/ggchangepoint" aria-label="GitHub repository"><span class="fa fa-github fa-lg"></span></a></li>
@@ -230,6 +231,13 @@
 
         <dt>
 
+          <code><a href="gfpop_wrapper.html">gfpop_wrapper()</a></code>
+
+        </dt>
+        <dd>gfpop wrapper: optimal partitioning under a graph of allowed changes</dd>
+
+        <dt>
+
           <code><a href="wbs_wrapper.html">wbs_wrapper()</a></code>
 
         </dt>
@@ -357,6 +365,36 @@
 
         </dt>
         <dd>Which of many series changed? Screening with error control across the panel</dd>
+      </dl></div><div class="section level2">
+      <h2 id="panels-and-regimes">Panels and regimes<a class="anchor" aria-label="anchor" href="#panels-and-regimes"></a></h2>
+
+      <div class="section-desc"><p>Many related series: the changes they share, found from all of them at once, and which series carry each. Recurring regimes in a segmentation, and a hidden Markov model’s states as a result.</p></div>
+
+      <dl></dl></div><div class="section level2">
+
+
+
+
+      <dl><dt>
+
+          <code><a href="cpt_panel.html">cpt_panel()</a></code> <code><a href="cpt_panel.html">print(<i>&lt;ggcpt_panel&gt;</i>)</a></code> <code><a href="cpt_panel.html">tidy(<i>&lt;ggcpt_panel&gt;</i>)</a></code> <code><a href="cpt_panel.html">glance(<i>&lt;ggcpt_panel&gt;</i>)</a></code> <code><a href="cpt_panel.html">autoplot(<i>&lt;ggcpt_panel&gt;</i>)</a></code>
+
+        </dt>
+        <dd>Changepoints in a panel of related series: shared, partly shared, or not</dd>
+
+        <dt>
+
+          <code><a href="cpt_regimes.html">cpt_regimes()</a></code> <code><a href="cpt_regimes.html">print(<i>&lt;ggcpt_regimes&gt;</i>)</a></code> <code><a href="cpt_regimes.html">tidy(<i>&lt;ggcpt_regimes&gt;</i>)</a></code> <code><a href="cpt_regimes.html">glance(<i>&lt;ggcpt_regimes&gt;</i>)</a></code> <code><a href="cpt_regimes.html">augment(<i>&lt;ggcpt_regimes&gt;</i>)</a></code> <code><a href="cpt_regimes.html">autoplot(<i>&lt;ggcpt_regimes&gt;</i>)</a></code>
+
+        </dt>
+        <dd>Recurring regimes: which segments are the same state, returned to</dd>
+
+        <dt>
+
+          <code><a href="cpt_from_states.html">cpt_from_states()</a></code>
+
+        </dt>
+        <dd>Turn a state sequence into a changepoint result</dd>
       </dl></div><div class="section level2">
       <h2 id="effects-dates-and-empty-answers">Effects, dates and empty answers<a class="anchor" aria-label="anchor" href="#effects-dates-and-empty-answers"></a></h2>
 
@@ -847,6 +885,13 @@
 
         </dt>
         <dd>fastcpd wrapper: fast changepoint detection via sequential gradient descent</dd>
+
+        <dt>
+
+          <code><a href="ga_wrapper.html">ga_wrapper()</a></code>
+
+        </dt>
+        <dd>Genetic-algorithm wrapper: mean changes under autocorrelated errors</dd>
       </dl></div><div class="section level2">
       <h2 id="multivariate-and-high-dimensional-wrappers">Multivariate and high-dimensional wrappers<a class="anchor" aria-label="anchor" href="#multivariate-and-high-dimensional-wrappers"></a></h2>
 
@@ -1111,7 +1156,7 @@
 
         <dt>
 
-          <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_selection&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_stability&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_sensitivity&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_influence&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_batch&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_benchmark&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_consensus&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_monitor&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_delay&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_path&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_power&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_effect&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_robustness&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_recommendation&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_events&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_label_curve&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_attribution&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_coverage&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_counterfactual&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_abruptness&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_screen&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_k_weights&gt;</i>)</a></code>
+          <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_selection&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_stability&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_sensitivity&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_influence&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_batch&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_benchmark&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_consensus&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_monitor&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_delay&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_path&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_power&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_effect&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_robustness&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_recommendation&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_events&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_label_curve&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_attribution&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_coverage&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_counterfactual&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_abruptness&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_screen&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_k_weights&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_panel&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_regimes&gt;</i>)</a></code>
 
         </dt>
         <dd>Base plot() methods for ggchangepoint result objects</dd>

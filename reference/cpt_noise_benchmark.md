@@ -65,7 +65,7 @@ Other measurement tables:
 ``` r
 ar <- subset(cpt_noise_benchmark, regime == "ar1")
 ar[order(ar$fp), c("call", "hits", "fp")]
-#> # A tibble: 43 × 3
+#> # A tibble: 46 × 3
 #>    call                                                    hits    fp
 #>    <chr>                                                  <dbl> <dbl>
 #>  1 "cpt_detect(x, method = \"fastcpd\", family = \"ar\")"   0.2   0  
@@ -74,9 +74,9 @@ ar[order(ar$fp), c("call", "hits", "fp")]
 #>  4 "cpt_detect(x, method = \"pettitt\")"                    0.8   0.2
 #>  5 "cpt_detect(x, method = \"buishand\")"                   0.7   0.3
 #>  6 "cpt_detect(x, method = \"decafs\")"                     0.5   0.3
-#>  7 "cpt_detect(x, method = \"kcp\")"                        1.9   0.3
-#>  8 "cpt_detect(x, method = \"amoc\")"                       0.6   0.4
-#>  9 "cpt_detect(x, method = \"envcpt\")"                     0.4   0.4
-#> 10 "cpt_detect(x, method = \"snht\")"                       0.6   0.4
-#> # ℹ 33 more rows
+#>  7 "cpt_detect(x, method = \"ga\")"                         1.2   0.3
+#>  8 "cpt_detect(x, method = \"kcp\")"                        1.9   0.3
+#>  9 "cpt_detect(x, method = \"amoc\")"                       0.6   0.4
+#> 10 "cpt_detect(x, method = \"envcpt\")"                     0.4   0.4
+#> # ℹ 36 more rows
 ```

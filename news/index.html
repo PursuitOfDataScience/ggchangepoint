@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.7.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -36,6 +36,7 @@
     <li><a class="dropdown-item" href="../articles/stability.html">Stability, deprecation and the contract</a></li>
     <li><a class="dropdown-item" href="../articles/control-charts.html">Control charts are changepoint detectors</a></li>
     <li><a class="dropdown-item" href="../articles/beyond-detection.html">Beyond the location: which, how sure, and what if</a></li>
+    <li><a class="dropdown-item" href="../articles/panels-regimes.html">Panels and regimes: many series, and series that come back</a></li>
   </ul></li>
 <li class="active nav-item"><a class="nav-link" href="../news/index.html">News</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><a class="external-link nav-link" href="https://github.com/PursuitOfDataScience/ggchangepoint" aria-label="GitHub repository"><span class="fa fa-github fa-lg"></span></a></li>
@@ -50,6 +51,49 @@
       <small>Source: <a href="https://github.com/PursuitOfDataScience/ggchangepoint/blob/master/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.8.0" id="ggchangepoint-080">ggchangepoint 0.8.0<a class="anchor" aria-label="anchor" href="#ggchangepoint-080"></a></h2>
+<p>Panels and regimes. Two situations a single segmentation does not fit: many related series, where the question is whether they changed together and which of them did, and a series that changes and comes back, where the question is which of its segments are the same state. Each has a function, and the panel’s statistical promises (its false positive rate, the level of its support tests, their false discovery rate) were measured before they shipped. Two engines join the dispatcher, which reaches 53 wired methods: <code>gfpop</code>, optimal partitioning under constraints on the changes, and <code>ga</code>, a genetic search for mean changes under autocorrelated errors.</p>
+<div class="section level3">
+<h3 id="changes-to-results-0-8-0">Changes to results<a class="anchor" aria-label="anchor" href="#changes-to-results-0-8-0"></a></h3>
+<ul><li>
+<code>cpt_detect(x, method = "gfpop")</code> runs: gfpop is back on CRAN (1.1.2) and is wired, so the <code>"planned"</code> row of <code><a href="../reference/cpt_methods.html">cpt_methods()</a></code> became an <code>"available"</code> one. Four rows are planned now. <code>sbs</code>’s <code>target_release</code> is <code>"0.9.0"</code> rather than <code>"when on CRAN"</code>: hdbinseg is on CRAN again but requires R 4.5 or later.</li>
+<li>
+<code><a href="../reference/cpt_recommend.html">cpt_recommend()</a></code> ranks the engines this release measured (<code>capa</code>, which 0.7.0 shipped unmeasured, <code>gfpop</code> and <code>ga</code>): for autocorrelated noise <code>ga</code> now comes second, after <code>kcp</code>, and fifth for heteroscedastic noise. The rankings for independent and heavy-tailed noise are unchanged.</li>
+<li>
+<code><a href="../reference/cpt_install_engines.html">cpt_install_engines()</a></code> and the advice in a missing-engine error install fpop from the package website’s repository, which serves the release every CI run tests, instead of R-Forge. <code>Additional_repositories</code> lists that repository only: CRAN’s check of 0.7.0 on r-devel-linux-x86_64-debian-clang reported “Additional repositories with no packages: <a href="https://R-Forge.R-project.org" class="external-link uri">https://R-Forge.R-project.org</a>”, as 0.5.0’s debian-gcc check had, because R-Forge did not answer when the check ran.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="panels-of-related-series-0-8-0">Panels of related series<a class="anchor" aria-label="anchor" href="#panels-of-related-series-0-8-0"></a></h3>
+<ul><li>New <code><a href="../reference/cpt_panel.html">cpt_panel()</a></code>: changepoints across a panel of related series (a wide matrix, a list, or a long, grouped or keyed frame). <code>pooling = "common"</code> finds the changes the series share from all of them at once: an exact penalised search (optimal partitioning with PELT pruning) over the sum of the series’ costs, computed on each series’ normal scores, which have exactly unit variance, so no noise scale is estimated and the penalty (the Laurent-Massart chi-square bound, close to the MBIC for one series) holds whatever the series’ level, scale or distribution. Each series is then tested at each common changepoint with a Wilcoxon rank-sum test at a location the <em>other</em> series chose, and the p-values of a changepoint are adjusted across the series (Benjamini-Hochberg by default), so the answer names the series that moved. <code>pooling = "partial"</code> (the default) also searches each series for changes of its own around the common ones it supports, and <code>pooling = "none"</code> segments every series alone and lines their answers up. <code><a href="https://ggplot2.tidyverse.org/reference/autoplot.html" class="external-link">autoplot()</a></code> draws the panel as a raster with the common changepoints ruled across it, or the support map (<code>type = "support"</code>), or small multiples.</li>
+<li>Measured: on panels of pure noise (1 to 1,000 series of 30 to 500 observations, Gaussian, heavy-tailed or Poisson), at most 5.3% reported a common changepoint. A common shift of a quarter of a noise standard deviation after observation 100 of 200 was found in 81% of panels of 20 series and 99.5% of panels of 100, where the same series segmented one at a time found it 0.3% and 0.4% of the time. An unchanged series was rejected by the support test in 5.2% to 6.0% of tests at a nominal 5% in small panels where one other series had moved, and on panels of 40 series, half of them shifted by half a standard deviation, the false discovery rate of the support calls was 0.025 at 0.05.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="regimes-0-8-0">Regimes<a class="anchor" aria-label="anchor" href="#regimes-0-8-0"></a></h3>
+<ul><li>New <code><a href="../reference/cpt_regimes.html">cpt_regimes()</a></code>: which segments of a segmentation are the same regime, returned to. The segments are grouped by their level, their variance or both (exactly, by dynamic programming, for a univariate level or variance; by agglomeration otherwise), with the number of regimes chosen by BIC or AIC, and the moves between regimes are counted. On 400 series alternating between two levels over five segments, two regimes were chosen in 90% of series for levels one noise standard deviation apart and in 95% at 1.5.</li>
+<li>New <code><a href="../reference/cpt_from_states.html">cpt_from_states()</a></code>: a decoded state sequence (a hidden Markov or Markov-switching model’s, or a labelling of your own) as a <code>ggcpt</code> result, with a changepoint at every transition and the states as regimes, so the model can be scored, plotted and compared like a detector. A model fitted with depmixS4 is read directly, with the posterior probability of each segment’s state.</li>
+<li>The web article <em>Panels and regimes</em> works through both, including when a changepoint model is the wrong tool and a hidden Markov model is right.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="two-engines-0-8-0">Two engines<a class="anchor" aria-label="anchor" href="#two-engines-0-8-0"></a></h3>
+<ul><li>New method <code>gfpop</code> (<code><a href="../reference/gfpop_wrapper.html">gfpop_wrapper()</a></code>, from gfpop): exact optimal partitioning under a graph of allowed changes: every change upward (<code>graph = "isotonic"</code>), rises and falls alternating (<code>"updown"</code>), or no change smaller than <code>gap</code> (<code>"relevant"</code>), with the biweight loss (<code>robust_k</code>) so an outlier cannot buy a segment. The series is standardised by its noise level first, so the penalty, the gap and the loss threshold mean the same in any units, and the fitted signal is the engine’s constrained level. In the noise benchmark, <code>robust_k = 3</code> took its false changepoints per series from 2.9 to 0.1 under heavy-tailed noise and from 7.3 to 0.2 under heteroskedastic noise.</li>
+<li>New method <code>ga</code> (<code><a href="../reference/ga_wrapper.html">ga_wrapper()</a></code>, from changepointGA): a genetic search for the mean changes that minimise the BIC of a regression with AR(1) errors (or ARMA errors with orders chosen by the search; island model with <code>islands</code>), an objective the exact dynamic programmes cannot optimise. In the noise benchmark, under AR(1) noise at 0.7 it reported 0.3 false changepoints per series where the median of the other 37 engines was 3.1, at a cost: 8.4 seconds for 1,000 observations. Its <code>seed</code> is scoped to the call, unlike the engine’s own, which resets the caller’s random number stream.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="measured-not-asserted-0-8-0">Measured, not asserted<a class="anchor" aria-label="anchor" href="#measured-not-asserted-0-8-0"></a></h3>
+<ul><li>
+<code>cpt_calibration</code> gains two rows: the size of <code><a href="../reference/cpt_panel.html">cpt_panel()</a></code>’s support test and the false discovery rate of its support calls.</li>
+<li>The engine tables (<code>cpt_runtimes</code>, <code>cpt_invariances</code>, <code>cpt_noise_benchmark</code>, <code>cpt_data_types</code>, <code>cpt_null_sizes</code>) gain rows for <code>capa</code>, which 0.7.0 shipped unmeasured, and for <code>gfpop</code> and <code>ga</code>, so <code><a href="../reference/cpt_recommend.html">cpt_recommend()</a></code> scores all three from measurements.</li>
+<li>
+<code>data-raw/panel_measurements.R</code> reproduces every number <code><a href="../reference/cpt_panel.html">?cpt_panel</a></code> and <code><a href="../reference/cpt_regimes.html">?cpt_regimes</a></code> quote.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="smaller-changes-0-8-0">Smaller changes<a class="anchor" aria-label="anchor" href="#smaller-changes-0-8-0"></a></h3>
+<ul><li>The vignettes’ gfpop reference pointed at a different paper in the Journal of Statistical Software; it now cites Runge et al. (2023).</li>
+<li>The 0.7.0 signatures join the 0.5.0 and 0.6.0 ones in the stability test: every argument keeps its name and position.</li>
+<li>gfpop, changepointGA and depmixS4 join <code>Suggests</code>; <code><a href="../reference/cpt_install_engines.html">cpt_install_engines()</a></code> installs gfpop with <code>"core"</code> and changepointGA with <code>"regression"</code>.</li>
+</ul></div>
+</div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.7.0" id="ggchangepoint-070">ggchangepoint 0.7.0<a class="anchor" aria-label="anchor" href="#ggchangepoint-070"></a></h2><p class="text-muted">CRAN release: 2026-11-05</p>
 <p>The inferential release. A detection says where a series changed; the questions that follow are which coordinates changed, how sure the location is without a model, what the series would have done without the change, whether the change was abrupt at all, and which of many series changed. Each of those now has a function, and each function that makes a statistical promise ships with the measurement of that promise (<code>cpt_calibration</code>). <code><a href="../reference/cpt_detect.html">cpt_detect()</a></code> reaches 51 wired methods with CAPA, the first engine for changes that return to a baseline. 0.6.0 was tagged on GitHub and never released to CRAN, so this release carries its changes too (the 0.6.0 section below).</p>
@@ -697,7 +741,7 @@ as_ggcpt(c(50, 50), x)   -&gt;  1 changepoint at 50   (deduplicated)</code></pre
 <div class="section level4">
 <h4 id="testing-0-5-0">Testing<a class="anchor" aria-label="anchor" href="#testing-0-5-0"></a></h4>
 <ul><li>
-<strong>The tests CRAN runs now fit its time budget.</strong> The suite took 587s of win-builder’s 17-minute check of the first 0.5.0 submission, against a budget of about ten minutes for the whole check. Every test that took 0.2s or more under CRAN conditions, 201 of them, now starts with <code>skip_on_cran()</code>, and so does every test that runs <code>stepR</code>: its Monte Carlo critical values are recomputed in every check, because R.cache keeps out of the user’s cache under <code>R CMD check</code>, and once <code>tcltk</code> is loaded a fresh simulation costs 32s instead of 5s. The test step of <code>R CMD check</code> went from a median of 440s to 29s here, over six paired, interleaved runs (15.1 times faster, 95% CI 14.0 to 15.5, slowest pair 13.4). The skipped tests still run wherever <code>NOT_CRAN</code> is <code>"true"</code>: on every CI runner, on every push, and under <code>devtools::test()</code>.</li>
+<strong>The tests CRAN runs now fit its time budget.</strong> The suite took 587s of win-builder’s 17-minute check of the first 0.5.0 submission, against a budget of about ten minutes for the whole check. Every test that took 0.2s or more under CRAN conditions, 201 of them, now starts with <code>skip_on_cran()</code>, and so does every test that runs <code>stepR</code>: its Monte Carlo critical values are recomputed in every check, because R.cache keeps out of the user’s cache under <code>R CMD check</code>, and once <code>tcltk</code> is loaded a fresh simulation costs 32s instead of 5s. The test step of <code>R CMD check</code> went from a median of 440s to 29s here, over six paired, interleaved runs (15.1 times faster, 95% CI 14.0 to 15.5, slowest pair 13.4). The skipped tests still run wherever <code>NOT_CRAN</code> is <code>"true"</code>: on every CI runner, on every push, and under <code><a href="https://devtools.r-lib.org/reference/test.html" class="external-link">devtools::test()</a></code>.</li>
 <li>
 <strong>Eleven vignette chunks generated their data without seeding it</strong>, so their rendered output was a function of how much randomness every chunk above them happened to consume, and several of those chunks are conditional on an engine being installed, which means the vignette’s numbers and figures already differed between machines with different optional packages. Scoping the <code>seed</code> argument (above) changed them again. Each of the eleven now seeds itself, in <code>vignettes/ggchangepoint.Rmd</code>, <code>vignettes/monitoring.Rmd</code> and <code>vignettes/supervised.Rmd</code>, so a rebuilt vignette is a function of the vignette. No prose claim depended on the old values.</li>
 <li>

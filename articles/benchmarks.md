@@ -1,6 +1,6 @@
 # Benchmarks: Runtime, False Alarms and Coverage
 
-All 51 methods share one interface in this package, which makes it easy
+All 53 methods share one interface in this package, which makes it easy
 to swap one for another and easy to forget that they do not cost the
 same thing. This article answers three questions a reader choosing a
 method has, from the measurements that ship with the package:
@@ -53,9 +53,10 @@ knitr::kable(wide, row.names = FALSE,
 | fpop        | 0.01    | 0.01    | 0.06    | 0.83  |
 | pelt        | 0.01    | 0.01    | 0.07    | 1.01  |
 | pilliat     | 0.01    | 0.02    | 0.12    | 1.56  |
-| capa        | 0.14    | 0.15    | 0.36    | 3.22  |
 | fastcpd     | 0.01    | 0.06    | 0.44    | 4.01  |
+| capa        | 0.21    | 0.22    | 0.47    | 4.41  |
 | decafs      | 0.09    | 0.15    | 0.63    | 7.04  |
+| gfpop       | 0.03    | 0.07    | 0.70    | 8.42  |
 | esac        | 0.01    | 0.08    | 1.28    | 12.71 |
 | segmented   | 0.09    | 0.21    | 2.29    | 13.95 |
 | not         | 0.09    | 0.24    | 1.83    | 17.30 |
@@ -75,6 +76,7 @@ knitr::kable(wide, row.names = FALSE,
 | envcpt      | 1.08    | 41.00   |         |       |
 | fcov        | timeout |         |         |       |
 | fmean       | 31.58   |         |         |       |
+| ga          | 8.44    | timeout |         |       |
 | hdcov       | 13.38   |         |         |       |
 | hdreg       | error   |         |         |       |
 | hsmuce      | 0.05    | 0.11    | timeout |       |
@@ -99,7 +101,7 @@ knitr::kable(wide, row.names = FALSE,
 
 Seconds per fit (blank: not attempted) {.table}
 
-16 methods fit a million points inside the cap. The pruned
+17 methods fit a million points inside the cap. The pruned
 optimal-partitioning family and the single-change test are fast enough
 that length is not a consideration; the random-interval searches cost
 more because they fit many sub-intervals by construction, which is also
@@ -152,6 +154,8 @@ knitr::kable(wide_ns[order(wide_ns$method), ], row.names = FALSE,
 | envcpt      | 0.00 (50) |           |          |
 | fastcpd     | 0.00 (50) | 0.00 (10) | 0.00 (6) |
 | fpop        | 0.00 (50) | 0.00 (10) | 0.00 (6) |
+| ga          | 0.00 (50) |           |          |
+| gfpop       | 0.00 (50) | 0.00 (10) | 0.00 (6) |
 | hsmuce      | 0.28 (50) | 0.40 (10) |          |
 | idetect     | 0.06 (50) | 0.00 (10) |          |
 | mosum       | 0.04 (50) | 0.20 (10) | 0.00 (6) |

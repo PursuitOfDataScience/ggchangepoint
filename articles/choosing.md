@@ -1,6 +1,6 @@
 # Choosing a Method: a Decision Tree and a Cheatsheet
 
-“Which of these 51 do I want?” is the first question every new user has.
+“Which of these 53 do I want?” is the first question every new user has.
 This page answers it three ways: a tree to walk, a cheatsheet to scan,
 and
 [`cpt_recommend()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_recommend.md),
@@ -14,7 +14,7 @@ when the page is built, so it cannot drift from the registry.
 Pick the method from what you know about the problem, before you see
 what each method says about your series. A method chosen because it
 found a change carries no valid p-value, and that selection is the
-easiest mistake to make with 51 methods behind one call.
+easiest mistake to make with 53 methods behind one call.
 
 ## The tree
 
@@ -41,7 +41,7 @@ easiest mistake to make with 51 methods behind one call.
 
 ## A change in mean
 
-38 methods detect a change in mean. Which of them depends on three
+40 methods detect a change in mean. Which of them depends on three
 things.
 
 **How long is the series?** The univariate ones measured to fit a
@@ -52,7 +52,7 @@ things.
 long <- subset(wired, max_n >= 1e6 & univariate &
                  method %in% supports("mean"))
 long[order(long$method), c("method", "engine", "cost", "scale_invariant")]
-#> # A tibble: 12 × 4
+#> # A tibble: 13 × 4
 #>    method     engine      cost  scale_invariant
 #>    <chr>      <chr>       <chr> <lgl>          
 #>  1 amoc       changepoint fast  FALSE          
@@ -61,12 +61,13 @@ long[order(long$method), c("method", "engine", "cost", "scale_invariant")]
 #>  4 decafs     DeCAFS      fast  TRUE           
 #>  5 fastcpd    fastcpd     fast  TRUE           
 #>  6 fpop       fpop        fast  FALSE          
-#>  7 idetect    IDetect     fast  TRUE           
-#>  8 mosum      mosum       fast  TRUE           
-#>  9 not        not         fast  TRUE           
-#> 10 pelt       changepoint fast  FALSE          
-#> 11 tguh       breakfast   fast  TRUE           
-#> 12 wbs        wbs         fast  TRUE
+#>  7 gfpop      gfpop       fast  TRUE           
+#>  8 idetect    IDetect     fast  TRUE           
+#>  9 mosum      mosum       fast  TRUE           
+#> 10 not        not         fast  TRUE           
+#> 11 pelt       changepoint fast  FALSE          
+#> 12 tguh       breakfast   fast  TRUE           
+#> 13 wbs        wbs         fast  TRUE
 ```
 
 **Do you need to say where it could be?** Methods returning a location
@@ -94,10 +95,10 @@ head(ar[order(-ar$hits, ar$fp), c("call", "hits", "fp")], 6)
 #>   <chr>                                                     <dbl> <dbl>
 #> 1 "cpt_detect(x, method = \"kcp\")"                           1.9   0.3
 #> 2 "cpt_detect(x, method = \"bfast\")"                         1.6   1  
-#> 3 "cpt_detect(x, method = \"nsp\", variant = \"selfnorm\")"   1.2   0.8
-#> 4 "cpt_detect(x, method = \"pettitt\")"                       0.8   0.2
-#> 5 "cpt_detect(x, method = \"buishand\")"                      0.7   0.3
-#> 6 "cpt_detect(x, method = \"amoc\")"                          0.6   0.4
+#> 3 "cpt_detect(x, method = \"ga\")"                            1.2   0.3
+#> 4 "cpt_detect(x, method = \"nsp\", variant = \"selfnorm\")"   1.2   0.8
+#> 5 "cpt_detect(x, method = \"pettitt\")"                       0.8   0.2
+#> 6 "cpt_detect(x, method = \"buishand\")"                      0.7   0.3
 ```
 
 A general-purpose detector on the same data, for comparison:
@@ -180,7 +181,7 @@ cpt_recommend(noise = "autocorrelated", n = 5000, n_expected = 2)
 #>    measured: 0.2 of 2 changes found, 0 spurious per series
 #>    why: handles change_in = "mean"; its best setting under autocorrelated noise is family = "ar"; measured under autocorrelated noise; fast at this length
 #> 
-#> (32 further candidate(s); the full table is the return value.)
+#> (34 further candidate(s); the full table is the return value.)
 #> 
 #> Cite the method you use with cpt_cite(). Cross-check the choice with
 #> cpt_robustness() and cpt_assumptions().
@@ -199,6 +200,6 @@ head(cpt_recommend(fit = fit)[, c("method", "call", "why")], 3)
 #>   method call                                 why                               
 #>   <chr>  <chr>                                <chr>                             
 #> 1 kcp    "cpt_detect(x, method = \"kcp\")"    "handles change_in = \"mean\"; me…
-#> 2 binseg "cpt_detect(x, method = \"binseg\")" "handles change_in = \"mean\"; me…
-#> 3 bfast  "cpt_detect(x, method = \"bfast\")"  "handles change_in = \"mean\"; me…
+#> 2 ga     "cpt_detect(x, method = \"ga\")"     "handles change_in = \"mean\"; me…
+#> 3 binseg "cpt_detect(x, method = \"binseg\")" "handles change_in = \"mean\"; me…
 ```

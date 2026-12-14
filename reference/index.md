@@ -66,6 +66,8 @@ plottable grammar.
 
 - [`fpop_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/fpop_wrapper.md)
   : FPOP wrapper: Functional Pruning Optimal Partitioning
+- [`gfpop_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/gfpop_wrapper.md)
+  : gfpop wrapper: optimal partitioning under a graph of allowed changes
 - [`wbs_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/wbs_wrapper.md)
   : WBS wrapper: Wild Binary Segmentation
 - [`wbs2_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/wbs2_wrapper.md)
@@ -123,6 +125,29 @@ changed?
   [`autoplot(`*`<ggcpt_screen>`*`)`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_screen.md)
   : Which of many series changed? Screening with error control across
   the panel
+
+## Panels and regimes
+
+Many related series: the changes they share, found from all of them at
+once, and which series carry each. Recurring regimes in a segmentation,
+and a hidden Markov model’s states as a result.
+
+- [`cpt_panel()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_panel.md)
+  [`print(`*`<ggcpt_panel>`*`)`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_panel.md)
+  [`tidy(`*`<ggcpt_panel>`*`)`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_panel.md)
+  [`glance(`*`<ggcpt_panel>`*`)`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_panel.md)
+  [`autoplot(`*`<ggcpt_panel>`*`)`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_panel.md)
+  : Changepoints in a panel of related series: shared, partly shared, or
+  not
+- [`cpt_regimes()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_regimes.md)
+  [`print(`*`<ggcpt_regimes>`*`)`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_regimes.md)
+  [`tidy(`*`<ggcpt_regimes>`*`)`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_regimes.md)
+  [`glance(`*`<ggcpt_regimes>`*`)`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_regimes.md)
+  [`augment(`*`<ggcpt_regimes>`*`)`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_regimes.md)
+  [`autoplot(`*`<ggcpt_regimes>`*`)`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_regimes.md)
+  : Recurring regimes: which segments are the same state, returned to
+- [`cpt_from_states()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_from_states.md)
+  : Turn a state sequence into a changepoint result
 
 ## Effects, dates and empty answers
 
@@ -362,6 +387,8 @@ and a learned penalty.
 - [`fastcpd_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/fastcpd_wrapper.md)
   : fastcpd wrapper: fast changepoint detection via sequential gradient
   descent
+- [`ga_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/ga_wrapper.md)
+  : Genetic-algorithm wrapper: mean changes under autocorrelated errors
 
 ## Multivariate and high-dimensional wrappers
 
@@ -469,6 +496,8 @@ Stretches that leave a baseline and return to it, and single outliers.
   [`plot(`*`<ggcpt_abruptness>`*`)`](https://pursuitofdatascience.github.io/ggchangepoint/reference/ggcpt_plot_methods.md)
   [`plot(`*`<ggcpt_screen>`*`)`](https://pursuitofdatascience.github.io/ggchangepoint/reference/ggcpt_plot_methods.md)
   [`plot(`*`<ggcpt_k_weights>`*`)`](https://pursuitofdatascience.github.io/ggchangepoint/reference/ggcpt_plot_methods.md)
+  [`plot(`*`<ggcpt_panel>`*`)`](https://pursuitofdatascience.github.io/ggchangepoint/reference/ggcpt_plot_methods.md)
+  [`plot(`*`<ggcpt_regimes>`*`)`](https://pursuitofdatascience.github.io/ggchangepoint/reference/ggcpt_plot_methods.md)
   : Base plot() methods for ggchangepoint result objects
 
 ## Theming, palettes and accessibility

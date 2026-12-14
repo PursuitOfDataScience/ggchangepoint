@@ -181,24 +181,23 @@ cpt_recommend(noise = "autocorrelated")
 #> 1. cpt_detect(x, method = "kcp")
 #>    measured: 1.9 of 2 changes found, 0.3 spurious per series
 #>    why: handles change_in = "mean"; measured under autocorrelated noise
-#> 2. cpt_detect(x, method = "binseg")
+#> 2. cpt_detect(x, method = "ga")
+#>    measured: 1.2 of 2 changes found, 0.3 spurious per series
+#>    why: handles change_in = "mean"; measured under autocorrelated noise
+#> 3. cpt_detect(x, method = "binseg")
 #>    measured: 1.7 of 2 changes found, 1.3 spurious per series
 #>    why: handles change_in = "mean"; measured under autocorrelated noise
 #>    caveat: 1.3 spurious changepoints per series measured under autocorrelated noise; check the fit with cpt_assumptions()
-#> 3. cpt_detect(x, method = "bfast")
+#> 4. cpt_detect(x, method = "bfast")
 #>    measured: 1.6 of 2 changes found, 1 spurious per series
 #>    why: handles change_in = "mean"; measured under autocorrelated noise
 #>    caveat: 1 spurious changepoints per series measured under autocorrelated noise; check the fit with cpt_assumptions()
-#> 4. cpt_detect(x, method = "fpop")
+#> 5. cpt_detect(x, method = "fpop")
 #>    measured: 1.7 of 2 changes found, 1.4 spurious per series
 #>    why: handles change_in = "mean"; measured under autocorrelated noise
 #>    caveat: 1.4 spurious changepoints per series measured under autocorrelated noise; check the fit with cpt_assumptions()
-#> 5. cpt_detect(x, method = "pelt")
-#>    measured: 1.7 of 2 changes found, 1.5 spurious per series
-#>    why: handles change_in = "mean"; measured under autocorrelated noise
-#>    caveat: 1.5 spurious changepoints per series measured under autocorrelated noise; check the fit with cpt_assumptions()
 #> 
-#> (32 further candidate(s); the full table is the return value.)
+#> (34 further candidate(s); the full table is the return value.)
 #> 
 #> Cite the method you use with cpt_cite(). Cross-check the choice with
 #> cpt_robustness() and cpt_assumptions().
@@ -221,7 +220,7 @@ cpt_recommend(data_type = "counts", n_expected = 2)
 #>    measured: 2 of 2 changes found, 0 spurious per series
 #>    why: handles change_in = "mean"; its best setting under iid noise is family = "hsmuce"; fits a poisson cost
 #> 
-#> (32 further candidate(s); the full table is the return value.)
+#> (34 further candidate(s); the full table is the return value.)
 #> 
 #> Cite the method you use with cpt_cite(). Cross-check the choice with
 #> cpt_robustness() and cpt_assumptions().

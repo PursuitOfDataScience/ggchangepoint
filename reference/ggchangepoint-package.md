@@ -21,7 +21,7 @@ and composable geoms
 [`stat_changepoint()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/stat_changepoint.md)),
 and a unified dispatcher
 [`cpt_detect()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_detect.md)
-that reaches 51 methods.
+that reaches 53 methods.
 
 **Detection engines.**
 [`cpt_detect()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_detect.md)
@@ -34,12 +34,13 @@ across ten families:
   path
   ([`cpt_crops()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_crops.md));
   fastcpd (fastcpd, incl. AR/ARMA/GARCH); change-in-slope via CPOP
-  (cpop).
+  (cpop); graph-constrained and robust optimal partitioning (gfpop).
 
 - **Multiscale/search:** WBS (wbs), WBS2 and TGUH (breakfast), NOT
   (not), MOSUM incl. multiscale (mosum), Isolate-Detect (IDetect),
   SMUCE/HSMUCE with confidence intervals (stepR), WBS for nonstationary
-  series (wbsts).
+  series (wbsts), genetic search under AR or ARMA errors
+  (changepointGA).
 
 - **Inference:** Narrowest Significance Pursuit (nsp), which returns
   intervals rather than points.
@@ -110,6 +111,15 @@ significance regions and diagnostics. Around that:
   (which coordinates changed),
   [`cpt_screen()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_screen.md)
   (which of many series changed).
+
+- **Panels and regimes:**
+  [`cpt_panel()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_panel.md)
+  (changes shared across many series, found from all of them at once,
+  and which series carry each),
+  [`cpt_regimes()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_regimes.md)
+  (which segments are the same state, returned to),
+  [`cpt_from_states()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_from_states.md)
+  (a hidden Markov model's states as a result).
 
 - **What would have happened, and how:**
   [`cpt_counterfactual()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_counterfactual.md),

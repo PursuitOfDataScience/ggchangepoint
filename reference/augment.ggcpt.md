@@ -70,8 +70,9 @@ along in a `fitted` column of its own, so for those engines the two
 columns agree. The engines that do this are exactly the ones
 [`cpt_methods()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_methods.md)
 marks in its `fitted` column: `smuce`, `hsmuce`, `cpop`, `bcp`, `bocpd`,
-`beast`, `decafs`, `segmented`, `envcpt`, `mcp` and `bfast`; a formula
-fit carries its piecewise regression's fitted values the same way.
+`beast`, `decafs`, `segmented`, `envcpt`, `mcp`, `bfast` and `gfpop`
+(its constrained, or robust, levels); a formula fit carries its
+piecewise regression's fitted values the same way.
 
 ## Examples
 

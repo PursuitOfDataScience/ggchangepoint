@@ -15,6 +15,7 @@
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/articles/introduction.html</loc></url>
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/articles/monitoring.html</loc></url>
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/articles/nile.html</loc></url>
+<url><loc>https://pursuitofdatascience.github.io/ggchangepoint/articles/panels-regimes.html</loc></url>
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/articles/pitfalls.html</loc></url>
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/articles/stability.html</loc></url>
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/articles/supervised.html</loc></url>
@@ -59,6 +60,7 @@
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_effect.html</loc></url>
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_export.html</loc></url>
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_families.html</loc></url>
+<url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_from_states.html</loc></url>
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_gof.html</loc></url>
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_gt.html</loc></url>
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_influence.html</loc></url>
@@ -79,9 +81,11 @@
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_noise_benchmark.html</loc></url>
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_null_power.html</loc></url>
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_null_sizes.html</loc></url>
+<url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_panel.html</loc></url>
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_penalty.html</loc></url>
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_power.html</loc></url>
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_recommend.html</loc></url>
+<url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_regimes.html</loc></url>
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_regions.html</loc></url>
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_register_method.html</loc></url>
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_replay.html</loc></url>
@@ -113,6 +117,7 @@
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/fcov_wrapper.html</loc></url>
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/fmean_wrapper.html</loc></url>
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/fpop_wrapper.html</loc></url>
+<url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/ga_wrapper.html</loc></url>
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/geom_changepoint.html</loc></url>
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/geom_cpt_ci.html</loc></url>
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/geom_cpt_event.html</loc></url>
@@ -120,6 +125,7 @@
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/geom_cpt_region.html</loc></url>
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/geom_cpt_segment.html</loc></url>
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/geomcp_wrapper.html</loc></url>
+<url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/gfpop_wrapper.html</loc></url>
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/ggchangepoint-conditions.html</loc></url>
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/ggchangepoint-ggproto.html</loc></url>
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/ggchangepoint-package.html</loc></url>

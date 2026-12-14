@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.7.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -52,6 +52,7 @@
     <li><a class="dropdown-item" href="../articles/stability.html">Stability, deprecation and the contract</a></li>
     <li><a class="dropdown-item" href="../articles/control-charts.html">Control charts are changepoint detectors</a></li>
     <li><a class="dropdown-item" href="../articles/beyond-detection.html">Beyond the location: which, how sure, and what if</a></li>
+    <li><a class="dropdown-item" href="../articles/panels-regimes.html">Panels and regimes: many series, and series that come back</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">News</a></li>
@@ -82,7 +83,7 @@ Yu<br><span style="font-size:85%;">University of Chicago</span>
 
     
     
-<p>All 51 methods share one interface in this package, which makes it
+<p>All 53 methods share one interface in this package, which makes it
 easy to swap one for another and easy to forget that they do not cost
 the same thing. This article answers three questions a reader choosing a
 method has, from the measurements that ship with the package:</p>
@@ -181,18 +182,18 @@ one finished in under ten seconds.</p>
 <td align="left">1.56</td>
 </tr>
 <tr class="odd">
-<td align="left">capa</td>
-<td align="left">0.14</td>
-<td align="left">0.15</td>
-<td align="left">0.36</td>
-<td align="left">3.22</td>
-</tr>
-<tr class="even">
 <td align="left">fastcpd</td>
 <td align="left">0.01</td>
 <td align="left">0.06</td>
 <td align="left">0.44</td>
 <td align="left">4.01</td>
+</tr>
+<tr class="even">
+<td align="left">capa</td>
+<td align="left">0.21</td>
+<td align="left">0.22</td>
+<td align="left">0.47</td>
+<td align="left">4.41</td>
 </tr>
 <tr class="odd">
 <td align="left">decafs</td>
@@ -202,135 +203,149 @@ one finished in under ten seconds.</p>
 <td align="left">7.04</td>
 </tr>
 <tr class="even">
+<td align="left">gfpop</td>
+<td align="left">0.03</td>
+<td align="left">0.07</td>
+<td align="left">0.70</td>
+<td align="left">8.42</td>
+</tr>
+<tr class="odd">
 <td align="left">esac</td>
 <td align="left">0.01</td>
 <td align="left">0.08</td>
 <td align="left">1.28</td>
 <td align="left">12.71</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">segmented</td>
 <td align="left">0.09</td>
 <td align="left">0.21</td>
 <td align="left">2.29</td>
 <td align="left">13.95</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">not</td>
 <td align="left">0.09</td>
 <td align="left">0.24</td>
 <td align="left">1.83</td>
 <td align="left">17.30</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">geomcp</td>
 <td align="left">0.11</td>
 <td align="left">0.23</td>
 <td align="left">1.82</td>
 <td align="left">18.36</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">wbs</td>
 <td align="left">0.06</td>
 <td align="left">0.30</td>
 <td align="left">2.55</td>
 <td align="left">25.84</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">tguh</td>
 <td align="left">0.20</td>
 <td align="left">0.47</td>
 <td align="left">3.43</td>
 <td align="left">33.95</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">idetect</td>
 <td align="left">0.02</td>
 <td align="left">0.32</td>
 <td align="left">5.42</td>
 <td align="left">60.98</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">bcp</td>
 <td align="left">0.64</td>
 <td align="left">5.30</td>
 <td align="left">40.27</td>
 <td align="left"></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">beast</td>
 <td align="left">0.17</td>
 <td align="left">1.00</td>
 <td align="left">15.35</td>
 <td align="left"></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">bfast</td>
 <td align="left">0.96</td>
 <td align="left">56.48</td>
 <td align="left"></td>
 <td align="left"></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">binseg</td>
 <td align="left">0.01</td>
 <td align="left">0.01</td>
 <td align="left">0.07</td>
 <td align="left">error</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">bocpd</td>
 <td align="left">4.53</td>
 <td align="left">timeout</td>
 <td align="left"></td>
 <td align="left"></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">buishand</td>
 <td align="left">19.91</td>
 <td align="left"></td>
 <td align="left"></td>
 <td align="left"></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">cpm</td>
 <td align="left">0.01</td>
 <td align="left">0.13</td>
 <td align="left">11.76</td>
 <td align="left"></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">cpop</td>
 <td align="left">3.74</td>
 <td align="left">timeout</td>
 <td align="left"></td>
 <td align="left"></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">ecp</td>
 <td align="left">20.43</td>
 <td align="left"></td>
 <td align="left"></td>
 <td align="left"></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">envcpt</td>
 <td align="left">1.08</td>
 <td align="left">41.00</td>
 <td align="left"></td>
 <td align="left"></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">fcov</td>
 <td align="left">timeout</td>
 <td align="left"></td>
 <td align="left"></td>
 <td align="left"></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">fmean</td>
 <td align="left">31.58</td>
 <td align="left"></td>
+<td align="left"></td>
+<td align="left"></td>
+</tr>
+<tr class="even">
+<td align="left">ga</td>
+<td align="left">8.44</td>
+<td align="left">timeout</td>
 <td align="left"></td>
 <td align="left"></td>
 </tr>
@@ -483,7 +498,7 @@ one finished in under ten seconds.</p>
 </tr>
 </tbody>
 </table>
-<p>16 methods fit a million points inside the cap. The pruned
+<p>17 methods fit a million points inside the cap. The pruned
 optimal-partitioning family and the single-change test are fast enough
 that length is not a consideration; the random-interval searches cost
 more because they fit many sub-intervals by construction, which is also
@@ -617,6 +632,18 @@ changepoint reported is a false alarm.</p>
 </tr>
 <tr class="even">
 <td align="left">fpop</td>
+<td align="left">0.00 (50)</td>
+<td align="left">0.00 (10)</td>
+<td align="left">0.00 (6)</td>
+</tr>
+<tr class="odd">
+<td align="left">ga</td>
+<td align="left">0.00 (50)</td>
+<td align="left"></td>
+<td align="left"></td>
+</tr>
+<tr class="even">
+<td align="left">gfpop</td>
 <td align="left">0.00 (50)</td>
 <td align="left">0.00 (10)</td>
 <td align="left">0.00 (6)</td>

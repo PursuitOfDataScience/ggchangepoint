@@ -53,6 +53,8 @@ knitr::kable(show[, c("call", "kind", "nominal", "realised", "mcse",
 | cpt_monitor(“ewma”, arl0 = 500) | run length | 500 | 531 | 28 | 400 |
 | cpt_screen(panel) | false discovery_rate | 5.0% | 2.9% | 0.2% | 400 |
 | cpt_abruptness(cpt_detect(x)) | size | 5.0% | 1.8% | 0.3% | 2000 |
+| cpt_panel(X, pooling = “common”, control = “none”) | size | 5.0% | 5.0% | 0.5% | 1985 |
+| cpt_panel(X, pooling = “common”) | false discovery_rate | 5.0% | 2.4% | 0.2% | 400 |
 
 ## Reading it
 

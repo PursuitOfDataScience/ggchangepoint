@@ -42,10 +42,11 @@ A `ggcpt` object.
 
 ## Details
 
-fpop was archived from CRAN in 2026 at its maintainer's request and is
-still built on R-Forge, where it is developed. Install it with
-`install.packages("fpop", repos = "https://R-Forge.R-project.org")`, or
-with `cpt_install_engines("core")`.
+fpop was archived from CRAN in 2026 at its maintainer's request. The
+package website serves its last CRAN release as a CRAN-like repository:
+install it with
+`install.packages("fpop", repos = "https://pursuitofdatascience.github.io/ggchangepoint/repo")`,
+or with `cpt_install_engines("core")`.
 
 ## References
 
@@ -75,7 +76,9 @@ Other changepoint engines:
 [`fastcpd_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/fastcpd_wrapper.md),
 [`fcov_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/fcov_wrapper.md),
 [`fmean_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/fmean_wrapper.md),
+[`ga_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/ga_wrapper.md),
 [`geomcp_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/geomcp_wrapper.md),
+[`gfpop_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/gfpop_wrapper.md),
 [`hdcov_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/hdcov_wrapper.md),
 [`hdreg_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/hdreg_wrapper.md),
 [`idetect_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/idetect_wrapper.md),

@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.7.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -52,6 +52,7 @@
     <li><a class="dropdown-item" href="../articles/stability.html">Stability, deprecation and the contract</a></li>
     <li><a class="dropdown-item" href="../articles/control-charts.html">Control charts are changepoint detectors</a></li>
     <li><a class="dropdown-item" href="../articles/beyond-detection.html">Beyond the location: which, how sure, and what if</a></li>
+    <li><a class="dropdown-item" href="../articles/panels-regimes.html">Panels and regimes: many series, and series that come back</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">News</a></li>
@@ -295,6 +296,22 @@ its Monte Carlo standard error. The table ships with the package as
 <td align="left">1.8%</td>
 <td align="left">0.3%</td>
 <td align="right">2000</td>
+</tr>
+<tr class="even">
+<td align="left">cpt_panel(X, pooling = “common”, control = “none”)</td>
+<td align="left">size</td>
+<td align="left">5.0%</td>
+<td align="left">5.0%</td>
+<td align="left">0.5%</td>
+<td align="right">1985</td>
+</tr>
+<tr class="odd">
+<td align="left">cpt_panel(X, pooling = “common”)</td>
+<td align="left">false discovery_rate</td>
+<td align="left">5.0%</td>
+<td align="left">2.4%</td>
+<td align="left">0.2%</td>
+<td align="right">400</td>
 </tr>
 </tbody>
 </table>

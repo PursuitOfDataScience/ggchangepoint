@@ -1,11 +1,11 @@
 # Extending ggchangepoint
 
-This package wraps 51 detectors. It will never wrap all of them, and
+This package wraps 53 detectors. It will never wrap all of them, and
 some of the most interesting ones it *cannot* wrap: `changeforest`
 (Londschien et al. 2023) is on conda-forge only, `ChangepointInference`
-(Jewell et al. 2022) is on GitHub only, `gfpop` and `cpss` were removed
-from CRAN, deep-learning detectors live in Python, and your in-house
-method lives with you.
+(Jewell et al. 2022) is on GitHub only, `cpss` was removed from CRAN,
+deep-learning detectors live in Python, and your in-house method lives
+with you.
 
 That is a smaller problem than it looks, because almost nothing in this
 package is about the detectors.
@@ -316,8 +316,8 @@ tab <- cpt_methods()
 table(status = tab$status, installed = tab$installed, useNA = "ifany")
 #>            installed
 #> status      TRUE <NA>
-#>   available   51    0
-#>   planned      0    5
+#>   available   53    0
+#>   planned      0    4
 ```
 
 ## What the contract is

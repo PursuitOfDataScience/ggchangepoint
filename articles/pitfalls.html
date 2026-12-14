@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.7.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -52,6 +52,7 @@
     <li><a class="dropdown-item" href="../articles/stability.html">Stability, deprecation and the contract</a></li>
     <li><a class="dropdown-item" href="../articles/control-charts.html">Control charts are changepoint detectors</a></li>
     <li><a class="dropdown-item" href="../articles/beyond-detection.html">Beyond the location: which, how sure, and what if</a></li>
+    <li><a class="dropdown-item" href="../articles/panels-regimes.html">Panels and regimes: many series, and series that come back</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">News</a></li>
@@ -105,8 +106,8 @@ excursion as a new level.</p>
 <span><span class="co">#&gt;       The residuals are autocorrelated, the commonest cause of spurious</span></span>
 <span><span class="co">#&gt;       changepoints. cpt_detect(x, method = "kcp") (0.3 spurious, 1.9 of 2</span></span>
 <span><span class="co">#&gt;       real changes found); cpt_detect(x, method = "bfast") (1.0 spurious,</span></span>
-<span><span class="co">#&gt;       1.6 of 2 real changes found); cpt_detect(x, method = "nsp", variant =</span></span>
-<span><span class="co">#&gt;       "selfnorm") (0.8 spurious, 1.2 of 2 real changes found)</span></span>
+<span><span class="co">#&gt;       1.6 of 2 real changes found); cpt_detect(x, method = "ga") (0.3</span></span>
+<span><span class="co">#&gt;       spurious, 1.2 of 2 real changes found)</span></span>
 <span><span class="co">#&gt;    scale_sensitivity         noise sd 0.696; this engine's cost assumes unit noise</span></span>
 <span><span class="co">#&gt;    expected_false_positives  measured on pure noise at n = 1,000 (50 replicates)</span></span>
 <span><span class="co">#&gt;  ! count_plausibility        7 changepoints in 300 observations (2.33 per hundred)</span></span>
@@ -225,7 +226,7 @@ measured size of each.</p>
 <div class="section level2">
 <h2 id="the-method-chosen-after-seeing-the-answer">7. The method chosen after seeing the answer<a class="anchor" aria-label="anchor" href="#the-method-chosen-after-seeing-the-answer"></a>
 </h2>
-<p>With 51 methods behind one call it is easy to run ten and report the
+<p>With 53 methods behind one call it is easy to run ten and report the
 one that found a change. A method chosen for its answer carries no valid
 p-value, and agreement between methods is not a correction: they share
 engines, costs and assumptions.</p>
@@ -240,8 +241,8 @@ from the series, and returns the call to run:</p>
 <span><span class="co">#&gt;   method call                                  hits false_positives</span></span>
 <span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>  <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>                                <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>           <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> kcp    <span style="color: #949494;">"</span>cpt_detect(x, method = \"kcp\")<span style="color: #949494;">"</span>      1.9             0.3</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> binseg <span style="color: #949494;">"</span>cpt_detect(x, method = \"binseg\")<span style="color: #949494;">"</span>   1.7             1.3</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> bfast  <span style="color: #949494;">"</span>cpt_detect(x, method = \"bfast\")<span style="color: #949494;">"</span>    1.6             1</span></span></code></pre></div>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> ga     <span style="color: #949494;">"</span>cpt_detect(x, method = \"ga\")<span style="color: #949494;">"</span>       1.2             0.3</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> binseg <span style="color: #949494;">"</span>cpt_detect(x, method = \"binseg\")<span style="color: #949494;">"</span>   1.7             1.3</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="the-effect-size-read-off-where-the-change-was-found">8. The effect size read off where the change was found<a class="anchor" aria-label="anchor" href="#the-effect-size-read-off-where-the-change-was-found"></a>

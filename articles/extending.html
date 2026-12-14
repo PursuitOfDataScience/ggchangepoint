@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.7.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -52,6 +52,7 @@
     <li><a class="dropdown-item" href="../articles/stability.html">Stability, deprecation and the contract</a></li>
     <li><a class="dropdown-item" href="../articles/control-charts.html">Control charts are changepoint detectors</a></li>
     <li><a class="dropdown-item" href="../articles/beyond-detection.html">Beyond the location: which, how sure, and what if</a></li>
+    <li><a class="dropdown-item" href="../articles/panels-regimes.html">Panels and regimes: many series, and series that come back</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">News</a></li>
@@ -82,14 +83,13 @@ Yu<br><span style="font-size:85%;">University of Chicago</span>
 
     
     
-<p>This package wraps 51 detectors. It will never wrap all of them, and
+<p>This package wraps 53 detectors. It will never wrap all of them, and
 some of the most interesting ones it <em>cannot</em> wrap:
 <code>changeforest</code> <span class="citation">(Londschien et al.
 2023)</span> is on conda-forge only, <code>ChangepointInference</code>
 <span class="citation">(Jewell et al. 2022)</span> is on GitHub only,
-<code>gfpop</code> and <code>cpss</code> were removed from CRAN,
-deep-learning detectors live in Python, and your in-house method lives
-with you.</p>
+<code>cpss</code> was removed from CRAN, deep-learning detectors live in
+Python, and your in-house method lives with you.</p>
 <p>That is a smaller problem than it looks, because almost nothing in
 this package is about the detectors. <code><a href="https://ggplot2.tidyverse.org/reference/autoplot.html" class="external-link">autoplot()</a></code>, the geoms,
 <code><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">tidy()</a></code>, <code><a href="https://generics.r-lib.org/reference/glance.html" class="external-link">glance()</a></code>, <code><a href="https://generics.r-lib.org/reference/augment.html" class="external-link">augment()</a></code>,
@@ -343,8 +343,8 @@ at a time:</p>
 <span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span>status <span class="op">=</span> <span class="va">tab</span><span class="op">$</span><span class="va">status</span>, installed <span class="op">=</span> <span class="va">tab</span><span class="op">$</span><span class="va">installed</span>, useNA <span class="op">=</span> <span class="st">"ifany"</span><span class="op">)</span></span>
 <span><span class="co">#&gt;            installed</span></span>
 <span><span class="co">#&gt; status      TRUE &lt;NA&gt;</span></span>
-<span><span class="co">#&gt;   available   51    0</span></span>
-<span><span class="co">#&gt;   planned      0    5</span></span></code></pre></div>
+<span><span class="co">#&gt;   available   53    0</span></span>
+<span><span class="co">#&gt;   planned      0    4</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="what-the-contract-is">What the contract is<a class="anchor" aria-label="anchor" href="#what-the-contract-is"></a>

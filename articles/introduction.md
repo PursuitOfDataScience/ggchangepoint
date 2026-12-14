@@ -10,7 +10,7 @@ result class, `ggcpt`, with `broom`-style methods
 [`augment()`](https://generics.r-lib.org/reference/augment.html))
 (Robinson 2017), a central dispatcher
 [`cpt_detect()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_detect.md)
-covering 51 detection methods across six algorithmic families, and
+covering 53 detection methods across six algorithmic families, and
 native `ggplot2` (Wickham 2016) visualisation through
 [`autoplot()`](https://ggplot2.tidyverse.org/reference/autoplot.html)
 and a set of composable geoms. Where a method quantifies its uncertainty
@@ -327,7 +327,7 @@ and whether the engine is installed:
 ``` r
 
 cpt_methods()
-#> # A tibble: 56 × 29
+#> # A tibble: 57 × 29
 #>    method   change_in        engine status installed target_release multivariate
 #>    <chr>    <chr>            <chr>  <chr>  <lgl>     <chr>          <lgl>       
 #>  1 pelt     mean, var, mean… chang… avail… TRUE      NA             FALSE       
@@ -340,7 +340,7 @@ cpt_methods()
 #>  8 wbs      mean             wbs    avail… TRUE      NA             FALSE       
 #>  9 wbs2     mean             break… avail… TRUE      NA             FALSE       
 #> 10 not      mean, var, mean… not    avail… TRUE      NA             FALSE       
-#> # ℹ 46 more rows
+#> # ℹ 47 more rows
 #> # ℹ 22 more variables: univariate <lgl>, online <lgl>, ci <lgl>, fitted <lgl>,
 #> #   posterior <lgl>, statistic <lgl>, path <lgl>, scale_space <lgl>,
 #> #   families <chr>, choices <chr>, formula <lgl>, min_segment <chr>,
@@ -984,14 +984,15 @@ the number of methods behind it: the same
 [`tidy()`](https://generics.r-lib.org/reference/tidy.html) pipeline, the
 same plot, and the same evaluation code now span penalised, multiscale,
 nonparametric, Bayesian, high-dimensional, and regression-based
-detection: 51 methods in this release. Five more, whose engines are not
-currently on CRAN (graph-constrained gfpop (Hocking et al. 2020), robust
-segmentation under outliers (Fearnhead and Rigaill 2019), FOCuS,
-sparsified binary segmentation, and random-forest classification
-(Londschien et al. 2023)), are listed as *planned* in
-[`cpt_methods()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_methods.md)
-and will slot into the same wrapper pattern once their engines return;
-until then they are not callable.
+detection: 53 methods in this release, graph-constrained optimal
+partitioning (Runge et al. 2023) among the newest. Four more are listed
+as *planned* in
+[`cpt_methods()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_methods.md):
+robust segmentation under outliers (Fearnhead and Rigaill 2019), FOCuS
+and random-forest classification (Londschien et al. 2023), whose engines
+are not currently on CRAN, and sparsified binary segmentation, whose
+engine is but needs a newer R than this package does. Each will slot
+into the same wrapper pattern; until then they are not callable.
 
 Two practical notes. First, wrapped engines run with sensible defaults,
 but every wrapper forwards `...` to its engine and the raw fit is always
@@ -1117,10 +1118,6 @@ Detection.” *Statistics and Computing* 27 (5): 1313–29.
 Hinkley, David V. 1970. “Inference about the Change-Point in a Sequence
 of Random Variables.” *Biometrika* 57 (1): 1–17.
 
-Hocking, Toby Dylan, Guillem Rigaill, Paul Fearnhead, and Guillaume
-Bourque. 2020. “Gfpop: An R Package for Unsupervised Graph-Constrained
-Change-Point Detection.” *Journal of Statistical Software* 95 (1): 1–30.
-
 James, Nicholas A, and David S Matteson. 2014. “Ecp: An R Package for
 Nonparametric Multiple Change Point Analysis of Multivariate Data.”
 *Journal of Statistical Software* 62 (7): 1–25.
@@ -1192,6 +1189,12 @@ Association* 117 (540): 2147–62.
 Ross, Gordon J. 2015. “Parametric and Nonparametric Sequential Change
 Detection in r: The Cpm Package.” *Journal of Statistical Software* 66
 (3): 1–20.
+
+Runge, Vincent, Toby Dylan Hocking, Gaetano Romano, Fatemeh Afghah, Paul
+Fearnhead, and Guillem Rigaill. 2023. “gfpop: An R Package for
+Univariate Graph-Constrained Change-Point Detection.” *Journal of
+Statistical Software* 106 (6): 1–39.
+<https://doi.org/10.18637/jss.v106.i06>.
 
 Scott, A J, and M Knott. 1974. “A Cluster Analysis Method for Grouping
 Means in the Analysis of Variance.” *Biometrics* 30 (3): 507–12.

@@ -52,7 +52,7 @@ Other measurement tables:
 
 ``` r
 subset(cpt_null_sizes, n == max(n))
-#> # A tibble: 13 × 5
+#> # A tibble: 14 × 5
 #>    method          n  reps  size mean_fp
 #>    <chr>       <int> <int> <dbl>   <dbl>
 #>  1 amoc       100000     6     0       0
@@ -62,10 +62,11 @@ subset(cpt_null_sizes, n == max(n))
 #>  5 decafs     100000     6     0       0
 #>  6 fastcpd    100000     6     0       0
 #>  7 fpop       100000     6     0       0
-#>  8 mosum      100000     6     0       0
-#>  9 not        100000     6     0       0
-#> 10 pelt       100000     6     0       0
-#> 11 segmented  100000     6     1       1
-#> 12 tguh       100000     6     0       0
-#> 13 wbs        100000     6     0       0
+#>  8 gfpop      100000     6     0       0
+#>  9 mosum      100000     6     0       0
+#> 10 not        100000     6     0       0
+#> 11 pelt       100000     6     0       0
+#> 12 segmented  100000     6     1       1
+#> 13 tguh       100000     6     0       0
+#> 14 wbs        100000     6     0       0
 ```

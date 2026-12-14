@@ -21,7 +21,7 @@ cpt_install_engines(bundle = "core", dry_run = FALSE, ...)
   `"core"`
 
   :   the engines the common methods need: fpop, wbs, breakfast, not,
-      mosum, IDetect, stepR.
+      mosum, IDetect, stepR, gfpop.
 
   `"bayesian"`
 
@@ -41,7 +41,8 @@ cpt_install_engines(bundle = "core", dry_run = FALSE, ...)
 
   `"regression"`
 
-  :   strucchange, segmented, EnvCpt, DeCAFS, cpop, fastcpd.
+  :   strucchange, segmented, EnvCpt, DeCAFS, cpop, fastcpd,
+      changepointGA.
 
   `"inference"`
 
@@ -83,10 +84,9 @@ Invisibly, a tibble with one row per package (`package`, `bundle`,
 ## Details
 
 Every package comes from the repositories in `getOption("repos")` except
-the two engines CRAN has archived. fpop, archived in September 2026 at
-its maintainer's request, is installed from R-Forge
-(<https://R-Forge.R-project.org>), where it is developed. ocp, archived
-in October 2026, is installed from the package website
+the two engines CRAN has archived, fpop (September 2026, at its
+maintainer's request) and ocp (October 2026). Both are installed from
+the package website
 (<https://pursuitofdatascience.github.io/ggchangepoint/repo/>), a
 CRAN-like repository that serves the last CRAN release of every engine
 CRAN no longer does.

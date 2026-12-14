@@ -63,8 +63,8 @@ autoplot(
   [`cpt_methods()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_methods.md)
   marks in its `fitted` column: `smuce`, `hsmuce`, `cpop`, `bcp`,
   `bocpd` (a causal running mean), `beast`, `decafs`, `segmented`,
-  `envcpt`, `mcp` and `bfast`, plus every formula fit). Defaults to
-  `FALSE`.
+  `envcpt`, `mcp`, `bfast` and `gfpop`, plus every formula fit).
+  Defaults to `FALSE`.
 
 - show_regions:
 

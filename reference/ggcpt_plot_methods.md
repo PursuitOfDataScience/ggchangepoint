@@ -82,6 +82,12 @@ plot(x, ...)
 
 # S3 method for class 'ggcpt_k_weights'
 plot(x, ...)
+
+# S3 method for class 'ggcpt_panel'
+plot(x, ...)
+
+# S3 method for class 'ggcpt_regimes'
+plot(x, ...)
 ```
 
 ## Arguments

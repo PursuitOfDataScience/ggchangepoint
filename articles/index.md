@@ -42,3 +42,5 @@ do, and what the package promises.
   Detectors](https://pursuitofdatascience.github.io/ggchangepoint/articles/control-charts.md):
 - [Beyond the Location: Which, How Sure, and What
   If](https://pursuitofdatascience.github.io/ggchangepoint/articles/beyond-detection.md):
+- [Panels and Regimes: Many Series, and Series That Come
+  Back](https://pursuitofdatascience.github.io/ggchangepoint/articles/panels-regimes.md):

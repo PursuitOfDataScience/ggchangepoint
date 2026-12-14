@@ -5,7 +5,7 @@
 **ggchangepoint** provides a unified, tidy, `ggplot2`-native interface
 to changepoint detection in R: one dispatcher
 ([`cpt_detect()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_detect.md))
-covering 51 methods across six methodological families, one result class
+covering 53 methods across six methodological families, one result class
 (`ggcpt`) with a stable tidy contract, and one visualisation entry point
 ([`autoplot()`](https://ggplot2.tidyverse.org/reference/autoplot.html))
 that draws everything a method reports, including confidence intervals
@@ -70,6 +70,22 @@ accounting.
 > covers the first six and
 > [`vignette("monitoring")`](https://pursuitofdatascience.github.io/ggchangepoint/articles/monitoring.md)
 > the charts.
+
+> **New in 0.8.0.** Panels of related series:
+> [`cpt_panel()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_panel.md)
+> finds the changes they share from all of them at once and tests which
+> series carry each. Regimes:
+> [`cpt_regimes()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_regimes.md)
+> says which segments are the same state, returned to, and
+> [`cpt_from_states()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_from_states.md)
+> turns a hidden Markov model’s states into a result. Two engines:
+> `gfpop`
+> ([`gfpop_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/gfpop_wrapper.md)),
+> optimal partitioning under constraints such as “the level only rises”
+> and with a loss outliers cannot pull, and `ga`
+> ([`ga_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/ga_wrapper.md)),
+> a genetic search for mean changes under autocorrelated errors. The
+> “Panels and regimes” article on the package website goes further.
 
 ``` r
 
@@ -172,7 +188,7 @@ summary(res)
 #>   CP convention:      left
 #>   Series length:      200
 #>   Penalty:            MBIC
-#>   Runtime (seconds):  0.029
+#>   Runtime (seconds):  0.032
 #> 
 #> Segments:
 #> # A tibble: 2 × 5
@@ -253,16 +269,18 @@ tidy(cpt_detect(x, method = "not", contrast = "pcwsLinMean"))
 
 [`cpt_methods()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_methods.md)
 is the live capability table: every method the package knows, its engine
-package, what it can detect, and whether the engine is installed. Five
-rows carry status `"planned"` rather than `"available"`: their engines
-(`gfpop`, `robseg`, `FOCuS`, `hdbinseg`, `changeforest`) are not on
-CRAN, so they are documented as future work and are *not* wired to
+package, what it can detect, and whether the engine is installed. Four
+rows carry status `"planned"` rather than `"available"`: three of their
+engines (`robseg`, `FOCuS`, `changeforest`) are not on CRAN, and the
+fourth (`hdbinseg`, for sparsified binary segmentation) is, but needs a
+newer R than this package does, so it waits for 0.9.0; none of the four
+is wired to
 [`cpt_detect()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_detect.md).
 
 ``` r
 
 print(cpt_methods(), n = Inf)
-#> # A tibble: 56 × 29
+#> # A tibble: 57 × 29
 #>    method       change_in    engine status installed target_release multivariate
 #>    <chr>        <chr>        <chr>  <chr>  <lgl>     <chr>          <lgl>       
 #>  1 pelt         mean, var, … chang… avail… TRUE      NA             FALSE       
@@ -316,11 +334,12 @@ print(cpt_methods(), n = Inf)
 #> 49 taylor       mean (Taylo… Chang… avail… TRUE      NA             FALSE       
 #> 50 binsegrcpp   mean, meanv… binse… avail… TRUE      NA             FALSE       
 #> 51 capa         mean, meanv… anoma… avail… TRUE      NA             TRUE        
-#> 52 gfpop        mean (graph… gfpop  plann… NA        when on CRAN   NA          
-#> 53 robust       mean (robus… robseg plann… NA        when on CRAN   NA          
-#> 54 focus        mean (onlin… FOCuS  plann… NA        when on CRAN   NA          
-#> 55 sbs          mean (high-… hdbin… plann… NA        when on CRAN   NA          
-#> 56 changeforest distributio… chang… plann… NA        when on CRAN   NA          
+#> 52 gfpop        mean (graph… gfpop  avail… TRUE      NA             FALSE       
+#> 53 ga           mean (AR er… chang… avail… TRUE      NA             FALSE       
+#> 54 robust       mean (robus… robseg plann… NA        when on CRAN   NA          
+#> 55 focus        mean (onlin… FOCuS  plann… NA        when on CRAN   NA          
+#> 56 sbs          mean (high-… hdbin… plann… NA        0.9.0          NA          
+#> 57 changeforest distributio… chang… plann… NA        when on CRAN   NA          
 #> # ℹ 22 more variables: univariate <lgl>, online <lgl>, ci <lgl>, fitted <lgl>,
 #> #   posterior <lgl>, statistic <lgl>, path <lgl>, scale_space <lgl>,
 #> #   families <chr>, choices <chr>, formula <lgl>, min_segment <chr>,
@@ -1416,7 +1435,7 @@ cpt_recommend(noise = "heavy")
 #> 
 #> 3 candidates tie for first on the information supplied: binseg, mosum, not. What would separate them: `n_expected`, `n`, `data_type`, `need_uncertainty`, or a `fit` to read the residuals of.
 #> 
-#> (32 further candidate(s); the full table is the return value.)
+#> (34 further candidate(s); the full table is the return value.)
 #> 
 #> Cite the method you use with cpt_cite(). Cross-check the choice with
 #> cpt_robustness() and cpt_assumptions().
@@ -1639,6 +1658,160 @@ cpt_install_engines("bayesian", dry_run = TRUE)[, c("package",
 #> 2 ocp     TRUE            
 #> 3 Rbeast  TRUE            
 #> 4 mcp     TRUE
+```
+
+## The 0.8.0 surface
+
+### Panels
+
+[`cpt_panel()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_panel.md)
+is for many related series: a fleet of sensors, a chain of stores. It
+finds the changes the series share from all of them at once, so a shift
+too small for any one series to show is found when enough of them carry
+it, then tests each series at each common changepoint and, under the
+default partial pooling, searches each series for changes of its own:
+
+``` r
+
+set.seed(2026)
+stores <- sapply(1:30, function(i) {
+  rnorm(120) + 0.6 * (seq_len(120) > 60) + 2 * (i <= 5) * (seq_len(120) > 90)
+})
+colnames(stores) <- paste0("store", 1:30)
+pan <- cpt_panel(stores)
+pan
+#> ggcpt_panel (30 series of 120 observations, pooling = "partial")
+#>   Common changepoints: 2 (pooled search, penalty 63.54)
+#>   Support tested:     false discovery rate (Benjamini-Hochberg) at 0.05
+#>   Own changepoints:   1 in 1 series (pelt)
+#> 
+#> # A tibble: 2 × 5
+#>      cp n_support share statistic source
+#>   <int> <chr>     <dbl>     <dbl> <chr> 
+#> 1    60 23 of 30  0.767      213. pooled
+#> 2    90 5 of 30   0.167      145. pooled
+head(tidy(pan))
+#> # A tibble: 6 × 4
+#>   series    cp type   common_id
+#>   <chr>  <int> <chr>      <int>
+#> 1 store1    60 common         1
+#> 2 store1    90 common         2
+#> 3 store2    60 common         1
+#> 4 store2    90 common         2
+#> 5 store3    60 common         1
+#> 6 store3    90 common         2
+glance(pan)[, c("n_common", "n_supported", "n_own")]
+#> # A tibble: 1 × 3
+#>   n_common n_supported n_own
+#>      <int>       <int> <int>
+#> 1        2          28     1
+autoplot(pan)
+```
+
+![Thirty series as rows of colour, with two common changepoints ruled
+across the panel and the supporting series
+marked](ggchangepoint_files/figure-html/panel-tour-1.png)
+
+Pooling is the point: every store moved by 0.6 standard deviations after
+week 60, and segmented one at a time only a handful show it.
+
+``` r
+
+nrow(subset(tidy(cpt_panel(stores, pooling = "none")), cp > 55 & cp < 65))
+#> [1] 3
+```
+
+### Regimes
+
+A segmentation treats every segment as new;
+[`cpt_regimes()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_regimes.md)
+asks which segments are the same regime, choosing the number of regimes
+by BIC:
+
+``` r
+
+set.seed(7)
+y_reg <- c(rnorm(80), rnorm(60, 3), rnorm(80), rnorm(60, 3), rnorm(80))
+reg <- cpt_regimes(cpt_detect(y_reg, method = "pelt"))
+reg
+#> ggcpt_regimes (2 regimes over 5 segments)
+#>   Source:             estimated from the segments' mean, chosen by BIC
+#>   Recurring:          regime 1, 2
+#> 
+#> # A tibble: 2 × 6
+#>   regime n_segments n_obs share   mean    sd
+#>   <chr>       <int> <dbl> <dbl>  <dbl> <dbl>
+#> 1 1               3   238 0.661 0.0149 0.995
+#> 2 2               2   122 0.339 3.08   0.993
+autoplot(reg)
+```
+
+![A series coloured by regime: two levels it alternates between, with
+each regime's mean drawn over its
+segments](ggchangepoint_files/figure-html/regimes-tour-1.png)
+
+[`cpt_from_states()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_from_states.md)
+goes the other way: the decoded states of a hidden Markov model (any
+package’s, or a labelling of your own) become a result, with the states
+as regimes, so the model can be scored and compared like any detector:
+
+``` r
+
+states <- rep(c(1, 2, 1, 2, 1), times = c(80, 60, 80, 60, 80))
+hmm_fit <- cpt_from_states(states, y_reg)
+hmm_fit$segments
+#> # A tibble: 5 × 6
+#>   seg_id start   end     n param_estimate regime
+#>    <int> <int> <int> <int>          <dbl> <chr> 
+#> 1      1     1    80    80        0.197   1     
+#> 2      2    81   140    60        3.17    2     
+#> 3      3   141   220    80        0.00521 1     
+#> 4      4   221   280    60        3.02    2     
+#> 5      5   281   360    80       -0.101   1
+cpt_metrics(hmm_fit, c(80, 140, 220, 280))$f1
+#> [1] 1
+```
+
+``` r
+
+mod <- depmixS4::depmix(y ~ 1, data = data.frame(y = y_reg), nstates = 2)
+invisible(capture.output(hmm <- depmixS4::fit(mod, verbose = FALSE)))
+cpt_from_states(hmm)$changepoints$cp
+#> [1]  79 140 220 281
+```
+
+### Two more engines
+
+`gfpop` searches under a graph of allowed changes, and with a finite
+`robust_k` its loss stops an outlier from buying a segment:
+
+``` r
+
+x_out <- x3
+x_out[c(50, 250)] <- c(12, -10)
+cpt_detect(x_out, method = "gfpop")$changepoints$cp
+#> [1]  49  50 100 200 249 250
+cpt_detect(x_out, method = "gfpop", robust_k = 3)$changepoints$cp
+#> [1] 100 200
+gfpop_wrapper(x3, graph = "isotonic")$changepoints$cp
+#> [1] 100
+```
+
+`ga` searches for mean changes with a model of autocorrelated errors,
+which is what an exact dynamic programme cannot optimise; under AR(1)
+noise it rarely reports a change that is not there:
+
+``` r
+
+set.seed(11)
+ar_noise <- as.numeric(arima.sim(list(ar = 0.5), n = 200))
+ga_wrapper(ar_noise + rep(c(0, 1.5), each = 100), seed = 1)$changepoints
+#> # A tibble: 1 × 2
+#>      cp cp_value
+#>   <int>    <dbl>
+#> 1    98   -0.863
+nrow(ga_wrapper(ar_noise, seed = 1)$changepoints)
+#> [1] 0
 ```
 
 ## Closing note

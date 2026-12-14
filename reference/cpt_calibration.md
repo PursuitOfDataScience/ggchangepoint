@@ -4,9 +4,12 @@ The calibration suite: every guarantee the documentation states that a
 simulation can check, with the realised value and its Monte Carlo
 standard error. Location intervals and sets are scored for coverage
 (conditional on a changepoint landing within 20 positions of the truth),
-tests for their size at 5% on data with no change, monitors for their
-in-control run length, and the panel screen for its false discovery
-rate. The row for
+tests for their size at 5% on data with no change
+([`cpt_panel()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_panel.md)'s
+support test on a series that did not change), monitors for their
+in-control run length, and the panel screen and
+[`cpt_panel()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_panel.md)'s
+support calls for their false discovery rate. The row for
 [`cpt_test()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_test.md)
 at a location the data chose is there to show what
 `selection_adjusted = FALSE` means: its nominal 5% is not what it
@@ -79,7 +82,7 @@ Other measurement tables:
 
 ``` r
 cpt_calibration[, c("call", "nominal", "realised", "mcse")]
-#> # A tibble: 21 × 4
+#> # A tibble: 23 × 4
 #>    call                                                  nominal realised   mcse
 #>    <chr>                                                   <dbl>    <dbl>  <dbl>
 #>  1 "cpt_detect(x, method = \"strucchange\")"                0.95   0.953  0.0047
@@ -92,5 +95,5 @@ cpt_calibration[, c("call", "nominal", "realised", "mcse")]
 #>  8 "cpt_test_at(x, when = 51, family = \"l1\")"             0.05   0.0485 0.0048
 #>  9 "cpt_test_at(x, when = 51, window = 5)"                  0.05   0.048  0.0048
 #> 10 "cpt_test_null(x)"                                       0.05   0.049  0.0048
-#> # ℹ 11 more rows
+#> # ℹ 13 more rows
 ```

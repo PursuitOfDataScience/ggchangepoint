@@ -25,8 +25,8 @@ cpt_assumptions(fit)
 #>       The residuals are autocorrelated, the commonest cause of spurious
 #>       changepoints. cpt_detect(x, method = "kcp") (0.3 spurious, 1.9 of 2
 #>       real changes found); cpt_detect(x, method = "bfast") (1.0 spurious,
-#>       1.6 of 2 real changes found); cpt_detect(x, method = "nsp", variant =
-#>       "selfnorm") (0.8 spurious, 1.2 of 2 real changes found)
+#>       1.6 of 2 real changes found); cpt_detect(x, method = "ga") (0.3
+#>       spurious, 1.2 of 2 real changes found)
 #>    scale_sensitivity         noise sd 0.696; this engine's cost assumes unit noise
 #>    expected_false_positives  measured on pure noise at n = 1,000 (50 replicates)
 #>  ! count_plausibility        7 changepoints in 300 observations (2.33 per hundred)
@@ -169,7 +169,7 @@ article has the measured size of each.
 
 ## 7. The method chosen after seeing the answer
 
-With 51 methods behind one call it is easy to run ten and report the one
+With 53 methods behind one call it is easy to run ten and report the one
 that found a change. A method chosen for its answer carries no valid
 p-value, and agreement between methods is not a correction: they share
 engines, costs and assumptions.
@@ -188,8 +188,8 @@ head(cpt_recommend(noise = "autocorrelated")[, c("method", "call", "hits",
 #>   method call                                  hits false_positives
 #>   <chr>  <chr>                                <dbl>           <dbl>
 #> 1 kcp    "cpt_detect(x, method = \"kcp\")"      1.9             0.3
-#> 2 binseg "cpt_detect(x, method = \"binseg\")"   1.7             1.3
-#> 3 bfast  "cpt_detect(x, method = \"bfast\")"    1.6             1
+#> 2 ga     "cpt_detect(x, method = \"ga\")"       1.2             0.3
+#> 3 binseg "cpt_detect(x, method = \"binseg\")"   1.7             1.3
 ```
 
 ## 8. The effect size read off where the change was found

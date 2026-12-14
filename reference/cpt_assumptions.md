@@ -102,8 +102,8 @@ cpt_assumptions(cpt_detect(ar, method = "pelt"))
 #>       The residuals are autocorrelated, the commonest cause of spurious
 #>       changepoints. cpt_detect(x, method = "kcp") (0.3 spurious, 1.9 of 2
 #>       real changes found); cpt_detect(x, method = "bfast") (1.0 spurious,
-#>       1.6 of 2 real changes found); cpt_detect(x, method = "nsp", variant =
-#>       "selfnorm") (0.8 spurious, 1.2 of 2 real changes found)
+#>       1.6 of 2 real changes found); cpt_detect(x, method = "ga") (0.3
+#>       spurious, 1.2 of 2 real changes found)
 #>    scale_sensitivity         noise sd 0.717; this engine's cost assumes unit noise
 #>    expected_false_positives  measured on pure noise at n = 1,000 (50 replicates)
 #>  ! count_plausibility        4 changepoints in 300 observations (1.33 per hundred)
