@@ -20,3 +20,5 @@
 "cpt_monitor() average run length","cpt_monitor(""ewma"", arl0 = 500)","lambda = 0.2, limit from the Markov chain, in-control N(0, 1) after a baseline of 2,000, stream of 4,000","run_length",500,530.9525,27.7314647278006,400,400
 "cpt_screen() false discovery rate","cpt_screen(panel)","Pettitt p-values, Benjamini-Hochberg; 100 series of 120, ten with a shift of 1 sd","false_discovery_rate",0.05,0.0285277777777778,0.00253145926872212,400,400
 "cpt_abruptness() size","cpt_abruptness(cpt_detect(x))","step rejected for a ramp, level 0.95; one abrupt change of 2 sd, n = 300","size",0.05,0.018,0.002972877394041,2000,2000
+"cpt_panel() support test size","cpt_panel(X, pooling = ""common"", control = ""none"")","Wilcoxon at a location the other series chose; three series of 200, one shifted by 1 sd; an unchanged series at the common changepoint","size",0.05,0.0498740554156171,0.00488593488534046,1985,2000
+"cpt_panel() support false discovery rate","cpt_panel(X, pooling = ""common"")","Benjamini-Hochberg across the series; 40 series of 200, 20 shifted by 0.5 sd","false_discovery_rate",0.05,0.0240905609053829,0.00167178968117686,400,400

@@ -155,9 +155,11 @@
 #' simulation can check, with the realised value and its Monte Carlo
 #' standard error. Location intervals and sets are scored for coverage
 #' (conditional on a changepoint landing within 20 positions of the truth),
-#' tests for their size at 5\% on data with no change, monitors for their
-#' in-control run length, and the panel screen for its false discovery
-#' rate. The row for \code{cpt_test()} at a location the
+#' tests for their size at 5\% on data with no change (\code{cpt_panel()}'s
+#' support test on a series that did not change), monitors for their
+#' in-control run length, and the panel screen and \code{cpt_panel()}'s
+#' support calls for their false discovery rate. The row for
+#' \code{cpt_test()} at a location the
 #' data chose is there to show what \code{selection_adjusted = FALSE}
 #' means: its nominal 5\% is not what it delivers.
 #'

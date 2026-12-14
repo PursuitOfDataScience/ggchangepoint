@@ -118,7 +118,11 @@ builtin_registry_core <- function() {
     "binsegrcpp",  "mean, meanvar (fast BinSeg)",         "binsegRcpp",         "mean,meanvar",           "binsegrcpp_wrapper",   FALSE, TRUE,  FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE,
 
     # ---- 0.7.0 -------------------------------------------------------------
-    "capa",        "mean, meanvar (epidemic: anomalous windows)", "anomaly",    "mean,meanvar",           "capa_wrapper",         TRUE,  TRUE,  FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE
+    "capa",        "mean, meanvar (epidemic: anomalous windows)", "anomaly",    "mean,meanvar",           "capa_wrapper",         TRUE,  TRUE,  FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE,
+
+    # ---- 0.8.0 -------------------------------------------------------------
+    "gfpop",       "mean (graph-constrained, robust)",    "gfpop",              "mean",                   "gfpop_wrapper",        FALSE, TRUE,  FALSE, FALSE, TRUE,  FALSE, FALSE, FALSE, FALSE,
+    "ga",          "mean (AR errors, genetic search)",    "changepointGA",      "mean",                   "ga_wrapper",           FALSE, TRUE,  FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE
   )
   # `supports` is stored as a comma-separated string so the table stays a
   # plain, printable, diffable tibble; a tribble list-column would deparse
@@ -176,6 +180,7 @@ builtin_registry <- function() {
 derived_args_for <- function(method, change_in, pen_val) {
   switch(method,
     fpop      = list(penalty = pen_val),
+    gfpop     = list(penalty = pen_val),
     not       = list(contrast = not_contrast_for(change_in)),
     hsmuce    = list(family = "hsmuce"),
     cpop      = list(penalty = pen_val),

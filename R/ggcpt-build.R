@@ -370,17 +370,24 @@ engine_load_error <- function(pkg) {
 # agreement, and the weekly all-engines workflow fails when a declared
 # dependency leaves CRAN without an entry here.
 #
-# - `fpop`, archived on 2026-09-14 at its maintainer's request, is still
-#   built on R-Forge, where it is developed.
+# Both come from the package website, which serves the last CRAN release of
+# every dependency CRAN has archived as a CRAN-like repository
+# (`.github/off-cran.R` builds it on each pkgdown deploy):
+#
+# - `fpop`, archived on 2026-09-14 at its maintainer's request. R-Forge
+#   still builds it, and 0.5.0 to 0.7.0 sent users there, but R-Forge was
+#   the one repository CRAN's own checks could not rely on: 0.7.0's
+#   debian-clang check reported "Additional repositories with no packages:
+#   https://R-Forge.R-project.org", the same note 0.5.0's debian-gcc check
+#   gave, because R-Forge did not answer when the check ran. The website
+#   serves the release every CI run tests against, so that is now the
+#   advice, and the only repository DESCRIPTION declares.
 # - `ocp`, archived on 2026-10-12 over two documentation notes, has no
 #   other home: its GitHub repository has not changed since 2021, and
-#   r-universe drops an archived package after 60 days. The package website
-#   serves the last CRAN release of every dependency CRAN has archived, as
-#   a CRAN-like repository (`.github/off-cran.R` builds it on each pkgdown
-#   deploy), and that is where it comes from.
+#   r-universe drops an archived package after 60 days.
 #' @noRd
 engine_repos <- function() {
-  c(fpop = "https://R-Forge.R-project.org",
+  c(fpop = "https://pursuitofdatascience.github.io/ggchangepoint/repo",
     ocp = "https://pursuitofdatascience.github.io/ggchangepoint/repo")
 }
 

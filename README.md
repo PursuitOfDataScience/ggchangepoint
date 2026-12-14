@@ -10,7 +10,7 @@
 status](https://www.r-pkg.org/badges/version/ggchangepoint)](https://CRAN.R-project.org/package=ggchangepoint)
 <!-- badges: end -->
 
-**Find where a time series changed with any of 51 methods, and get the
+**Find where a time series changed with any of 53 methods, and get the
 same tidy, plottable answer from every one.**
 
 ## 🔍 One series, one call, one picture
@@ -51,12 +51,14 @@ ggcpt_compare_table(Nile, methods = c("smuce", "not", "wbs", "mosum",
 | Where exactly, with no model assumed? | `cpt_confint(fit, method = "conformal")` |
 | What would have happened without it? | `cpt_counterfactual(fit)` |
 | Which of my sensors changed? | `cpt_attribute(fit)` |
+| Did my stores change together, and which ones? | `cpt_panel(sales)` |
+| Is the series going back to an earlier state? | `cpt_regimes(fit)` |
 | Did anything change in a year I already had in mind? | `cpt_test_at(Nile, when = 1899)` |
 | Should I believe this count? | `cpt_assumptions(fit)` |
 | Which method suits my data? | `cpt_recommend(noise = "autocorrelated")` |
 | A stretch that returns to normal? | `cpt_detect(x, method = "capa")` |
 | Watching a live stream? | `cpt_monitor("cusum", baseline = b)` |
-| What can each of the 51 methods do? | `cpt_methods()` |
+| What can each of the 53 methods do? | `cpt_methods()` |
 
 ## 🚀 Setup
 
@@ -71,7 +73,7 @@ ggcpt_compare_table(Nile, methods = c("smuce", "not", "wbs", "mosum",
 | For | Do |
 |:---|:---|
 | Data far from unit scale | Use `change_in = "meanvar"`, or standardise first: `pelt`, `binseg` and `fpop` assume unit noise |
-| Autocorrelated series | Check with `cpt_assumptions(fit)`; `cpt_robustness(fit)` re-runs under another noise model |
+| Autocorrelated series | Check with `cpt_assumptions(fit)`; `method = "ga"` models the dependence |
 | A date fixed in advance | `cpt_test_at()` gives an exact test at that date |
 | Gaps in the series | `na_action = "omit"` keeps the original positions |
 
@@ -82,6 +84,8 @@ ggcpt_compare_table(Nile, methods = c("smuce", "not", "wbs", "mosum",
 method](https://pursuitofdatascience.github.io/ggchangepoint/articles/choosing.html)
 · [Beyond the
 location](https://pursuitofdatascience.github.io/ggchangepoint/articles/beyond-detection.html)
+· [Panels and
+regimes](https://pursuitofdatascience.github.io/ggchangepoint/articles/panels-regimes.html)
 · [Best
 practice](https://pursuitofdatascience.github.io/ggchangepoint/articles/pitfalls.html)
 ·

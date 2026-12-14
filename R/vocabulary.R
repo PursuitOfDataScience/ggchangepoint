@@ -455,7 +455,9 @@ method_choices <- function() {
     bfast = list(season = c("harmonic", "dummy", "none")),
     pettitt = trend, buishand = trend, snht = trend,
     binsegrcpp = list(distribution = c("mean_norm", "meanvar_norm",
-                                       "poisson", "laplace", "l1"))
+                                       "poisson", "laplace", "l1")),
+    gfpop = list(graph = c("std", "isotonic", "updown", "relevant")),
+    ga = list(errors = c("ar1", "arma"))
   )
 }
 
@@ -513,7 +515,8 @@ min_segment_args <- function() {
     hdreg = list(arg = "delta", unit = "count"),
     fabisearch = list(arg = "min_dist", unit = "count"),
     binsegrcpp = list(arg = "min_segment_length", unit = "count"),
-    capa = list(arg = "min_seg_len", unit = "count")
+    capa = list(arg = "min_seg_len", unit = "count"),
+    ga = list(arg = "min_dist", unit = "count")
   )
 }
 

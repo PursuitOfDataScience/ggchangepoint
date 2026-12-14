@@ -16,7 +16,7 @@ integration via \code{autoplot()} and composable geoms
 (\code{geom_changepoint()}, \code{geom_cpt_segment()},
 \code{geom_cpt_ci()}, \code{geom_cpt_region()}, \code{geom_cpt_label()},
 \code{geom_cpt_event()}, \code{stat_changepoint()}), and a unified
-dispatcher \code{cpt_detect()} that reaches 51 methods.
+dispatcher \code{cpt_detect()} that reaches 53 methods.
 
 \strong{Detection engines.} \code{cpt_detect()} dispatches to the methods in
 \code{cpt_methods()}, across ten families:
@@ -25,12 +25,14 @@ dispatcher \code{cpt_detect()} that reaches 51 methods.
     (\pkg{changepoint}); FPOP (\pkg{fpop}); fast binary segmentation
     (\pkg{binsegRcpp}); the CROPS penalty path (\code{cpt_crops()});
     fastcpd (\pkg{fastcpd}, incl. AR/ARMA/GARCH); change-in-slope via
-    CPOP (\pkg{cpop}).
+    CPOP (\pkg{cpop}); graph-constrained and robust optimal partitioning
+    (\pkg{gfpop}).
   \item \strong{Multiscale/search:} WBS (\pkg{wbs}), WBS2 and TGUH
     (\pkg{breakfast}), NOT (\pkg{not}), MOSUM incl. multiscale
     (\pkg{mosum}), Isolate-Detect (\pkg{IDetect}), SMUCE/HSMUCE with
     confidence intervals (\pkg{stepR}), WBS for nonstationary series
-    (\pkg{wbsts}).
+    (\pkg{wbsts}), genetic search under AR or ARMA errors
+    (\pkg{changepointGA}).
   \item \strong{Inference:} Narrowest Significance Pursuit (\pkg{nsp}),
     which returns intervals rather than points.
   \item \strong{Nonparametric/kernel:} NP (\pkg{changepoint.np}),
@@ -80,6 +82,11 @@ significance regions and diagnostics. Around that:
     \code{cpt_confint_coverage()}, \code{cpt_test()}, \code{cpt_regions()},
     \code{cpt_attribute()} (which coordinates changed), \code{cpt_screen()}
     (which of many series changed).
+  \item \strong{Panels and regimes:} \code{cpt_panel()} (changes shared
+    across many series, found from all of them at once, and which series
+    carry each), \code{cpt_regimes()} (which segments are the same state,
+    returned to), \code{cpt_from_states()} (a hidden Markov model's
+    states as a result).
   \item \strong{What would have happened, and how:}
     \code{cpt_counterfactual()}, \code{cpt_abruptness()}.
   \item \strong{Choosing K:} \code{cpt_select()} (BIC, Zhang-Siegmund

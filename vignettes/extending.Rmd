@@ -25,12 +25,12 @@ library(ggplot2)
 theme_set(theme_ggcpt())
 ```
 
-This package wraps 51 detectors. It will never wrap all of them,
+This package wraps 53 detectors. It will never wrap all of them,
 and some of the most interesting ones it *cannot* wrap: `changeforest`
 [@londschien2023changeforest] is on conda-forge only,
-`ChangepointInference` [@jewell2022testing] is on GitHub only, `gfpop` and
-`cpss` were removed from CRAN, deep-learning detectors live in Python, and
-your in-house method lives with you.
+`ChangepointInference` [@jewell2022testing] is on GitHub only, `cpss` was
+removed from CRAN, deep-learning detectors live in Python, and your
+in-house method lives with you.
 
 That is a smaller problem than it looks, because almost nothing in this
 package is about the detectors. `autoplot()`, the geoms, `tidy()`,

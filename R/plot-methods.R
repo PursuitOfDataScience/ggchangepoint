@@ -129,3 +129,11 @@ plot.ggcpt_screen <- function(x, ...) plot_via_autoplot(x, ...)
 #' @rdname ggcpt_plot_methods
 #' @exportS3Method base::plot
 plot.ggcpt_k_weights <- function(x, ...) plot_via_autoplot(x, ...)
+
+#' @rdname ggcpt_plot_methods
+#' @exportS3Method base::plot
+plot.ggcpt_panel <- function(x, ...) plot_via_autoplot(x, ...)
+
+#' @rdname ggcpt_plot_methods
+#' @exportS3Method base::plot
+plot.ggcpt_regimes <- function(x, ...) plot_via_autoplot(x, ...)

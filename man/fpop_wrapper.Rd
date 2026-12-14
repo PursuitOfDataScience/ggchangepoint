@@ -30,10 +30,11 @@ Wraps the \code{fpop} package for optimal changepoint detection via
 functional pruning.
 }
 \details{
-\pkg{fpop} was archived from CRAN in 2026 at its maintainer's request and
-is still built on R-Forge, where it is developed. Install it with
-\code{install.packages("fpop", repos = "https://R-Forge.R-project.org")},
-or with \code{cpt_install_engines("core")}.
+\pkg{fpop} was archived from CRAN in 2026 at its maintainer's request.
+The package website serves its last CRAN release as a CRAN-like
+repository: install it with \code{install.packages("fpop", repos =
+"https://pursuitofdatascience.github.io/ggchangepoint/repo")}, or with
+\code{cpt_install_engines("core")}.
 }
 \examples{
 \dontshow{if (requireNamespace("fpop", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
@@ -67,7 +68,9 @@ Other changepoint engines:
 \code{\link{fastcpd_wrapper}()},
 \code{\link{fcov_wrapper}()},
 \code{\link{fmean_wrapper}()},
+\code{\link{ga_wrapper}()},
 \code{\link{geomcp_wrapper}()},
+\code{\link{gfpop_wrapper}()},
 \code{\link{hdcov_wrapper}()},
 \code{\link{hdreg_wrapper}()},
 \code{\link{idetect_wrapper}()},

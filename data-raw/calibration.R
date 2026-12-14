@@ -248,6 +248,38 @@ cells <- list(
          j <- which.min(abs(a$cp - 150))
          if (abs(a$cp[j] - 150) > 20) return(NA)
          a$verdict[j] == "gradual"
+       }),
+
+  # ---- 0.8.0 --------------------------------------------------------------
+  list(guarantee = "cpt_panel() support test size",
+       call = "cpt_panel(X, pooling = \"common\", control = \"none\")",
+       setting = paste("Wilcoxon at a location the other series chose; three",
+                       "series of 200, one shifted by 1 sd; an unchanged",
+                       "series at the common changepoint"),
+       nominal = 0.05, kind = "size",
+       fun = function(r) {
+         X <- matrix(stats::rnorm(600), 200, 3,
+                     dimnames = list(NULL, c("moved", "still1", "still2")))
+         X[101:200, 1] <- X[101:200, 1] + 1
+         s <- quiet(cpt_panel(X, pooling = "common", control = "none"))$support
+         s <- s[s$series == "still1", , drop = FALSE]
+         if (!nrow(s)) return(NA)
+         s$p_value[which.min(abs(s$cp - 100))] <= 0.05
+       }),
+  list(guarantee = "cpt_panel() support false discovery rate",
+       call = "cpt_panel(X, pooling = \"common\")",
+       setting = paste("Benjamini-Hochberg across the series; 40 series of",
+                       "200, 20 shifted by 0.5 sd"),
+       nominal = 0.05, kind = "false_discovery_rate", reps = ceiling(reps / 5),
+       fun = function(r) {
+         X <- matrix(stats::rnorm(200 * 40), 200, 40,
+                     dimnames = list(NULL, paste0("s", 1:40)))
+         X[101:200, 1:20] <- X[101:200, 1:20] + 0.5
+         s <- quiet(cpt_panel(X, pooling = "common"))$support
+         s <- s[abs(s$cp - 100) <= 10, , drop = FALSE]
+         if (!nrow(s)) return(NA)
+         fl <- as.integer(sub("s", "", s$series[s$supported]))
+         if (!length(fl)) 0 else mean(fl > 20)
        })
 )
 

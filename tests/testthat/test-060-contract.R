@@ -121,16 +121,17 @@ test_that("no engine returns a changepoint per observation without saying so", {
   expect_equal(offenders, character(0))
 })
 
-test_that("0.5.0's and 0.6.0's arguments keep their names and positions", {
+test_that("0.5.0's, 0.6.0's and 0.7.0's arguments keep their names and positions", {
   # The first release under the stability policy: an argument may be added
   # after the ones a caller could have passed by position, never before
   # them, and none may disappear. 0.6.0's first draft broke three (the
   # `seed` of cpt_simulate() and of cpt_stability(), and the segmented
   # wrapper's `npsi`, all moved), which is the mistake this catches. Each
-  # fixture is the formals of every export of that release (0.6.0's taken
-  # from the v0.6.0 tag).
+  # fixture is the formals of every export of that release (0.6.0's and
+  # 0.7.0's taken from the v0.6.0 and v0.7.0 tags).
   old <- c(readRDS(test_path("fixtures", "formals-0.5.0.rds")),
-           readRDS(test_path("fixtures", "formals-0.6.0.rds")))
+           readRDS(test_path("fixtures", "formals-0.6.0.rds")),
+           readRDS(test_path("fixtures", "formals-0.7.0.rds")))
   broken <- character(0)
   for (i in seq_along(old)) {
     fn <- names(old)[i]

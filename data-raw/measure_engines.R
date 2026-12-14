@@ -129,7 +129,8 @@ noise_settings <- list(
   pelt = list(default = list(), `change_in = "meanvar"` =
                 list(change_in = "meanvar")),
   binseg = list(default = list(), `change_in = "meanvar"` =
-                  list(change_in = "meanvar"))
+                  list(change_in = "meanvar")),
+  gfpop = list(default = list(), `robust_k = 3` = list(robust_k = 3))
 )
 noise_body <- function(m) {
   settings <- get("noise_settings", envir = globalenv())[[m]] %||%

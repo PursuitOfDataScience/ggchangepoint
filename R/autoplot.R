@@ -25,8 +25,8 @@
 #'   \code{\link{cpt_methods}()} marks in its \code{fitted} column:
 #'   \code{smuce}, \code{hsmuce}, \code{cpop}, \code{bcp}, \code{bocpd}
 #'   (a causal running mean), \code{beast}, \code{decafs},
-#'   \code{segmented}, \code{envcpt}, \code{mcp} and \code{bfast}, plus
-#'   every formula fit). Defaults to \code{FALSE}.
+#'   \code{segmented}, \code{envcpt}, \code{mcp}, \code{bfast} and
+#'   \code{gfpop}, plus every formula fit). Defaults to \code{FALSE}.
 #' @param show_regions Logical. Whether to draw the \code{regions} slot:
 #'   the significance regions of \code{\link{nsp_wrapper}()} (each band
 #'   contains at least one changepoint at the stated global level; it is

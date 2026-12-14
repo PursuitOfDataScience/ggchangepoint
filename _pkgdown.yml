@@ -53,6 +53,8 @@ navbar:
       href: articles/control-charts.html
     - text: 'Beyond the location: which, how sure, and what if'
       href: articles/beyond-detection.html
+    - text: 'Panels and regimes: many series, and series that come back'
+      href: articles/panels-regimes.html
   - text: News
     href: news/index.html
   right:
@@ -87,6 +89,7 @@ articles:
   - articles/stability
   - articles/control-charts
   - articles/beyond-detection
+  - articles/panels-regimes
 
 reference:
 - title: Core API
@@ -125,6 +128,7 @@ reference:
 - title: Search and pruning wrappers
   contents:
   - fpop_wrapper
+  - gfpop_wrapper
   - wbs_wrapper
   - wbs2_wrapper
   - not_wrapper
@@ -148,6 +152,15 @@ reference:
   - cpt_regions
   - cpt_attribute
   - cpt_screen
+- title: Panels and regimes
+  desc: >
+    Many related series: the changes they share, found from all of them at
+    once, and which series carry each. Recurring regimes in a segmentation,
+    and a hidden Markov model's states as a result.
+  contents:
+  - cpt_panel
+  - cpt_regimes
+  - cpt_from_states
 - title: Effects, dates and empty answers
   desc: >
     How big was the change, did anything change at a date fixed in advance,
@@ -244,6 +257,7 @@ reference:
   - decafs_wrapper
   - envcpt_wrapper
   - fastcpd_wrapper
+  - ga_wrapper
 - title: Multivariate and high-dimensional wrappers
   contents:
   - inspect_wrapper

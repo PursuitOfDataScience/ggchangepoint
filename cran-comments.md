@@ -1,42 +1,44 @@
 ## Submission
 
-This is a minor-version update (0.5.0 -> 0.7.0) of an existing CRAN package.
-0.6.0 was tagged on GitHub and never submitted, so its changes arrive with
-this release; NEWS.md keeps the two sections apart.
+This is a minor-version update (0.7.0 -> 0.8.0) of an existing CRAN package.
 
-0.7.0 is an inference release. Around a detected changepoint it adds the
-questions applied users ask next: which coordinates of a multivariate
-series changed (`cpt_attribute()`, with family-wise error or false
-discovery rate control), a distribution-free confidence set for each
-location (`cpt_confint(method = "conformal")`), what the series would have
-done without the change (`cpt_counterfactual()`), whether the change was
-abrupt (`cpt_abruptness()`), which of many series changed (`cpt_screen()`),
-and weights over the number of changes (`cpt_k_weights()`). It adds CUSUM
-and EWMA control charts to `cpt_monitor()`, implemented here because they
-are short and textbook, with limits calibrated by the standard Markov-chain
-approximation, and one engine, 'anomaly' (CAPA), for changes that return
-to a baseline. Every function that makes a statistical promise ships with a
-measurement of it in the `cpt_calibration` data set.
+0.8.0 adds two things a single segmentation cannot express. For a panel of
+related series, `cpt_panel()` finds the changes the series share from all
+of them at once (an exact penalised search on each series' normal scores)
+and tests, series by series, which of them moved, with the false discovery
+rate controlled across the series. For a series that changes and comes
+back, `cpt_regimes()` groups the segments of a segmentation into recurring
+regimes, and `cpt_from_states()` turns a hidden Markov model's decoded
+states into the same result class. Two engines join the dispatcher:
+'gfpop' (back on CRAN since September 2026) and 'changepointGA'. The
+panel's statistical promises were measured before release, and two of
+them ship in the `cpt_calibration` data set.
 
-**Changes to results** are listed first in NEWS.md: `cpt_confint(method =
-"auto")` now prefers the conformal set to the bootstrap where it applies.
-Every argument of 0.5.0 and 0.6.0 keeps its name and position, which a test
-checks against fixtures of both.
+The NOTE that CRAN's r-devel-linux-x86_64-debian-clang check gives for
+0.7.0, "Additional repositories with no packages:
+https://R-Forge.R-project.org", is addressed: R-Forge is no longer listed.
+It was there for 'fpop', which CRAN archived in September 2026 at its
+maintainer's request; the one remaining repository in
+`Additional_repositories` is a CRAN-like repository on the package website
+that serves the last CRAN release of both suggested engines CRAN no longer
+has ('fpop' and 'ocp'), so both stay installable, and every use of either
+is conditional on `requireNamespace()`.
+
+Three packages join `Suggests`, all on CRAN: 'gfpop', 'changepointGA' and
+'depmixS4'. Every use is guarded, and the tests and examples that need
+them skip without them.
+
+**Changes to results** are listed first in NEWS.md: `cpt_detect(method =
+"gfpop")` now runs (it was listed as planned), and the advice for
+installing 'fpop' points at the package website instead of R-Forge. Every
+argument of 0.5.0, 0.6.0 and 0.7.0 keeps its name and position, which a
+test checks against fixtures of all three.
 
 One engine route uses a function its package documents as deprecated:
 'stepR' fits Poisson and binomial SMUCE only through `smuceR()`, which
 'stepR' describes as deprecated but working. The wrapper checks for the
 function and, if it is ever removed, refuses with a classed error that
 names the other methods fitting the same family.
-
-Two suggested engines are no longer on CRAN, and both are declared in
-`Additional_repositories`: 'fpop' (archived 2026-09-14 at its maintainer's
-request, and still built on R-Forge, where it is developed) and 'ocp'
-(archived 2026-10-12). The second repository listed there is a CRAN-like
-repository on the package website that serves the last CRAN release of
-each, so both stay installable. Every use of either is conditional on
-`requireNamespace()`, and the tests and examples that need them skip
-without them.
 
 ## Test environments
 
@@ -51,43 +53,48 @@ without them.
 ## R CMD check results
 
 * R 4.6.0, no Suggests: Status OK (0 errors, 0 warnings, 0 notes).
-* R 4.4.1: 0 errors, 1 warning, 2 notes, all three about the local
-  machine or already familiar:
+* R 4.4.1: 0 errors, 1 warning, 1 note, both about the local machine:
   * WARNING: `qpdf` is not installed on this machine, so the PDF
     size-reduction check cannot run.
   * NOTE: 'mcp' and 'rjags' are suggested but not available here, because
     both need JAGS. Both are on CRAN; every use is guarded with
     `requireNamespace()`, and the local run uses
     `_R_CHECK_FORCE_SUGGESTS_=false`.
-  * NOTE: installed size 5.6 MB, of which `doc` is 4.0 MB: the seven
-    vignettes, whose figures are rendered at `dpi = 72`. Most of the new
-    material for this release is on the package website only, as pkgdown
-    articles excluded from the build.
+
+The installed size, which earlier releases reported as a note on this
+machine, passed: the material new in this release is mostly on the package
+website, as pkgdown articles excluded from the build, and the vignettes'
+figures are rendered at `dpi = 72`.
 
 The incoming-feasibility check may add a "days since last update" note:
-0.5.0 was published in September 2026.
+0.7.0 was published on 5 November 2026.
 
-The test suite runs in 44 seconds under CRAN conditions (26 on R 4.6.0);
+The test suite runs in 41 seconds under CRAN conditions (25 on R 4.6.0);
 tests that take longer than a fraction of a second, and every test that
 runs 'stepR', skip on CRAN and run on every CI push. The whole suite with
-every engine installed and `NOT_CRAN=true` reports 8,834 passing
+every engine installed and `NOT_CRAN=true` reports 8,898 passing
 expectations and no failures.
 
 ## Suggested methods and their references
 
 The detection methods themselves are not implemented here, apart from the
 monitors in `cpt_monitor()` that the package implements and labels as its
-own (the e-detector, the CUSUM and the EWMA), and the two inference
-procedures added in this release, ARM attribution (Peng et al. 2026,
-arXiv:2608.01691) and conformal changepoint localisation (Hore and Ramdas
-2026, arXiv:2602.06267), each a permutation procedure computed in base R.
-Every other method comes from the package named beside it, and this
-package supplies the interface. Every reference is on the help page of the
-function that uses it, via Rdpack and inst/REFERENCES.bib, and `cpt_cite()`
-returns the citation for any result. A test asserts that every method
-`cpt_methods()` reports as available has a `cpt_cite()` entry, and another
-asserts that every `\insertRef` key in R/ resolves in inst/REFERENCES.bib
-and agrees with the vignette bibliography.
+own (the e-detector, the CUSUM and the EWMA), the inference procedures
+ARM attribution (Peng et al. 2026, arXiv:2608.01691) and conformal
+changepoint localisation (Hore and Ramdas 2026, arXiv:2602.06267), and,
+new in this release, the pooled panel search in `cpt_panel()` (optimal
+partitioning with PELT pruning, Killick, Fearnhead and Eckley 2012,
+<doi:10.1080/01621459.2012.737745>, on normal scores, with a penalty from
+the chi-square tail bound of Laurent and Massart 2000,
+<doi:10.1214/aos/1015957395>) and the grouping of segments into regimes in
+`cpt_regimes()`, each computed in base R. Every other method comes from
+the package named beside it, and this package supplies the interface.
+Every reference is on the help page of the function that uses it, via
+Rdpack and inst/REFERENCES.bib, and `cpt_cite()` returns the citation for
+any result. A test asserts that every method `cpt_methods()` reports as
+available has a `cpt_cite()` entry, and another asserts that every
+`\insertRef` key in R/ resolves in inst/REFERENCES.bib and agrees with the
+vignette bibliography.
 
 ## Reverse dependencies
 

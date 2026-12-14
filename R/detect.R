@@ -386,7 +386,7 @@ cpt_detect <- function(x,
   }
 
   # ---- planned and registered methods --------------------------------------
-  # `cpt_methods()` advertises five engines as "planned", but match.arg()
+  # `cpt_methods()` advertises four engines as "planned", but match.arg()
   # answered a request for one of them with the generic "'arg' should be one
   # of ..." list, which does not contain it -- so the table said the name
   # exists and the dispatcher said it does not. Name the situation instead.
@@ -400,7 +400,7 @@ cpt_detect <- function(x,
               if (identical(row$target_release, "when on CRAN")) {
                 paste0(row$engine, " being available from CRAN")
               } else {
-                paste0("the ", row$target_release)
+                paste0("a wrapper, planned for ", row$target_release)
               }, ".", class = "planned_method")
   }
 
@@ -699,8 +699,8 @@ dispatch_method <- function(method, registered, x, change_in, penalty,
       # A name this cannot translate used to fall back to the wrapper's own
       # default without a word, so `penalty = "mbic"` ran at 2 * log(n) and
       # said "Manual". fastcpd translates a different set, below.
-      if (method %in% c("fpop", "cpop", "decafs") && is.character(penalty) &&
-          is.null(pen_val)) {
+      if (method %in% c("fpop", "gfpop", "cpop", "decafs") &&
+          is.character(penalty) && is.null(pen_val)) {
         cpt_abort("Method `", method, "` takes a numeric penalty, and \"",
                   penalty, "\" is not a name cpt_detect() can translate into ",
                    "one. Use ",
@@ -910,12 +910,11 @@ run_registered_method <- function(entry, x, change_in, penalty, ...) {
 # place so `cpt_detect()` can recognise the name and say so, rather than
 # denying it exists.
 #
-# All five wait on CRAN availability, and that is now the whole list: every
-# method that was waiting only on a wrapper got one in 0.5.0. `gfpop` and
-# `cpss` were removed from CRAN, `robseg`, `FOCuS` and `changeforest` have
-# never been on it, and `hdbinseg` -- which the 0.5.0 roadmap recorded as
-# back at 1.0.3 -- is in the CRAN archive again as of this release, so
-# `sbs` stays here rather than moving to the wired table.
+# Three wait on CRAN: `robseg`, `FOCuS` and `changeforest` have never been
+# on it. `gfpop`, the fourth of 0.7.0's five, returned to CRAN (1.1.2,
+# September 2026) and is wired in 0.8.0. `hdbinseg` is on CRAN (1.0.3) but
+# requires R >= 4.5, which the release checks here cannot run with every
+# engine, so `sbs` waits for 0.9.0 rather than shipping untested.
 #
 # The point of `cpt_register_method()` (see R/registry.R) is that none of
 # these is a hard blocker any more: install the engine from wherever it
@@ -925,10 +924,9 @@ run_registered_method <- function(entry, x, change_in, penalty, ...) {
 planned_methods <- function() {
   tibble::tribble(
     ~method,        ~change_in,                     ~engine,        ~status,   ~target_release,
-    "gfpop",        "mean (graph-constrained)",     "gfpop",        "planned", "when on CRAN",
     "robust",       "mean (robust loss)",           "robseg",       "planned", "when on CRAN",
     "focus",        "mean (online)",                "FOCuS",        "planned", "when on CRAN",
-    "sbs",          "mean (high-dimensional)",      "hdbinseg",     "planned", "when on CRAN",
+    "sbs",          "mean (high-dimensional)",      "hdbinseg",     "planned", "0.9.0",
     "changeforest", "distribution (random forest)", "changeforest", "planned", "when on CRAN"
   )
 }
@@ -1074,7 +1072,7 @@ cpt_methods <- function(capabilities = TRUE) {
   # no package for this package to look for).
   # Assign NA first and fill only the `available` subset: ifelse() evaluates
   # BOTH arms, so this used to call find.package() for all 55 rows -- the
-  # five planned engines and every registered one included -- and then throw
+  # planned engines and every registered one included -- and then throw
   # those answers away. A registration made with `engine = NULL` stores
   # NA_character_, which find.package() is then handed.
   methods$installed <- NA

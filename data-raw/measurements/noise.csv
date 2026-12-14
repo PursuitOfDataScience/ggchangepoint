@@ -1719,3 +1719,123 @@
 "capa","default","hetero",8,2,0
 "capa","default","hetero",9,2,4
 "capa","default","hetero",10,2,4
+"gfpop","default","iid",1,2,0
+"gfpop","default","iid",2,2,0
+"gfpop","default","iid",3,2,0
+"gfpop","default","iid",4,2,0
+"gfpop","default","iid",5,2,0
+"gfpop","default","iid",6,2,0
+"gfpop","default","iid",7,2,0
+"gfpop","default","iid",8,2,0
+"gfpop","default","iid",9,2,0
+"gfpop","default","iid",10,2,0
+"gfpop","default","heavy",1,2,2
+"gfpop","default","heavy",2,2,2
+"gfpop","default","heavy",3,2,2
+"gfpop","default","heavy",4,2,2
+"gfpop","default","heavy",5,2,7
+"gfpop","default","heavy",6,2,0
+"gfpop","default","heavy",7,2,4
+"gfpop","default","heavy",8,2,2
+"gfpop","default","heavy",9,2,6
+"gfpop","default","heavy",10,2,2
+"gfpop","default","ar1",1,2,7
+"gfpop","default","ar1",2,2,11
+"gfpop","default","ar1",3,2,10
+"gfpop","default","ar1",4,2,12
+"gfpop","default","ar1",5,2,12
+"gfpop","default","ar1",6,2,12
+"gfpop","default","ar1",7,2,8
+"gfpop","default","ar1",8,2,8
+"gfpop","default","ar1",9,1,17
+"gfpop","default","ar1",10,2,18
+"gfpop","default","hetero",1,2,7
+"gfpop","default","hetero",2,2,12
+"gfpop","default","hetero",3,2,7
+"gfpop","default","hetero",4,2,5
+"gfpop","default","hetero",5,2,6
+"gfpop","default","hetero",6,2,5
+"gfpop","default","hetero",7,2,5
+"gfpop","default","hetero",8,2,6
+"gfpop","default","hetero",9,2,11
+"gfpop","default","hetero",10,2,9
+"gfpop","robust_k = 3","iid",1,2,0
+"gfpop","robust_k = 3","iid",2,2,0
+"gfpop","robust_k = 3","iid",3,2,0
+"gfpop","robust_k = 3","iid",4,2,0
+"gfpop","robust_k = 3","iid",5,2,0
+"gfpop","robust_k = 3","iid",6,2,0
+"gfpop","robust_k = 3","iid",7,2,0
+"gfpop","robust_k = 3","iid",8,2,0
+"gfpop","robust_k = 3","iid",9,2,0
+"gfpop","robust_k = 3","iid",10,2,0
+"gfpop","robust_k = 3","heavy",1,2,0
+"gfpop","robust_k = 3","heavy",2,2,0
+"gfpop","robust_k = 3","heavy",3,2,0
+"gfpop","robust_k = 3","heavy",4,2,0
+"gfpop","robust_k = 3","heavy",5,2,1
+"gfpop","robust_k = 3","heavy",6,2,0
+"gfpop","robust_k = 3","heavy",7,2,0
+"gfpop","robust_k = 3","heavy",8,2,0
+"gfpop","robust_k = 3","heavy",9,2,0
+"gfpop","robust_k = 3","heavy",10,2,0
+"gfpop","robust_k = 3","ar1",1,1,2
+"gfpop","robust_k = 3","ar1",2,2,2
+"gfpop","robust_k = 3","ar1",3,2,1
+"gfpop","robust_k = 3","ar1",4,2,1
+"gfpop","robust_k = 3","ar1",5,2,0
+"gfpop","robust_k = 3","ar1",6,2,1
+"gfpop","robust_k = 3","ar1",7,2,1
+"gfpop","robust_k = 3","ar1",8,2,3
+"gfpop","robust_k = 3","ar1",9,1,1
+"gfpop","robust_k = 3","ar1",10,1,5
+"gfpop","robust_k = 3","hetero",1,1,1
+"gfpop","robust_k = 3","hetero",2,1,1
+"gfpop","robust_k = 3","hetero",3,2,0
+"gfpop","robust_k = 3","hetero",4,2,0
+"gfpop","robust_k = 3","hetero",5,1,0
+"gfpop","robust_k = 3","hetero",6,2,0
+"gfpop","robust_k = 3","hetero",7,2,0
+"gfpop","robust_k = 3","hetero",8,1,0
+"gfpop","robust_k = 3","hetero",9,1,0
+"gfpop","robust_k = 3","hetero",10,2,0
+"ga","default","iid",1,2,0
+"ga","default","iid",2,2,0
+"ga","default","iid",3,2,0
+"ga","default","iid",4,2,0
+"ga","default","iid",5,2,0
+"ga","default","iid",6,2,0
+"ga","default","iid",7,2,0
+"ga","default","iid",8,2,0
+"ga","default","iid",9,2,0
+"ga","default","iid",10,2,0
+"ga","default","heavy",1,2,0
+"ga","default","heavy",2,2,0
+"ga","default","heavy",3,2,0
+"ga","default","heavy",4,2,0
+"ga","default","heavy",5,2,0
+"ga","default","heavy",6,2,0
+"ga","default","heavy",7,2,0
+"ga","default","heavy",8,2,0
+"ga","default","heavy",9,2,0
+"ga","default","heavy",10,2,0
+"ga","default","ar1",1,1,1
+"ga","default","ar1",2,2,0
+"ga","default","ar1",3,2,0
+"ga","default","ar1",4,2,0
+"ga","default","ar1",5,0,0
+"ga","default","ar1",6,0,0
+"ga","default","ar1",7,2,0
+"ga","default","ar1",8,2,0
+"ga","default","ar1",9,1,1
+"ga","default","ar1",10,0,1
+"ga","default","hetero",1,2,0
+"ga","default","hetero",2,2,0
+"ga","default","hetero",3,2,0
+"ga","default","hetero",4,2,0
+"ga","default","hetero",5,2,0
+"ga","default","hetero",6,2,0
+"ga","default","hetero",7,2,0
+"ga","default","hetero",8,2,0
+"ga","default","hetero",9,2,0
+"ga","default","hetero",10,2,0

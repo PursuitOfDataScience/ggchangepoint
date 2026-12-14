@@ -136,6 +136,10 @@ cpt_references <- function() {
     # ---- 0.7.0 ---------------------------------------------------------------
     "capa", "Fisch, A. T. M., Eckley, I. A. and Fearnhead, P. (2022). A linear time method for the detection of collective and point anomalies. Statistical Analysis and Data Mining, 15(4), 494-508. For a multivariate series: Fisch, A. T. M., Eckley, I. A. and Fearnhead, P. (2022). Subset multivariate collective and point anomaly detection. Journal of Computational and Graphical Statistics, 31(2), 574-585.",
 
+    # ---- 0.8.0 ---------------------------------------------------------------
+    "gfpop", "Runge, V., Hocking, T. D., Romano, G., Afghah, F., Fearnhead, P. and Rigaill, G. (2023). gfpop: An R package for univariate graph-constrained change-point detection. Journal of Statistical Software, 106(6), 1-39.",
+    "ga", "Li, M. and Lu, Q. (2024). changepointGA: An R package for fast changepoint detection via genetic algorithm. arXiv:2410.15571. The island model: Lu, Q., Lund, R. and Lee, T. C. M. (2010). An MDL approach to the climate segmentation problem. Annals of Applied Statistics, 4(1), 299-319.",
+
     # ---- tools that are methods in their own right -------------------------
     "copps", "Zou, C., Wang, G. and Li, R. (2020). Consistent selection of the number of change-points via sample-splitting. Annals of Statistics, 48(1), 413-439.",
     "mbic", "Zhang, N. R. and Siegmund, D. O. (2007). A modified Bayes information criterion with applications to the analysis of comparative genomic hybridization data. Biometrics, 63(1), 22-32.",

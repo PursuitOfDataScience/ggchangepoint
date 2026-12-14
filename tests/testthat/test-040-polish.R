@@ -1759,9 +1759,9 @@ test_that("R66: a planned method is named as planned, not denied", {
   tb <- as.data.frame(cpt_methods())
   planned <- tb$method[tb$status == "planned"]
   # Updated in 0.5.0: `changeforest` joined the table, and every method that
-  # was waiting only on a wrapper got one.
-  expect_setequal(planned,
-                  c("gfpop", "robust", "focus", "sbs", "changeforest"))
+  # was waiting only on a wrapper got one. Updated in 0.8.0: `gfpop` came
+  # back to CRAN and is wired.
+  expect_setequal(planned, c("robust", "focus", "sbs", "changeforest"))
   for (m in planned) {
     expect_error(cpt_detect(rnorm(50), method = m),
                  "planned but not wired", info = m)
@@ -1776,11 +1776,10 @@ test_that("R66: a planned method is named as planned, not denied", {
   # planned rows carry no installed flag and every wired row does
   expect_true(all(is.na(tb$installed[tb$status == "planned"])))
   expect_false(any(is.na(tb$installed[tb$status == "available"])))
-  # 0.5.0: every remaining planned method waits on CRAN, and nothing waits
-  # on a wrapper. `hdbinseg` was back at 1.0.3 when the 0.5.0 roadmap was
-  # written and is in the archive again, so `sbs` moved from "next release"
-  # to "when on CRAN" rather than into the wired table.
-  expect_true(all(tb$target_release[tb$status == "planned"] ==
-                    "when on CRAN"))
-  expect_identical(tb$target_release[tb$method == "sbs"], "when on CRAN")
+  # 0.5.0: every remaining planned method waited on CRAN. 0.8.0: `hdbinseg`
+  # is on CRAN again (1.0.3) but needs R >= 4.5, so `sbs` waits on a wrapper
+  # and names the release; the other three still wait on CRAN.
+  expect_true(all(tb$target_release[tb$status == "planned" &
+                                      tb$method != "sbs"] == "when on CRAN"))
+  expect_identical(tb$target_release[tb$method == "sbs"], "0.9.0")
 })

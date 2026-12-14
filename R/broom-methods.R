@@ -292,9 +292,9 @@ glance.ggcpt <- function(x, ...) {
 #' do this are exactly the ones \code{\link{cpt_methods}()} marks in its
 #' \code{fitted} column: \code{smuce}, \code{hsmuce}, \code{cpop},
 #' \code{bcp}, \code{bocpd}, \code{beast}, \code{decafs},
-#' \code{segmented}, \code{envcpt}, \code{mcp} and \code{bfast}; a
-#' formula fit carries its piecewise regression's fitted values the same
-#' way.
+#' \code{segmented}, \code{envcpt}, \code{mcp}, \code{bfast} and
+#' \code{gfpop} (its constrained, or robust, levels); a formula fit
+#' carries its piecewise regression's fitted values the same way.
 #' @export
 #' @examples
 #' set.seed(2026)

@@ -128,7 +128,13 @@ Caused by error:
 "binsegrcpp",10000,0.0109999999999999,4,"ok",""
 "binsegrcpp",1e+05,0.048,4,"ok",""
 "binsegrcpp",1e+06,0.618,4,"ok",""
-"capa",1000,0.135,9,"ok",NA
-"capa",10000,0.154,8,"ok",NA
-"capa",1e+05,0.356,9,"ok",NA
-"capa",1e+06,3.216,8,"ok",NA
+"capa",1000,0.206,9,"ok",NA
+"capa",10000,0.22,8,"ok",NA
+"capa",1e+05,0.473,9,"ok",NA
+"capa",1e+06,4.406,8,"ok",NA
+"gfpop",1000,0.028,4,"ok",NA
+"gfpop",10000,0.069,4,"ok",NA
+"gfpop",1e+05,0.703,4,"ok",NA
+"gfpop",1e+06,8.419,4,"ok",NA
+"ga",1000,8.435,4,"ok",NA
+"ga",10000,NA,NA,"timeout",NA

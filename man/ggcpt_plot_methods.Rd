@@ -24,6 +24,8 @@
 \alias{plot.ggcpt_abruptness}
 \alias{plot.ggcpt_screen}
 \alias{plot.ggcpt_k_weights}
+\alias{plot.ggcpt_panel}
+\alias{plot.ggcpt_regimes}
 \title{Base plot() methods for ggchangepoint result objects}
 \usage{
 \method{plot}{ggcpt_selection}(x, ...)
@@ -69,6 +71,10 @@
 \method{plot}{ggcpt_screen}(x, ...)
 
 \method{plot}{ggcpt_k_weights}(x, ...)
+
+\method{plot}{ggcpt_panel}(x, ...)
+
+\method{plot}{ggcpt_regimes}(x, ...)
 }
 \arguments{
 \item{x}{A result object created by one of the package's \code{cpt_*()}

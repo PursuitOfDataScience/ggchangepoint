@@ -53,13 +53,14 @@ test_that("cpt_methods reports capabilities and installation status", {
 
 test_that("planned methods are named, not denied", {
   pl <- ggchangepoint:::planned_methods()
-  expect_true(all(pl$target_release == "when on CRAN"))
-  expect_error(cpt_detect(x_step, method = "gfpop"), "planned but not wired")
+  # Three wait on CRAN. hdbinseg is on CRAN again but needs R >= 4.5, so
+  # `sbs` waits on a wrapper instead, and says which release.
+  expect_true(all(pl$target_release[pl$method != "sbs"] == "when on CRAN"))
+  expect_identical(pl$target_release[pl$method == "sbs"], "0.9.0")
+  expect_error(cpt_detect(x_step, method = "robust"), "planned but not wired")
   expect_error(cpt_detect(x_step, method = "sbs"), "hdbinseg")
-  # hdbinseg went back into the CRAN archive after the 0.5.0 roadmap was
-  # written, so `sbs` waits on CRAN like the rest rather than on a wrapper.
-  expect_error(cpt_detect(x_step, method = "sbs"),
-               "being available from CRAN")
+  expect_error(cpt_detect(x_step, method = "sbs"), "planned for 0.9.0")
+  expect_error(cpt_detect(x_step, method = "focus"), "available from CRAN")
 })
 
 test_that("as_ggcpt enforces the same contract as a wrapper", {
@@ -127,6 +128,8 @@ test_that("registration refuses to shadow or mislabel", {
   expect_error(cpt_register_method("pelt", function(x, ...) 1),
                "built-in method")
   expect_error(cpt_register_method("gfpop", function(x, ...) 1),
+               "built-in method")
+  expect_error(cpt_register_method("focus", function(x, ...) 1),
                "planned built-in")
   expect_error(cpt_register_method("bad", "not a function"),
                "must be a function")
@@ -207,10 +210,14 @@ test_that("an engine CRAN no longer serves is declared where it comes from", {
   suggests <- trimws(gsub("\\([^)]*\\)", "",
                           strsplit(desc[, "Suggests"], ",")[[1]]))
   expect_true(all(names(repos) %in% suggests))
+  # fpop, archived 2026-09-14, comes from the same repository: R-Forge
+  # still builds it, but CRAN's checks found R-Forge empty twice.
   expect_identical(
     ggchangepoint:::install_hint("fpop"),
-    "install.packages('fpop', repos = 'https://R-Forge.R-project.org')"
+    paste0("install.packages('fpop', repos = ",
+           "'https://pursuitofdatascience.github.io/ggchangepoint/repo')")
   )
+  expect_false(any(grepl("R-Forge", declared, fixed = TRUE)))
   # ocp, archived 2026-10-12, has no home but the package website's
   # repository of archived engines.
   expect_identical(
@@ -247,7 +254,7 @@ test_that("cpt_install_engines() fetches ocp from the package website", {
   expect_identical(rest[[1]]$repos, "https://example.org")
 })
 
-test_that("cpt_install_engines() fetches fpop from R-Forge, the rest as asked", {
+test_that("cpt_install_engines() fetches fpop from the package website", {
   calls <- list()
   local_mocked_bindings(
     engine_installed = function(pkg) FALSE,
@@ -256,26 +263,26 @@ test_that("cpt_install_engines() fetches fpop from R-Forge, the rest as asked", 
       invisible(NULL)
     }
   )
+  site <- "https://pursuitofdatascience.github.io/ggchangepoint/repo"
   expect_warning(cpt_install_engines("core"), "still not installed")
-  from_forge <- Filter(function(cl) "fpop" %in% cl$pkgs, calls)
-  expect_length(from_forge, 1)
-  expect_identical(from_forge[[1]]$pkgs, "fpop")
+  from_site <- Filter(function(cl) "fpop" %in% cl$pkgs, calls)
+  expect_length(from_site, 1)
+  expect_identical(from_site[[1]]$pkgs, "fpop")
   # getOption("repos") is a named vector (CRAN = ...), so compare values.
-  expect_identical(unname(from_forge[[1]]$repos),
-                   unname(c("https://R-Forge.R-project.org",
-                            getOption("repos"))))
+  expect_identical(unname(from_site[[1]]$repos),
+                   unname(c(site, getOption("repos"))))
   # Everything else goes through the caller's own repositories untouched.
   rest <- Filter(function(cl) !"fpop" %in% cl$pkgs, calls)
   expect_length(rest, 1)
   expect_null(rest[[1]]$repos)
 
-  # A caller's `repos` is kept, behind R-Forge for fpop.
+  # A caller's `repos` is kept, behind the website for fpop.
   calls <- list()
   expect_warning(cpt_install_engines("core", repos = "https://example.org"),
                  "still not installed")
-  from_forge <- Filter(function(cl) "fpop" %in% cl$pkgs, calls)
-  expect_identical(unname(from_forge[[1]]$repos),
-                   c("https://R-Forge.R-project.org", "https://example.org"))
+  from_site <- Filter(function(cl) "fpop" %in% cl$pkgs, calls)
+  expect_identical(unname(from_site[[1]]$repos),
+                   c(site, "https://example.org"))
   rest <- Filter(function(cl) !"fpop" %in% cl$pkgs, calls)
   expect_identical(rest[[1]]$repos, "https://example.org")
 })

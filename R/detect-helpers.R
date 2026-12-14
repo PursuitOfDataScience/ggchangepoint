@@ -134,6 +134,18 @@ group_names <- function(df, expr, caller) {
 # what says which order the observations belong in.
 #' @noRd
 detect_grouped <- function(x, groups, y_expr, index_expr, caller, args) {
+  parts <- split_grouped_frame(x, groups, y_expr, index_expr, caller)
+  batch_args <- c(list(parts$series), args)
+  batch_args$index <- parts$index
+  out <- do.call(cpt_batch, batch_args)
+  attach_group_keys(out, parts$keys, groups)
+}
+
+# Internal: the splitting half of detect_grouped(), shared with
+# cpt_panel(): one numeric series per group, in index order, with the
+# per-series indices (NULL without an index) and the group keys, sorted.
+#' @noRd
+split_grouped_frame <- function(x, groups, y_expr, index_expr, caller) {
   df <- as.data.frame(x)
   tsib <- inherits(x, "tbl_ts") && requireNamespace("tsibble", quietly = TRUE)
   index_col <- if (!is.null(index_expr)) {
@@ -192,10 +204,8 @@ detect_grouped <- function(x, groups, y_expr, index_expr, caller, args) {
     series[[ustr[k]]] <- yv[rows]
     if (!is.null(index_col)) idx_list[[ustr[k]]] <- index_col[rows]
   }
-  batch_args <- c(list(series), args)
-  batch_args$index <- if (length(idx_list)) idx_list else NULL
-  out <- do.call(cpt_batch, batch_args)
-  attach_group_keys(out, ukeys, groups)
+  list(series = series, index = if (length(idx_list)) idx_list else NULL,
+       keys = ukeys, index_name = index_name)
 }
 
 # Internal: put the grouping columns on a batch result, before `series`, so

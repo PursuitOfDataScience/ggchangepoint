@@ -66,6 +66,8 @@ Other changepoint engines:
 \code{\link{fcov_wrapper}()},
 \code{\link{fmean_wrapper}()},
 \code{\link{fpop_wrapper}()},
+\code{\link{ga_wrapper}()},
+\code{\link{gfpop_wrapper}()},
 \code{\link{hdcov_wrapper}()},
 \code{\link{hdreg_wrapper}()},
 \code{\link{idetect_wrapper}()},

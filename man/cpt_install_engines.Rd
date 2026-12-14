@@ -11,7 +11,7 @@ cpt_install_engines(bundle = "core", dry_run = FALSE, ...)
 \describe{
   \item{\code{"core"}}{the engines the common methods need: \pkg{fpop},
     \pkg{wbs}, \pkg{breakfast}, \pkg{not}, \pkg{mosum}, \pkg{IDetect},
-    \pkg{stepR}.}
+    \pkg{stepR}, \pkg{gfpop}.}
   \item{\code{"bayesian"}}{\pkg{bcp}, \pkg{ocp}, \pkg{Rbeast}.}
   \item{\code{"nonparametric"}}{\pkg{cpm}, \pkg{kcpRS},
     \pkg{CptNonPar}, \pkg{SNSeg}.}
@@ -20,7 +20,8 @@ cpt_install_engines(bundle = "core", dry_run = FALSE, ...)
   \item{\code{"functional"}}{\pkg{fChange}, \pkg{KWCChangepoint},
     \pkg{fabisearch}.}
   \item{\code{"regression"}}{\pkg{strucchange}, \pkg{segmented},
-    \pkg{EnvCpt}, \pkg{DeCAFS}, \pkg{cpop}, \pkg{fastcpd}.}
+    \pkg{EnvCpt}, \pkg{DeCAFS}, \pkg{cpop}, \pkg{fastcpd},
+    \pkg{changepointGA}.}
   \item{\code{"inference"}}{\pkg{nsp}, \pkg{crossvalidationCP},
     \pkg{changepoint.influence}, \pkg{penaltyLearning}.}
   \item{\code{"applied"}}{\pkg{trend}, \pkg{ChangePointTaylor},
@@ -52,10 +53,9 @@ family in one call.
 }
 \details{
 Every package comes from the repositories in \code{getOption("repos")}
-except the two engines CRAN has archived. \pkg{fpop}, archived in
-September 2026 at its maintainer's request, is installed from R-Forge
-(\url{https://R-Forge.R-project.org}), where it is developed. \pkg{ocp},
-archived in October 2026, is installed from the package website
+except the two engines CRAN has archived, \pkg{fpop} (September 2026, at
+its maintainer's request) and \pkg{ocp} (October 2026). Both are
+installed from the package website
 (\url{https://pursuitofdatascience.github.io/ggchangepoint/repo/}), a
 CRAN-like repository that serves the last CRAN release of every engine
 CRAN no longer does.

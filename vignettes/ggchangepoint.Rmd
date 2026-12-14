@@ -60,12 +60,15 @@ has_segmented <- requireNamespace("segmented", quietly = TRUE)
 has_envcpt    <- requireNamespace("EnvCpt", quietly = TRUE)
 has_fastcpd   <- requireNamespace("fastcpd", quietly = TRUE)
 has_plotly    <- requireNamespace("plotly", quietly = TRUE)
+has_gfpop     <- requireNamespace("gfpop", quietly = TRUE)
+has_ga        <- requireNamespace("changepointGA", quietly = TRUE)
+has_depmix    <- requireNamespace("depmixS4", quietly = TRUE)
 ```
 
 # Abstract
 
 **ggchangepoint** provides a unified, tidy, `ggplot2`-native interface to
-changepoint detection in R: one dispatcher (`cpt_detect()`) covering 51
+changepoint detection in R: one dispatcher (`cpt_detect()`) covering 53
 methods across six methodological families, one result class (`ggcpt`) with
 a stable tidy contract, and one visualisation entry point (`autoplot()`)
 that draws everything a method reports, including confidence intervals and
@@ -104,6 +107,16 @@ sequential detection on a stream and its detection-delay accounting.
 > control charts in `cpt_monitor()`; and `capa` (`capa_wrapper()`) for
 > stretches that return to a baseline. `vignette("inference")` covers the
 > first six and `vignette("monitoring")` the charts.
+
+> **New in 0.8.0.** Panels of related series: `cpt_panel()` finds the
+> changes they share from all of them at once and tests which series carry
+> each. Regimes: `cpt_regimes()` says which segments are the same state,
+> returned to, and `cpt_from_states()` turns a hidden Markov model's
+> states into a result. Two engines: `gfpop` (`gfpop_wrapper()`), optimal
+> partitioning under constraints such as "the level only rises" and with a
+> loss outliers cannot pull, and `ga` (`ga_wrapper()`), a genetic search for
+> mean changes under autocorrelated errors. The "Panels and regimes"
+> article on the package website goes further.
 
 ```{r data}
 set.seed(2026)
@@ -184,10 +197,11 @@ tidy(cpt_detect(x, method = "not", contrast = "pcwsLinMean"))
 
 `cpt_methods()` is the live capability table: every method the package
 knows, its engine package, what it can detect, and whether the engine is
-installed. Five rows carry status `"planned"` rather than `"available"`:
-their engines (`gfpop`, `robseg`, `FOCuS`, `hdbinseg`, `changeforest`) are
-not on CRAN, so they are documented as future work and are *not* wired to
-`cpt_detect()`.
+installed. Four rows carry status `"planned"` rather than `"available"`:
+three of their engines (`robseg`, `FOCuS`, `changeforest`) are not on CRAN,
+and the fourth (`hdbinseg`, for sparsified binary segmentation) is, but
+needs a newer R than this package does, so it waits for 0.9.0; none of the
+four is wired to `cpt_detect()`.
 
 ```{r methods}
 print(cpt_methods(), n = Inf)
@@ -853,6 +867,91 @@ cpt_unregister_method("biggest_jump")
 ```{r install-tour}
 cpt_install_engines("bayesian", dry_run = TRUE)[, c("package",
                                                     "installed_before")]
+```
+
+# The 0.8.0 surface
+
+## Panels
+
+`cpt_panel()` is for many related series: a fleet of sensors, a chain of
+stores. It finds the changes the series share from all of them at once, so
+a shift too small for any one series to show is found when enough of them
+carry it, then tests each series at each common changepoint and, under the
+default partial pooling, searches each series for changes of its own:
+
+```{r panel-tour, fig.alt = "Thirty series as rows of colour, with two common changepoints ruled across the panel and the supporting series marked"}
+set.seed(2026)
+stores <- sapply(1:30, function(i) {
+  rnorm(120) + 0.6 * (seq_len(120) > 60) + 2 * (i <= 5) * (seq_len(120) > 90)
+})
+colnames(stores) <- paste0("store", 1:30)
+pan <- cpt_panel(stores)
+pan
+head(tidy(pan))
+glance(pan)[, c("n_common", "n_supported", "n_own")]
+autoplot(pan)
+```
+
+Pooling is the point: every store moved by 0.6 standard deviations after
+week 60, and segmented one at a time only a handful show it.
+
+```{r panel-none}
+nrow(subset(tidy(cpt_panel(stores, pooling = "none")), cp > 55 & cp < 65))
+```
+
+## Regimes
+
+A segmentation treats every segment as new; `cpt_regimes()` asks which
+segments are the same regime, choosing the number of regimes by BIC:
+
+```{r regimes-tour, fig.alt = "A series coloured by regime: two levels it alternates between, with each regime's mean drawn over its segments"}
+set.seed(7)
+y_reg <- c(rnorm(80), rnorm(60, 3), rnorm(80), rnorm(60, 3), rnorm(80))
+reg <- cpt_regimes(cpt_detect(y_reg, method = "pelt"))
+reg
+autoplot(reg)
+```
+
+`cpt_from_states()` goes the other way: the decoded states of a hidden
+Markov model (any package's, or a labelling of your own) become a result,
+with the states as regimes, so the model can be scored and compared like
+any detector:
+
+```{r states-tour}
+states <- rep(c(1, 2, 1, 2, 1), times = c(80, 60, 80, 60, 80))
+hmm_fit <- cpt_from_states(states, y_reg)
+hmm_fit$segments
+cpt_metrics(hmm_fit, c(80, 140, 220, 280))$f1
+```
+
+```{r depmix-tour, eval = has_depmix}
+mod <- depmixS4::depmix(y ~ 1, data = data.frame(y = y_reg), nstates = 2)
+invisible(capture.output(hmm <- depmixS4::fit(mod, verbose = FALSE)))
+cpt_from_states(hmm)$changepoints$cp
+```
+
+## Two more engines
+
+`gfpop` searches under a graph of allowed changes, and with a finite
+`robust_k` its loss stops an outlier from buying a segment:
+
+```{r gfpop-tour, eval = has_gfpop}
+x_out <- x3
+x_out[c(50, 250)] <- c(12, -10)
+cpt_detect(x_out, method = "gfpop")$changepoints$cp
+cpt_detect(x_out, method = "gfpop", robust_k = 3)$changepoints$cp
+gfpop_wrapper(x3, graph = "isotonic")$changepoints$cp
+```
+
+`ga` searches for mean changes with a model of autocorrelated errors,
+which is what an exact dynamic programme cannot optimise; under AR(1)
+noise it rarely reports a change that is not there:
+
+```{r ga-tour, eval = has_ga}
+set.seed(11)
+ar_noise <- as.numeric(arima.sim(list(ar = 0.5), n = 200))
+ga_wrapper(ar_noise + rep(c(0, 1.5), each = 100), seed = 1)$changepoints
+nrow(ga_wrapper(ar_noise, seed = 1)$changepoints)
 ```
 
 # Closing note

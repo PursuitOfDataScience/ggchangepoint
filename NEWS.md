@@ -1,3 +1,126 @@
+# ggchangepoint 0.8.0
+
+Panels and regimes. Two situations a single segmentation does not fit: many
+related series, where the question is whether they changed together and
+which of them did, and a series that changes and comes back, where the
+question is which of its segments are the same state. Each has a function,
+and the panel's statistical promises (its false positive rate, the level of
+its support tests, their false discovery rate) were measured before they
+shipped. Two engines join the dispatcher, which reaches 53 wired methods:
+`gfpop`, optimal partitioning under constraints on the changes, and `ga`, a
+genetic search for mean changes under autocorrelated errors.
+
+## Changes to results
+
+- `cpt_detect(x, method = "gfpop")` runs: gfpop is back on CRAN (1.1.2) and
+  is wired, so the `"planned"` row of `cpt_methods()` became an
+  `"available"` one. Four rows are planned now. `sbs`'s `target_release`
+  is `"0.9.0"` rather than `"when on CRAN"`: hdbinseg is on CRAN again but
+  requires R 4.5 or later.
+- `cpt_recommend()` ranks the engines this release measured (`capa`, which
+  0.7.0 shipped unmeasured, `gfpop` and `ga`): for autocorrelated noise
+  `ga` now comes second, after `kcp`, and fifth for heteroscedastic noise.
+  The rankings for independent and heavy-tailed noise are unchanged.
+- `cpt_install_engines()` and the advice in a missing-engine error install
+  fpop from the package website's repository, which serves the release
+  every CI run tests, instead of R-Forge. `Additional_repositories` lists
+  that repository only: CRAN's check of 0.7.0 on
+  r-devel-linux-x86_64-debian-clang reported "Additional repositories with
+  no packages: https://R-Forge.R-project.org", as 0.5.0's debian-gcc check
+  had, because R-Forge did not answer when the check ran.
+
+## Panels of related series
+
+- New `cpt_panel()`: changepoints across a panel of related series (a wide
+  matrix, a list, or a long, grouped or keyed frame). `pooling = "common"`
+  finds the changes the series share from all of them at once: an exact
+  penalised search (optimal partitioning with PELT pruning) over the sum of
+  the series' costs, computed on each series' normal scores, which have
+  exactly unit variance, so no noise scale is estimated and the penalty
+  (the Laurent-Massart chi-square bound, close to the MBIC for one series)
+  holds whatever the series' level, scale or distribution. Each series is
+  then tested at each common changepoint with a Wilcoxon rank-sum test at
+  a location the *other* series chose, and the p-values of a changepoint
+  are adjusted across the series (Benjamini-Hochberg by default), so the
+  answer names the series that moved. `pooling = "partial"` (the default)
+  also searches each series for changes of its own around the common ones
+  it supports, and `pooling = "none"` segments every series alone and lines
+  their answers up. `autoplot()` draws the panel as a raster with the common
+  changepoints ruled across it, or the support map (`type = "support"`), or
+  small multiples.
+- Measured: on panels of pure noise (1 to 1,000 series of 30 to 500
+  observations, Gaussian, heavy-tailed or Poisson), at most 5.3% reported
+  a common changepoint. A common shift of a quarter of a noise
+  standard deviation after observation 100 of 200 was found in 81% of
+  panels of 20 series and 99.5% of panels of 100, where the same series
+  segmented one at a time found it 0.3% and 0.4% of the time. An
+  unchanged series was rejected by the support test in 5.2% to 6.0% of
+  tests at a nominal 5% in small panels where one other series had moved,
+  and on panels of 40 series, half of them shifted by half a standard
+  deviation, the false discovery rate of the support calls was 0.025 at
+  0.05.
+
+## Regimes
+
+- New `cpt_regimes()`: which segments of a segmentation are the same regime,
+  returned to. The segments are grouped by their level, their variance or
+  both (exactly, by dynamic programming, for a univariate level or
+  variance; by agglomeration otherwise), with the number of regimes chosen
+  by BIC or AIC, and the moves between regimes are counted. On 400 series
+  alternating between two levels over five segments, two regimes were
+  chosen in 90% of series for levels one noise standard deviation apart and
+  in 95% at 1.5.
+- New `cpt_from_states()`: a decoded state sequence (a hidden Markov or
+  Markov-switching model's, or a labelling of your own) as a `ggcpt`
+  result, with a changepoint at every transition and the states as
+  regimes, so the model can be scored, plotted and compared like a
+  detector. A model fitted with depmixS4 is read directly, with the
+  posterior probability of each segment's state.
+- The web article *Panels and regimes* works through both, including when
+  a changepoint model is the wrong tool and a hidden Markov model is right.
+
+## Two engines
+
+- New method `gfpop` (`gfpop_wrapper()`, from gfpop): exact optimal
+  partitioning under a graph of allowed changes: every change upward
+  (`graph = "isotonic"`), rises and falls alternating (`"updown"`), or no
+  change smaller than `gap` (`"relevant"`), with the biweight loss
+  (`robust_k`) so an outlier cannot buy a segment. The series is
+  standardised by its noise level first, so the penalty, the gap and the
+  loss threshold mean the same in any units, and the fitted signal is the
+  engine's constrained level. In the noise benchmark, `robust_k = 3` took
+  its false changepoints per series from 2.9 to 0.1 under heavy-tailed
+  noise and from 7.3 to 0.2 under heteroskedastic noise.
+- New method `ga` (`ga_wrapper()`, from changepointGA): a genetic search for
+  the mean changes that minimise the BIC of a regression with AR(1) errors
+  (or ARMA errors with orders chosen by the search; island model with
+  `islands`), an objective the exact dynamic programmes cannot optimise.
+  In the noise benchmark, under AR(1) noise at 0.7 it reported 0.3 false
+  changepoints per series where the median of the other 37 engines was 3.1,
+  at a cost: 8.4 seconds for 1,000 observations. Its `seed` is scoped to
+  the call, unlike the engine's own, which resets the caller's random
+  number stream.
+
+## Measured, not asserted
+
+- `cpt_calibration` gains two rows: the size of `cpt_panel()`'s support
+  test and the false discovery rate of its support calls.
+- The engine tables (`cpt_runtimes`, `cpt_invariances`,
+  `cpt_noise_benchmark`, `cpt_data_types`, `cpt_null_sizes`) gain rows for
+  `capa`, which 0.7.0 shipped unmeasured, and for `gfpop` and `ga`, so
+  `cpt_recommend()` scores all three from measurements.
+- `data-raw/panel_measurements.R` reproduces every number `?cpt_panel` and
+  `?cpt_regimes` quote.
+
+## Smaller changes
+
+- The vignettes' gfpop reference pointed at a different paper in the
+  Journal of Statistical Software; it now cites Runge et al. (2023).
+- The 0.7.0 signatures join the 0.5.0 and 0.6.0 ones in the stability
+  test: every argument keeps its name and position.
+- gfpop, changepointGA and depmixS4 join `Suggests`; `cpt_install_engines()`
+  installs gfpop with `"core"` and changepointGA with `"regression"`.
+
 # ggchangepoint 0.7.0
 
 The inferential release. A detection says where a series changed; the
