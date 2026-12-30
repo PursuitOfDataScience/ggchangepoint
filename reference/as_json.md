@@ -189,7 +189,7 @@ cat(as_json(fit, data = FALSE))
 #>   "engine_version": "2.3",
 #>   "ggchangepoint_version": "0.9.0",
 #>   "r_version": "4.6.2",
-#>   "created": "2026-12-30T09:29:12+0000",
+#>   "created": "2026-12-30T10:22:18+0000",
 #>   "change_in": "mean",
 #>   "family": null,
 #>   "penalty": {
@@ -242,7 +242,7 @@ cat(as_json(fit, data = FALSE))
 #>   "constraints": null,
 #>   "regression": null,
 #>   "details": {
-#>     "runtime": 0.0030000000000001137
+#>     "runtime": 0.002000000000000668
 #>   },
 #>   "diagnostics": {
 #>     "residual_dependence": {

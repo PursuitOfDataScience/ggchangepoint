@@ -100,8 +100,8 @@ accounting.
 > ([`wcm_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/wcm_wrapper.md))
 > for autocorrelated series, and `sbs`
 > ([`sbs_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/sbs_wrapper.md))
-> for many series that change together. [The last
-> section](#the-0.9.0-surface) runs them.
+> for many series that change together. [The last section](#surface-090)
+> runs them.
 
 ``` r
 
@@ -204,7 +204,7 @@ summary(res)
 #>   CP convention:      left
 #>   Series length:      200
 #>   Penalty:            MBIC
-#>   Runtime (seconds):  0.032
+#>   Runtime (seconds):  0.026
 #> 
 #> Segments:
 #> # A tibble: 2 × 5

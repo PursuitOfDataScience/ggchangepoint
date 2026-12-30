@@ -108,7 +108,7 @@ str(fit$versions)
 #>  $ engine_version: chr "1.6-0"
 #>  $ ggchangepoint : chr "0.9.0"
 #>  $ r             : chr "4.6.2"
-#>  $ created       : chr "2026-12-30T09:33:31+0000"
+#>  $ created       : chr "2026-12-30T10:26:06+0000"
 ```
 
 `glance(fit)` carries the engine version as a column, so a table of

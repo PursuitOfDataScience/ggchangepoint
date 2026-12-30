@@ -453,6 +453,9 @@ section *Fixes* lists the answers that were wrong.
   and *Streaming* have new sections, *Choosing a method* has branches
   for panels, distances, monitors and calibrated penalties, and every
   exported function appears on a page.
+- [`?mcp_wrapper`](https://pursuitofdatascience.github.io/ggchangepoint/reference/mcp_wrapper.md)
+  says which JAGS to install on macOS. Homebrew’s makes R abort next to
+  an engine that uses threads.
 
 ## ggchangepoint 0.8.0
 

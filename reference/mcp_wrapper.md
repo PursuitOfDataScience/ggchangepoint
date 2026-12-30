@@ -93,6 +93,11 @@ failing several frames later inside
 [`summary()`](https://rdrr.io/r/base/summary.html). Everything else in
 the package works without JAGS.
 
+On macOS install JAGS from <https://mcmc-jags.sourceforge.io>, which is
+where CRAN's rjags looks for it. Homebrew's JAGS brings a second OpenMP
+library with it, and R aborts when an engine that uses threads, such as
+fastcpd, runs in the same session.
+
 ## References
 
 Lindeløv JK (2020). “mcp: An R package for regression with multiple

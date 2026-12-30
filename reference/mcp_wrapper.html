@@ -165,6 +165,10 @@ posterior samples, with a warning rather than an error. This wrapper
 checks for that and says so plainly instead of failing several frames
 later inside <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code>. Everything else in the package works
 without JAGS.</p>
+<p>On macOS install JAGS from <a href="https://mcmc-jags.sourceforge.io" class="external-link">https://mcmc-jags.sourceforge.io</a>, which is
+where CRAN's <span class="pkg">rjags</span> looks for it. Homebrew's JAGS brings a second
+OpenMP library with it, and R aborts when an engine that uses threads, such
+as <span class="pkg">fastcpd</span>, runs in the same session.</p>
     </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
