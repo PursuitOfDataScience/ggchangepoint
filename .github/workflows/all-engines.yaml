@@ -123,3 +123,11 @@ jobs:
           options(rgl.useNULL = TRUE)
           res <- devtools::test(reporter = testthat::ProgressReporter$new(
             show_praise = FALSE), stop_on_failure = TRUE)
+
+      # The suite fails when an engine stops working. This fails when a new
+      # release of one answers differently on six fixed series, and prints
+      # the old answer beside the new one. It runs even if the suite failed,
+      # because it often says why.
+      - name: Every engine still gives the recorded answers
+        if: ${{ !cancelled() }}
+        run: Rscript data-raw/engine_answers.R check

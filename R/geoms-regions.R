@@ -408,19 +408,24 @@ stat_cpt_region <- function(mapping = NULL, data = NULL, geom = GeomCptRegion,
   )
 }
 
-# Internal: the argument names a built-in method's detection accepts
-# (cpt_detect()'s own, the wrapper's and its engine's), or none for a name
-# that is not a built-in method.
+# Internal: the argument names a method's detection accepts (cpt_detect()'s
+# own, the wrapper's and its engine's, or a registered detector's), or none
+# for a name that is not a method.
 #' @noRd
 detector_arg_names <- function(method) {
   reg <- builtin_registry()
   if (!is.character(method) || length(method) != 1L || is.na(method)) {
     return(character(0))
   }
+  own <- names(formals(cpt_detect))
+  entry <- registry_get(method)
+  if (!is.null(entry)) {
+    return(setdiff(union(own, names(formals(args(entry$fn)))), "..."))
+  }
   i <- pmatch(method, reg$method)
   if (is.na(i)) return(character(0))
-  tryCatch(unique(c(setdiff(names(formals(cpt_detect)), "..."),
-                    method_arg_names(reg$method[i], reg$wrapper[i]))),
+  tryCatch(setdiff(union(own, method_arg_names(reg$method[i],
+                                               reg$wrapper[i])), "..."),
            error = function(e) character(0))
 }
 

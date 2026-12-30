@@ -43,6 +43,21 @@ residual_dependence <- function(value, cps, fitted = NULL, lag = NULL) {
        lag = lag, acf1 = acf1)
 }
 
+# Internal: put the residual dependence on a finished fit. Recorded, not
+# warned: autocorrelated residuals are most real series, and a warning on
+# every one would be tuned out within a week. cpt_assumptions() and
+# cpt_report() read it.
+#' @noRd
+attach_dependence <- function(res) {
+  dep <- residual_dependence(res$data$value, res$changepoints$cp,
+                             fitted = residual_signal(res))
+  if (!is.null(dep)) {
+    res$diagnostics <- c(res$diagnostics %||% list(),
+                         list(residual_dependence = dep))
+  }
+  res
+}
+
 # Internal: the argument of each engine that selects its noise or error
 # model (§189), read from the wrappers' formals (a test keeps it in step).
 # The fix for a violated assumption is often one of these, on the engine
@@ -78,7 +93,9 @@ rate_args <- function() {
     "fcov",     "alpha",          FALSE,
     "bcp",      "prob_threshold", FALSE,
     "beast",    "prob_threshold", FALSE,
-    "bocpd",    "hazard",         FALSE
+    "bocpd",    "hazard",         FALSE,
+    "kernel",   "alpha",          FALSE,
+    "sbs",      "alpha",          FALSE
   )
 }
 
@@ -156,17 +173,23 @@ meanvar_remedy <- function(method) {
 # noise benchmark when it has been measured and from §213's measurement
 # otherwise.
 #' @noRd
-dependence_alternatives <- function(method) {
+dependence_alternatives <- function(method, n = 300) {
   bench <- measured_data("cpt_noise_benchmark")
   if (!is.null(bench)) {
     ar <- bench[bench$regime == "ar1", , drop = FALSE]
     ar <- ar[is.finite(ar$fp) & is.finite(ar$hits), , drop = FALSE]
+    # False alarms at this length, not only at the benchmark's 300.
+    at_n <- vapply(seq_len(nrow(ar)), function(i) {
+      r <- null_rate(ar$method[i], n, "ar1", ar$setting[i])
+      if (is.null(r)) NA_real_ else r$value
+    }, numeric(1))
+    ar$fp <- pmax(ar$fp, at_n, na.rm = TRUE)
     best <- ar[ar$fp <= 1, , drop = FALSE]
     best <- best[order(-best$hits, best$fp), , drop = FALSE]
     best <- utils::head(best, 3)
     if (nrow(best)) {
       return(paste0(best$call, " (", format(round(best$fp, 2)),
-                    " spurious, ", format(round(best$hits, 2)),
+                    " false per series, ", format(round(best$hits, 2)),
                     " of 2 real changes found)", collapse = "; "))
     }
   }
@@ -199,9 +222,14 @@ dependence_alternatives <- function(method) {
 #'       when the engine's answer depends on the data's units (measured) and
 #'       the noise is far from unit scale.}
 #'     \item{\code{expected_false_positives}}{how many changepoints the
-#'       engine is expected to report on this much pure noise: \code{n /
-#'       arl0} for \code{cpm}, and the measured null-size table otherwise.
-#'       Flagged above one.}
+#'       method is expected to report on this much pure noise: \code{n /
+#'       arl0} for \code{cpm}, the target of a \code{\link{cpt_calibrate}()}
+#'       penalty, and the rate measured in \code{\link{cpt_null_sizes}}
+#'       otherwise: on autocorrelated noise if the residuals are
+#'       autocorrelated, on independent noise if not. The table holds each
+#'       method at its default penalty, so for a fit with a penalty or an
+#'       engine argument of your own the answer is \code{NA}. Flagged above
+#'       one.}
 #'     \item{\code{count_plausibility}}{reported changepoints per hundred
 #'       observations, flagged above one: more than \code{n / 100} is more
 #'       often misconfiguration than a finding.}
@@ -226,6 +254,8 @@ cpt_assumptions <- function(fit, lag = NULL) {
   n <- length(v)
   k <- nrow(fit$changepoints)
   method <- scalar_chr(fit$method)
+  calibrated <- identical(scalar_chr(fit$penalty$type), "calibrated")
+  allowed_for <- calibrated && fit$penalty$noise %in% c("ar", "block")
   rows <- list()
   add <- function(component, value, flag, detail, advice = NULL) {
     rows[[length(rows) + 1L]] <<- tibble::tibble(
@@ -247,36 +277,46 @@ cpt_assumptions <- function(fit, lag = NULL) {
     add("residual_dependence", NA_real_, NA,
         "too few residuals to test")
   } else {
-    flagged <- dep$p_value < 0.05
+    dependent <- dep$p_value < 0.05
+    flagged <- dependent && !allowed_for
     add("residual_dependence", dep$p_value, flagged,
         paste0("Ljung-Box at lag ", dep$lag, "; lag-1 autocorrelation ",
-               format(round(dep$acf1, 2))),
+               format(round(dep$acf1, 2)),
+               if (dependent && allowed_for) {
+                 ", which the calibrated penalty allows for"
+               }),
         if (flagged) paste0("The residuals are autocorrelated, the ",
                             "commonest cause of spurious changepoints. ",
-                            dependence_alternatives(method)))
+                            if (can_calibrate(method)) {
+                              "cpt_calibrate() finds a penalty that allows for it. "
+                            },
+                            dependence_alternatives(method, n)))
   }
 
   s <- noise_sd(v)
   inv <- scale_invariant(method)
-  sens <- identical(inv, FALSE) && identical(scalar_chr(fit$change_in),
-                                               "mean")
+  sens <- !calibrated && identical(inv, FALSE) &&
+    identical(scalar_chr(fit$change_in), "mean")
   far <- is.finite(s) && s > 0 && (s <= 0.5 || s >= 2)
   add("scale_sensitivity", s, sens && far,
       paste0("noise sd ", format(signif(s, 3)), "; ",
-             if (is.na(inv)) "scale behaviour of this engine not measured"
+             if (calibrated) "the penalty was calibrated in these units"
+             else if (is.na(inv)) "scale behaviour of this engine not measured"
              else if (sens) "this engine's cost assumes unit noise"
              else "this engine's answer does not depend on the units"),
       if (sens && far) paste0("Standardise the series", meanvar_remedy(method),
                               "."))
 
-  efp <- expected_false_positives(fit)
+  efp <- expected_false_positives(
+    fit, dependent = !is.null(dep) && isTRUE(dep$p_value < 0.05))
   add("expected_false_positives", efp$value, isTRUE(efp$value > 1),
       efp$detail,
       if (isTRUE(efp$value > 1)) efp$advice)
 
   rate <- k / max(1, n / 100)
   add("count_plausibility", rate, rate > 1 && k >= 3,
-      paste0(k, " changepoints in ", n, " observations (",
+      paste0(k, " changepoint", if (k != 1L) "s", " in ", n,
+             " observations (",
              format(round(100 * k / n, 2)), " per hundred)"),
       if (rate > 1 && k >= 3) {
         paste0("More than one changepoint per hundred observations is ",
@@ -301,10 +341,29 @@ cpt_assumptions <- function(fit, lag = NULL) {
             method = method)
 }
 
+# Internal: how many changes a method reports per series of pure noise, at a
+# setting of its noise-model argument, in a noise regime. Read off the
+# measured lengths on log scales; a length outside them gets the rate at the
+# nearest one, and `n` in the answer says which. NULL when not measured.
+#' @noRd
+null_rate <- function(method, n, noise = "iid", setting = "default") {
+  tab <- measured_data("cpt_null_sizes")
+  if (is.null(tab)) return(NULL)
+  t <- tab[tab$method == method & tab$noise == noise &
+             tab$setting == setting, , drop = FALSE]
+  if (!nrow(t)) return(NULL)
+  t <- t[order(t$n), , drop = FALSE]
+  at <- min(max(n, t$n[1]), t$n[nrow(t)])
+  value <- if (nrow(t) == 1L) t$mean_fp else {
+    expm1(stats::approx(log(t$n), log1p(t$mean_fp), xout = log(at))$y)
+  }
+  list(value = value, n = at, reps = min(t$reps))
+}
+
 # Internal: the expected number of false positives for this fit's engine at
 # this length, and where the number comes from.
 #' @noRd
-expected_false_positives <- function(fit) {
+expected_false_positives <- function(fit, dependent = FALSE) {
   n <- nrow(fit$data)
   method <- scalar_chr(fit$method)
   efp <- fit$diagnostics$expected_false_positives
@@ -322,20 +381,52 @@ expected_false_positives <- function(fit) {
         " (NSP's global level)"), advice = NA_character_))
     }
   }
-  tab <- measured_data("cpt_null_sizes")
-  if (!is.null(tab) && method %in% tab$method) {
-    t <- tab[tab$method == method, , drop = FALSE]
-    j <- which.min(abs(log(t$n) - log(n)))
-    return(list(value = t$mean_fp[j],
-                detail = paste0("measured on pure noise at n = ",
-                                format(t$n[j], big.mark = ","), " (",
-                                t$reps[j], " replicates)"),
-                advice = paste0("This engine reports changepoints on pure ",
-                                "noise at this scale; see ",
-                                "cpt_null_sizes.")))
+  if (identical(scalar_chr(fit$penalty$type), "calibrated")) {
+    a <- fit$penalty$target
+    if (is.numeric(a) && length(a) == 1L) {
+      return(list(value = a, detail = paste0(
+        "at most ", format(a), " of series without a change get one ",
+        "(calibrated penalty)"), advice = NA_character_))
+    }
   }
-  list(value = NA_real_, detail = "not measured for this engine",
-       advice = NA_character_)
+  if (identical(scalar_chr(fit$penalty$type), "permutation") && !dependent &&
+      is.numeric(fit$penalty$target)) {
+    a <- fit$penalty$target
+    return(list(value = a, detail = paste0(
+      "at most ", format(a), " of sequences without a change get one ",
+      "(permutation penalty)"), advice = NA_character_))
+  }
+  # The table holds each method as cpt_detect() runs it by default. A fit
+  # with a penalty, a minimum segment or an engine argument of its own is
+  # another procedure, and quoting the default's rate for it was wrong.
+  call_args <- if (is.call(fit$call)) names(as.list(fit$call)) else NULL
+  own <- length(setdiff(names(fit$engine_args), "seed")) > 0L ||
+    any(c("penalty", "min_segment", "min_effect") %in% call_args) ||
+    !(fit$family %||% "gaussian") %in% c("gaussian", NA)
+  noise <- if (dependent) "ar1" else "iid"
+  r <- if (n_coordinates(fit) == 1L) null_rate(method, n, noise)
+  if (is.null(r)) {
+    return(list(value = NA_real_, detail = "not measured for this method",
+                advice = NA_character_))
+  }
+  if (own) {
+    return(list(value = NA_real_, detail = paste0(
+      "measured for `", method, "` at its default settings, which this fit ",
+      "does not use"), advice = NA_character_))
+  }
+  list(value = r$value,
+       detail = paste0(
+         format(round(r$value, if (r$value < 1) 2 else 1)),
+         " per series of ",
+         if (dependent) "autocorrelated noise (lag-1 correlation 0.7)" else
+           "independent noise",
+         " at n = ", format(r$n, big.mark = ","), ", at the method's ",
+         "default penalty"),
+       advice = paste0("This method reports changepoints on pure noise of ",
+                       "this length. ", if (can_calibrate(method)) {
+                         "cpt_calibrate() finds a penalty that does not; "
+                       }, "cpt_recommend(fit = ) names methods that need ",
+                       "no such correction."))
 }
 
 #' @rdname cpt_assumptions

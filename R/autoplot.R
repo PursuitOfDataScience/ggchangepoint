@@ -5,7 +5,8 @@
 #' and (optionally) fitted segment levels, the engine's fitted signal, and
 #' changepoint-location confidence intervals are overlaid. Multivariate
 #' results (from \code{ecp}, \code{inspect}, \code{geomcp}, ...) are drawn as
-#' faceted small-multiples with shared changepoint rules.
+#' faceted small-multiples with shared changepoint rules, or as a heatmap
+#' when there are more than 24 coordinates.
 #'
 #' @param object A \code{ggcpt} object.
 #' @param show_segments Logical. Whether to draw the fitted segment means.
@@ -32,13 +33,16 @@
 #'   contains at least one changepoint at the stated global level; it is
 #'   not a confidence interval around a point estimate) or the anomalies of
 #'   \code{\link{capa_wrapper}()} (collective anomalies shaded, point
-#'   anomalies ringed). Defaults to \code{TRUE} when the result carries
-#'   regions, and is ignored otherwise.
+#'   anomalies ringed; for a multivariate result, on the coordinates they
+#'   affect). Defaults to \code{TRUE} when the result carries regions, and
+#'   is ignored otherwise.
 #' @param cptline_alpha Alpha for changepoint lines. Defaults to \code{1}.
 #' @param cptline_color Color for changepoint lines. Defaults to \code{"blue"}.
 #' @param cptline_type Linetype for changepoint lines. Defaults to \code{"solid"}.
 #' @param cptline_linewidth Linewidth for changepoint lines. Defaults to \code{0.5}.
-#' @param show_points Logical. Whether to draw data points. Auto-off above 500 obs.
+#' @param show_points Logical. Whether to draw data points. Defaults to
+#'   \code{TRUE} for a single series of up to 500 observations, and to
+#'   \code{FALSE} for a longer or a multivariate one.
 #' @param show_line Logical. Whether to draw the line. Defaults to \code{TRUE}.
 #' @param index Optional vector of x-axis values (e.g. dates) of the same
 #'   length as the series. Defaults to the time index carried by the result
@@ -51,7 +55,11 @@
 #'   labels becomes a picture rather than a table. Not drawn for a
 #'   multivariate result, which warns instead.
 #' @param type Which view to draw. \code{"series"} (default) is the series
-#'   with its changepoints; \code{"statistic"} and \code{"path"} delegate
+#'   with its changepoints; \code{"heatmap"} is a multivariate result with
+#'   one row per coordinate, each in its own noise standard deviations from
+#'   its median, and is what a result of more than 24 coordinates draws
+#'   unless \code{type = "series"} is asked for; \code{"statistic"} and
+#'   \code{"path"} delegate
 #'   to \code{\link{ggcpt_statistic}()} and
 #'   \code{\link{ggcpt_solution_path}()}, which error with the list of
 #'   supporting engines when this one does not expose the internals.
@@ -63,10 +71,17 @@
 #'   segment (the independence most engines assume), a normal Q-Q plot per
 #'   segment (the Gaussian cost) and the spread of each segment (a constant
 #'   variance); \code{\link{cpt_gof}()} gives the same checks as numbers.
+#'   For a multivariate result it draws one coordinate, the first unless
+#'   \code{coordinate} names another.
 #'   \code{"counterfactual"} draws the series against the segment before
-#'   each change carried forward (\code{\link{cpt_counterfactual}()}), and
+#'   each change carried forward (\code{\link{cpt_counterfactual}()}),
 #'   \code{"attribution"} the coordinates certified to have changed at each
-#'   changepoint of a multivariate result (\code{\link{cpt_attribute}()}).
+#'   changepoint of a multivariate result (\code{\link{cpt_attribute}()}),
+#'   and \code{"distance"} the matrix of distances between observations with
+#'   the segments outlined: the distances a \code{\link{kernel_wrapper}()}
+#'   fit was given, and Euclidean ones for any other result. A segment that
+#'   holds together is a pale square on the diagonal, and a pale rectangle
+#'   off it joins two segments that are alike.
 #' @param ... Unknown arguments are ignored with a warning, except when
 #'   \code{type} is not \code{"series"}, in which case they are passed to
 #'   the delegate.
@@ -102,18 +117,24 @@ autoplot.ggcpt <- function(object,
                            labels = NULL,
                            type = c("series", "statistic", "path",
                                     "scale_space", "diagnostics",
-                                    "counterfactual", "attribution"),
+                                    "counterfactual", "attribution",
+                                    "distance", "heatmap"),
                            ...) {
 
-  type <- cpt_match_arg(type)
-  if (type != "series") {
+  # A panel each is a sliver past two dozen coordinates, and a 20 x 20
+  # covariance series has 400: those are drawn as a heatmap, unless the
+  # panels were asked for.
+  type <- if (missing(type) && n_coordinates(object) > 24L) "heatmap" else
+    cpt_match_arg(type)
+  if (!type %in% c("series", "heatmap")) {
     return(switch(type,
       statistic = ggcpt_statistic(object, ...),
       path = ggcpt_solution_path(object, ...),
       scale_space = ggcpt_scale_space(object, ...),
       diagnostics = autoplot_diagnostics(object, ...),
       counterfactual = autoplot(cpt_counterfactual(object, ...)),
-      attribution = autoplot(cpt_attribute(object, ...))
+      attribution = autoplot(cpt_attribute(object, ...)),
+      distance = autoplot_distance(object, index = index, ...)
     ))
   }
 
@@ -129,7 +150,8 @@ autoplot.ggcpt <- function(object,
   validate_flag(show_regions, "show_regions", allow_null = TRUE)
   validate_flag(show_points, "show_points", allow_null = TRUE)
   if (is.null(show_points)) {
-    show_points <- length(data_vec) <= 500
+    show_points <- if (n_coordinates(object) > 1L) !show_line else
+      length(data_vec) <= 500
   }
   # Regions are the inferential object for the methods that produce them, so
   # a result that carries them draws them unless told not to.
@@ -158,12 +180,19 @@ autoplot.ggcpt <- function(object,
                collapse = ", "),
 " for multivariate results.", class = "argument_ignored")
     }
-    return(autoplot_ggcpt_mv(object,
-                             cptline_alpha = cptline_alpha,
-                             cptline_color = cptline_color,
-                             cptline_type = cptline_type,
-                             cptline_linewidth = cptline_linewidth,
-                             index = index))
+    draw <- if (type == "heatmap") autoplot_ggcpt_heatmap else
+      autoplot_ggcpt_mv
+    return(draw(object,
+                cptline_alpha = cptline_alpha,
+                cptline_color = cptline_color,
+                cptline_type = cptline_type,
+                cptline_linewidth = cptline_linewidth,
+                index = index, show_line = show_line,
+                show_points = show_points, show_regions = show_regions))
+  }
+  if (type == "heatmap") {
+    cpt_abort("`type = \"heatmap\"` draws one row per coordinate, and this ",
+              "result has a single series.", class = "wrong_dimension")
   }
 
   # x-axis values: an explicit argument, then the index the result carries,
@@ -272,10 +301,11 @@ autoplot.ggcpt <- function(object,
                "segmented, bcp, and beast.", class = "argument_ignored")
     } else {
       fit_df <- tibble::tibble(x = idx_vals,
-                               y = object$data$fitted)
+                               y = object$data[["fitted"]])
       p <- p + ggplot2::geom_line(
         data = fit_df, ggplot2::aes(x = x, y = y),
-        inherit.aes = FALSE, color = "darkred", linewidth = 0.9
+        inherit.aes = FALSE, color = "darkred", linewidth = 0.9,
+        na.rm = TRUE
       )
     }
   }
@@ -323,7 +353,8 @@ autoplot_ggcpt_mv <- function(object, cptline_alpha = 1,
                               cptline_color = "blue",
                               cptline_type = "solid",
                               cptline_linewidth = 0.5,
-                              index = NULL) {
+                              index = NULL, show_line = TRUE,
+                              show_points = FALSE, show_regions = FALSE) {
   wide <- object$data_wide
   vars <- setdiff(names(wide), c("index", "index_value"))
   validate_index(index, nrow(wide))
@@ -345,34 +376,34 @@ autoplot_ggcpt_mv <- function(object, cptline_alpha = 1,
                    coordinate = v)
   }))
   long$coordinate <- factor(long$coordinate, levels = vars)
-
-  # One stacked panel per coordinate, `ncol = 1`, and the coordinate count
-  # is not bounded by anything the user controls: network_wrapper() and
-  # hdcov_wrapper() reshape a p x p x T array into p^2 columns, so p = 20
-  # asks ggplot2 for 400 panels and the device produces an unreadable
-  # sliver each. Every other long display in the package caps and says why
-  # (autoplot.ggcpt_path's max_facets, ggcpt_solution_path's max_steps,
-  # print.ggcpt_influence's head of 5); this one draws whatever it is
-  # given, so at least say so before it takes minutes.
-  # A message, not a warning: the plot is correct, it is just hard to read,
-  # and a functional result (fmean/fcov on a 30-point grid) legitimately
-  # has this many coordinates -- a warning would fire on the package's own
-  # examples. Advice belongs at message severity.
-  #
-  # The way out it names has to be one that works. It used to recommend
-  # `autoplot(object, type = "series")`, which is the default and is exactly
-  # the call that just produced the stacked panels; the summary series is
-  # drawn once the wide frame is out of the way.
-  if (length(vars) > 24) {
-    cpt_inform("This result has ", length(vars), " coordinates, so the plot ",
-               "will have ", length(vars), " stacked panels and is unlikely ",
-               "to be readable. To draw the one summary series the result ",
-               "carries, drop the wide frame first (`object$data_wide <- NULL; ",
-               "autoplot(object)`), or plot `object$data_wide` yourself.")
+  # Asked for by name, or this many coordinates would be a heatmap.
+  if (length(vars) > 24L) {
+    cpt_inform("Drawing ", length(vars), " stacked panels, one per ",
+               "coordinate. `type = \"heatmap\"`, the default for this many, ",
+               "draws them as rows of one panel.")
   }
 
-  p <- ggplot2::ggplot(long, ggplot2::aes(index, value)) +
-    ggplot2::geom_line(color = "grey40") +
+  p <- ggplot2::ggplot(long, ggplot2::aes(index, value))
+  reg <- if (isTRUE(show_regions)) regions_by_coordinate(object, vars, x_vals)
+  if (NROW(reg$band)) {
+    p <- p + ggplot2::geom_rect(
+      data = reg$band,
+      ggplot2::aes(xmin = xmin, xmax = xmax, ymin = -Inf, ymax = Inf),
+      inherit.aes = FALSE, fill = cptline_color, alpha = 0.18)
+  }
+  if (isTRUE(show_line)) {
+    p <- p + ggplot2::geom_line(color = "grey40", na.rm = TRUE)
+  }
+  if (isTRUE(show_points)) {
+    p <- p + ggplot2::geom_point(color = "grey25", size = 0.9, na.rm = TRUE)
+  }
+  if (NROW(reg$point)) {
+    p <- p + ggplot2::geom_point(
+      data = reg$point, ggplot2::aes(x = xmin, y = value),
+      inherit.aes = FALSE, shape = 21, size = 3.2, stroke = 1,
+      colour = cptline_color, fill = NA, na.rm = TRUE)
+  }
+  p <- p +
     ggplot2::facet_wrap(~coordinate, scales = "free_y", ncol = 1) +
     ggplot2::labs(
       x = x_lab, y = "Value",
@@ -390,6 +421,103 @@ autoplot_ggcpt_mv <- function(object, cptline_alpha = 1,
   with_alt(p, paste0(cpt_alt_text(object), " Drawn as ", length(vars),
                      " stacked panels, one per coordinate, sharing the ",
                      "changepoint rules."))
+}
+
+# Internal: a multivariate result with one row per coordinate. Every
+# coordinate is centred at its median and scaled by its noise standard
+# deviation (from first differences, which the changes do not inflate), so
+# that a shift reads the same on all of them; three deviations is full
+# colour, as in the panel raster.
+#' @noRd
+autoplot_ggcpt_heatmap <- function(object, cptline_alpha = 1,
+                                   cptline_color = "blue",
+                                   cptline_type = "solid",
+                                   cptline_linewidth = 0.5,
+                                   index = NULL, show_line = TRUE,
+                                   show_points = FALSE,
+                                   show_regions = FALSE) {
+  wide <- object$data_wide
+  vars <- setdiff(names(wide), c("index", "index_value"))
+  n <- nrow(wide)
+  validate_index(index, n)
+  x_vals <- plot_index(object, index)
+  std <- vapply(vars, function(v) {
+    y <- as.numeric(wide[[v]])
+    s <- noise_sd(y)
+    if (!is.finite(s) || s == 0) return(ifelse(is.na(y), NA_real_, 0))
+    (y - stats::median(y, na.rm = TRUE)) / s
+  }, numeric(n))
+  d <- tibble::tibble(
+    index = rep(x_vals, length(vars)),
+    coordinate = factor(rep(vars, each = n), levels = rev(vars)),
+    fill = pmax(pmin(as.vector(std), 3), -3))
+  p <- ggplot2::ggplot(d, ggplot2::aes(x = index, y = coordinate,
+                                       fill = fill)) +
+    heat_cells(d$index) +
+    ggplot2::scale_fill_distiller(palette = "RdBu", limits = c(-3, 3),
+                                  name = "Standardised\nvalue",
+                                  na.value = "white") +
+    # Labels that would print over each other are left out.
+    ggplot2::scale_y_discrete(
+      expand = c(0, 0), guide = ggplot2::guide_axis(check.overlap = TRUE)) +
+    ggplot2::labs(x = plot_index_label(object, index), y = NULL,
+                  title = paste0("Changepoint Detection (", object$method,
+                                 ", ", length(vars), " series)"))
+  reg <- if (isTRUE(show_regions)) regions_by_coordinate(object, vars, x_vals)
+  if (NROW(reg$band)) {
+    p <- p + ggplot2::geom_rect(
+      data = reg$band,
+      ggplot2::aes(xmin = xmin, xmax = xmax, ymin = row - 0.5,
+                   ymax = row + 0.5),
+      inherit.aes = FALSE, fill = NA, colour = "black", linewidth = 0.4)
+  }
+  if (NROW(reg$point)) {
+    p <- p + ggplot2::geom_point(
+      data = reg$point, ggplot2::aes(x = xmin, y = row),
+      inherit.aes = FALSE, shape = 21, size = 2, colour = "black", fill = NA)
+  }
+  if (nrow(object$changepoints) > 0) {
+    p <- p + ggplot2::geom_vline(
+      xintercept = x_vals[object$changepoints$cp],
+      alpha = cptline_alpha, color = cptline_color,
+      linetype = cptline_type, linewidth = cptline_linewidth
+    )
+  }
+  with_alt(p, paste0(cpt_alt_text(object), " Drawn as a heatmap with ",
+                     length(vars), " rows, one per coordinate, sharing the ",
+                     "changepoint rules."))
+}
+
+# Internal: a multivariate result's regions, one row per region and
+# coordinate it covers: `band` for stretches and `point` for single
+# observations, with the coordinate's row in a heatmap. A result that does
+# not say which coordinates a region affects means all of them.
+#' @noRd
+regions_by_coordinate <- function(object, vars, x_vals) {
+  reg <- object$regions
+  if (is.null(reg) || !nrow(reg)) return(NULL)
+  # The names are stored as one string; looked for whole, since a column
+  # may have a comma in its own name.
+  covers <- function(text) {
+    vars[vapply(vars, function(v) {
+      grepl(paste0(", ", v, ", "), paste0(", ", text, ", "), fixed = TRUE)
+    }, logical(1))]
+  }
+  rows <- lapply(seq_len(nrow(reg)), function(i) {
+    on <- if ("coordinates" %in% names(reg)) covers(reg$coordinates[i]) else
+      vars
+    if (!length(on)) on <- vars
+    from <- reg$start[i]
+    tibble::tibble(
+      coordinate = factor(on, levels = vars), xmin = x_vals[from],
+      xmax = x_vals[reg$end[i]], row = length(vars) + 1L - match(on, vars),
+      value = vapply(on, function(v) as.numeric(object$data_wide[[v]][from]),
+                     numeric(1), USE.NAMES = FALSE),
+      point = if ("type" %in% names(reg)) reg$type[i] %in% "point" else FALSE)
+  })
+  out <- do.call(rbind, rows)
+  list(band = out[!out$point, , drop = FALSE],
+       point = out[out$point, , drop = FALSE])
 }
 
 #' ggchangepoint theme

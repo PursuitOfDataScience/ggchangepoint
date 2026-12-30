@@ -55,7 +55,8 @@
 #' not an adequate description", and look at \code{autoplot()}.
 #'
 #' @return A \code{ggcpt_abruptness} tibble with one row per changepoint:
-#'   \code{cp}, \code{window_start}, \code{window_end}, \code{width} (the
+#'   \code{cp} (and \code{cp_index} when the fit has a time index),
+#'   \code{window_start}, \code{window_end}, \code{width} (the
 #'   best ramp width, in observations), \code{width_lower} and
 #'   \code{width_upper} (its interval), \code{centre} (the ramp's centre),
 #'   \code{statistic} (the likelihood-ratio statistic against the step),
@@ -97,7 +98,8 @@ cpt_abruptness <- function(fit, level = 0.95, max_width = NULL) {
   n <- length(y)
   cp <- sort(unique(as.integer(fit$changepoints$cp)))
   crit <- stats::qchisq(level, df = 1)
-  if (!length(cp)) return(empty_abruptness(level))
+  idx <- fit$index
+  if (!length(cp)) return(empty_abruptness(level, idx))
   bounds <- c(0L, cp, n)
   rows <- lapply(seq_along(cp), function(k) {
     lo <- bounds[k] + 1L
@@ -120,17 +122,24 @@ cpt_abruptness <- function(fit, level = 0.95, max_width = NULL) {
                    verdict = if (p < 1 - level) "gradual" else "abrupt")
   })
   out <- do.call(rbind, rows)
+  if (!is.null(idx)) {
+    out <- tibble::add_column(out, cp_index = idx[cp], .after = "cp")
+  }
   structure(out, class = c("ggcpt_abruptness", class(tibble::tibble())),
-            level = level, series = y, method = scalar_chr(fit$method))
+            level = level, series = y, index = idx,
+            index_label = fit$index_label, method = scalar_chr(fit$method))
 }
 
 #' @noRd
-empty_abruptness <- function(level) {
+empty_abruptness <- function(level, idx = NULL) {
   out <- tibble::tibble(cp = integer(), window_start = integer(),
                         window_end = integer(), width = numeric(),
                         width_lower = numeric(), width_upper = numeric(),
                         centre = numeric(), statistic = numeric(),
                         p_value = numeric(), verdict = character())
+  if (!is.null(idx)) {
+    out <- tibble::add_column(out, cp_index = idx[0L], .after = "cp")
+  }
   structure(out, class = c("ggcpt_abruptness", class(tibble::tibble())),
             level = level, series = numeric(0), method = NA_character_)
 }
@@ -238,6 +247,7 @@ tidy.ggcpt_abruptness <- function(x, ...) {
 #' @export
 autoplot.ggcpt_abruptness <- function(object, ...) {
   y <- attr(object, "series")
+  at <- attr(object, "index") %||% seq_along(y)
   d <- tibble::as_tibble(object)
   if (!nrow(d)) {
     return(ggplot2::ggplot() +
@@ -247,18 +257,22 @@ autoplot.ggcpt_abruptness <- function(object, ...) {
     t <- seq.int(d$window_start[i], d$window_end[i])
     v <- y[t]
     ok <- !is.na(v)
-    lab <- paste0("Changepoint ", d$cp[i], ": ", d$verdict[i])
+    where <- if ("cp_index" %in% names(d)) format(d$cp_index[i]) else d$cp[i]
+    lab <- paste0("Changepoint ", where, ": ",
+                  if (is.na(d$verdict[i])) "too short to tell" else
+                    d$verdict[i])
     step <- ramp_fit(v[ok], t[ok], d$cp[i], 0)
     ramp <- if (is.na(d$width[i])) step else
       ramp_fit(v[ok], t[ok], d$centre[i], d$width[i])
     rbind(
-      tibble::tibble(panel = lab, index = t[ok], value = v[ok],
+      tibble::tibble(panel = lab, index = at[t[ok]], value = v[ok],
                      kind = "data"),
-      tibble::tibble(panel = lab, index = t[ok], value = step,
+      tibble::tibble(panel = lab, index = at[t[ok]], value = step,
                      kind = "step"),
-      tibble::tibble(panel = lab, index = t[ok], value = ramp,
+      tibble::tibble(panel = lab, index = at[t[ok]], value = ramp,
                      kind = "ramp"))
   }))
+  fits$panel <- factor(fits$panel, levels = unique(fits$panel))
   pts <- fits[fits$kind == "data", , drop = FALSE]
   lines <- fits[fits$kind != "data", , drop = FALSE]
   ggplot2::ggplot(pts, ggplot2::aes(x = index, y = value)) +
@@ -271,7 +285,7 @@ autoplot.ggcpt_abruptness <- function(object, ...) {
     ggplot2::scale_linetype_manual(values = c(step = "solid",
                                               ramp = "dashed"), name = NULL) +
     ggplot2::facet_wrap(~panel, scales = "free") +
-    ggplot2::labs(x = NULL, y = NULL,
+    ggplot2::labs(x = attr(object, "index_label"), y = NULL,
                   title = "Step or ramp: was each change abrupt?") +
     theme_ggcpt()
 }

@@ -66,6 +66,13 @@
 #'     \code{\link{ggcpt_scale_space}()}.}
 #'   \item{\code{registered}}{\code{TRUE} when the result came from a
 #'     user-registered detector rather than a wired engine.}
+#'   \item{\code{from_dist}}{\code{TRUE} for a \code{\link{kernel_wrapper}()}
+#'     fit of a \code{dist} object: \code{$data$value} is then the first
+#'     principal coordinate of the distances, for drawing.}
+#'   \item{\code{engine_args}}{the engine arguments the fit was made with,
+#'     which the tools that re-run it replay.}
+#'   \item{\code{constraints}}{the \code{fixed}, \code{within},
+#'     \code{min_segment} and \code{min_effect} it was made under.}
 #' }
 #' \code{\link{as_ggcpt}()} is the validating way to build one of these from
 #' the outside; this constructor does not check its arguments.
@@ -125,7 +132,10 @@ format_penalty <- function(penalty) {
   if (length(val) != 1 || !is.numeric(val) || !is.finite(val)) {
     return(as.character(penalty$type))
   }
-  paste0(penalty$type, " = ", format(val, digits = 5))
+  paste0(penalty$type, " = ", format(val, digits = 5),
+         if (is.numeric(penalty$target)) {
+           paste0(" (", format_rate(penalty$target), " false alarms)")
+         })
 }
 
 #' Test if an object is a ggcpt object
@@ -199,6 +209,9 @@ print.ggcpt <- function(x, ...) {
   cat_field("CP convention", x$cp_convention)
   cat_field("Penalty", format_penalty(x$penalty))
   cat_field("Series length", nrow(x$data))
+  if (isTRUE(x$from_dist)) {
+    cat_field("Input", "distances; values are their first principal coordinate")
+  }
   if (!is.null(x$index)) {
     cat_field("Index", format_index_range(x$index))
   }
@@ -226,7 +239,14 @@ print.ggcpt <- function(x, ...) {
                                                "dropped)")))
   }
   if (!is.null(cons$min_segment)) {
-    cat_field("Minimum segment", format(cons$min_segment))
+    joined <- x$baseline$short_stretches_joined
+    cat_field("Minimum segment", paste0(
+      format(cons$min_segment),
+      if (!is.null(joined)) {
+        paste0(" (", joined, " shorter stretch", if (joined > 1) "es",
+               " of baseline joined to the anomaly next to ",
+               if (joined > 1) "them)" else "it)")
+      }))
   }
   if (!is.null(cons$min_effect)) {
     small <- length(cons$dropped_below_min_effect)
@@ -235,6 +255,12 @@ print.ggcpt <- function(x, ...) {
                                          paste0(" (", small, " smaller ",
                                                 "dropped)")
                                        }))
+  }
+  # SMUCE's intervals are 50% ones at its default `alpha`, and a column
+  # called `ci_lower` is read as 95%.
+  if (is.numeric(x$ci_level) && nrow(x$changepoints) &&
+      "ci_lower" %in% names(x$changepoints)) {
+    cat_field("Intervals", paste0(format(100 * x$ci_level), "% confidence"))
   }
   drift <- version_drift(x)
   if (!is.null(drift)) {
@@ -279,8 +305,12 @@ print.ggcpt <- function(x, ...) {
 # "nothing happened".
 #' @noRd
 empty_answer_note <- function(x) {
-  v <- x$data$value
-  if (is_constant(v)) {
+  # Every coordinate, not the first: a multivariate series whose first
+  # column never moves was called constant whatever the others did.
+  wide <- wide_values(x)
+  flat <- if (is.null(wide)) is_constant(x$data$value) else
+    all(apply(wide, 2, is_constant))
+  if (flat) {
     return(paste0("No changepoints detected: the series is constant (no ",
                   "variation at all), so there is nothing to detect. A ",
                   "flat series is often a stuck sensor or a filled gap ",
@@ -291,6 +321,12 @@ empty_answer_note <- function(x) {
          "noise level: cpt_null_power(fit) gives the smallest shift this ",
          "analysis would have found, and cpt_test_null(fit) tests for a ",
          "change anywhere.")
+}
+
+# Internal: a p-value for print(). "p = 0" is not one.
+#' @noRd
+p_text <- function(p) {
+  if (p < 0.001) "p < 0.001" else paste0("p = ", format(signif(p, 2)))
 }
 
 # Internal: a compact "first to last" description of a time index for

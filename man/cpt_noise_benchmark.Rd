@@ -26,7 +26,7 @@ A tibble with one row per engine, setting and regime:
 cpt_noise_benchmark
 }
 \description{
-Ten replicates of a 300-point series with mean changes of two marginal
+Forty replicates of a 300-point series with mean changes of two marginal
 standard deviations at 100 and 200, under independent Gaussian noise,
 heavy-tailed noise (\eqn{t_3}, scaled to unit variance), AR(1) noise with
 \eqn{\rho = 0.7} and heteroscedastic noise (standard deviations 0.5, 1

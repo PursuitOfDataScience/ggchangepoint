@@ -7,7 +7,14 @@
 \alias{print.ggcpt_segment_models}
 \title{Fit a model to every segment of a segmentation}
 \usage{
-cpt_segment_models(fit, model = NULL, data = NULL, engine = stats::lm, ...)
+cpt_segment_models(
+  fit,
+  model = NULL,
+  data = NULL,
+  engine = NULL,
+  ...,
+  coordinate = NULL
+)
 
 \method{tidy}{ggcpt_segment_models}(x, conf_level = 0.95, ...)
 
@@ -21,18 +28,26 @@ cpt_segment_models(fit, model = NULL, data = NULL, engine = stats::lm, ...)
 \item{model}{A formula. For a result from a formula fit it defaults to
 that formula; for a series it defaults to \code{value ~ 1} (the
 segment level), or \code{value ~ time} for a change in slope. The
-series is available as \code{value}, its position as \code{time}, and
-the time index (when the result carries one) as \code{index}.}
+series is available as \code{value} (and as \code{.y}), its position as
+\code{time}, and the time index (when the result carries one) as
+\code{index}. A covariate of yours with one of those names is used
+instead of ours.}
 
 \item{data}{Optional data frame with one row per observation, supplying
 covariates the model uses. For a formula fit the covariates are taken
 from the result.}
 
 \item{engine}{The fitting function, called as \code{engine(model, data =
-segment_rows, ...)}. Defaults to \code{stats::lm}; \code{stats::glm}
-with a \code{family} works the same way.}
+segment_rows, ...)}. By default the model the detection itself used:
+\code{stats::lm} for a Gaussian fit, and \code{stats::glm} with the
+fit's family for \code{family = "poisson"}, \code{"binomial"},
+\code{"exponential"} and \code{"gamma"}.}
 
 \item{...}{Further arguments for \code{engine}.}
+
+\item{coordinate}{For a multivariate result, the coordinate (a column name
+or number) to model. Required there: a segment model describes one
+series.}
 
 \item{x}{A \code{ggcpt_segment_models} object.}
 

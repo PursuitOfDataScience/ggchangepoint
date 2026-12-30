@@ -20,11 +20,15 @@
 #' more than \code{tolerance} from the cluster's first member. That cap stops
 #' a chain of near-neighbours merging into one arbitrarily wide cluster.
 #'
-#' @param x A numeric vector (the series).
-#' @param methods Character vector of method names. A method that fails on
-#'   this series (its engine errors or is not installed, or it does not
-#'   offer \code{change_in}) is left out of the vote with a warning; invalid
-#'   data or arguments stop the call.
+#' @param x The series: anything \code{\link{cpt_detect}()} accepts as one
+#'   series, gaps (with \code{na_action}) and several coordinates included.
+#'   Or a \code{ggcpt} fit, which votes and whose series the \code{methods}
+#'   are run on; or a list of fits of one series.
+#' @param methods Character vector of method names, or a list that mixes
+#'   names and finished fits. A method that fails on this series (its engine
+#'   errors or is not installed, or it does not offer \code{change_in}) is
+#'   left out of the vote with a warning; invalid data or arguments stop the
+#'   call.
 #' @param tolerance Matching window, in positions. Defaults to \code{5}.
 #' @param min_votes Minimum number of methods that must find a location for
 #'   it to enter the consensus. Defaults to \code{"majority"}: more than
@@ -98,10 +102,13 @@ cpt_consensus <- function(x, methods = c("pelt", "binseg", "amoc"),
                           tolerance = 5, min_votes = "majority",
                           change_in = "mean", index = NULL, seed = NULL,
                           ...) {
-  methods <- unique(as.character(methods))
-  if (length(methods) < 2) {
+  if (missing(methods) && is_fit_list(x)) methods <- character(0)
+  n_given <- length(unique(if (is_ggcpt(methods)) list(methods) else
+    as.list(methods))) +
+    if (is_ggcpt(x)) 1L else if (is_fit_list(x)) length(x) else 0L
+  if (n_given < 2) {
     cpt_abort("`methods` needs at least two detectors to reach a consensus; ",
-               "got ", length(methods), ".", class = "bad_argument")
+               "got ", n_given, ".", class = "bad_argument")
   }
   validate_scalar(tolerance, "tolerance", min = 0)
   if (is.character(min_votes)) {
@@ -110,45 +117,24 @@ cpt_consensus <- function(x, methods = c("pelt", "binseg", "amoc"),
   } else {
     validate_scalar(min_votes, "min_votes", min = 0)
   }
-  series <- as_cpt_series(x, index = index)
-  data_vec <- as_uni_vector(series$values, "cpt_consensus")
-  validate_for_detect(data_vec, list(...))
-  n <- length(data_vec)
-
-  local_seed(seed)
-  has_future <- requireNamespace("future", quietly = TRUE) &&
-    requireNamespace("future.apply", quietly = TRUE) &&
-    !inherits(future::plan(), "sequential")
-
   # A method that fails is left out of the vote; bad input or a bug is not
-  # a vote to leave out, so fanout_failure() raises those.
-  run_one <- function(m) {
-    tryCatch(
-      cpt_detect(data_vec, method = m, change_in = change_in,
-                 ...)$changepoints$cp,
-      error = function(e) fanout_failure(e, "Method `", m, "`: ")
-    )
-  }
-  results <- if (has_future) {
-    future.apply::future_lapply(methods, with_session_registry(run_one),
-                                future.seed = seed %||% TRUE)
-  } else {
-    lapply(methods, run_one)
-  }
-  names(results) <- methods
+  # a vote to leave out, so fan_fits() raises those.
+  results <- fan_fits(x, methods, change_in = change_in, index = index,
+                      seed = seed, caller = "cpt_consensus", ...)
 
   failed <- vapply(results, inherits, logical(1), "cpt_failed")
   if (any(failed)) {
     cpt_warn("These methods errored and are excluded from the vote: ",
-             paste(methods[failed], collapse = ", "), ".",
+             paste(names(results)[failed], collapse = ", "), ".",
              class = "engine_failed")
   }
-  ok <- methods[!failed]
+  ok <- names(results)[!failed]
   if (length(ok) < 2) {
     cpt_abort("Fewer than two methods ran successfully, so there is no ",
                "consensus ", "to take.", class = "engine_error")
   }
-  detections <- results[ok]
+  fits <- results[ok]
+  detections <- lapply(fits, function(f) f$changepoints$cp)
 
   threshold <- if (identical(min_votes, "majority")) {
     floor(length(ok) / 2) + 1L
@@ -166,7 +152,7 @@ cpt_consensus <- function(x, methods = c("pelt", "binseg", "amoc"),
   }
   # A threshold no method can reach makes the empty result certain, and an
   # empty consensus is indistinguishable from "the methods agreed on
-  # nothing" -- which is a finding, where this is an arithmetic mistake.
+  # nothing", which is a finding, where this is an arithmetic mistake.
   # `cpt_consensus(x, methods = c("pelt", "binseg"), min_votes = 3)` asked
   # three of two. Same reason `cpt_benchmark()` refuses an empty `methods`.
   if (threshold > length(ok)) {
@@ -189,8 +175,11 @@ cpt_consensus <- function(x, methods = c("pelt", "binseg", "amoc"),
   keep <- clusters$votes >= threshold
   clusters <- clusters[keep, , drop = FALSE]
 
+  first <- fits[[1]]
+  wide <- first$data_wide
+  if (!is.null(wide)) wide$index_value <- NULL
   res <- ggcpt_build(
-    data_vec, clusters$cp,
+    first$data$value, clusters$cp,
     method = "consensus",
     change_in = change_in,
     penalty = list(type = paste0("votes >= ", threshold),
@@ -200,8 +189,19 @@ cpt_consensus <- function(x, methods = c("pelt", "binseg", "amoc"),
     extra_cp_cols = if (nrow(clusters) > 0) {
       list(votes = clusters$votes, methods = clusters$methods,
            spread = clusters$spread)
-    }
+    },
+    data_wide = wide
   )
+  # What every member was held to, so the printout says so. What each of
+  # them dropped to keep it is its own business.
+  given <- vapply(fits, function(f) !is.null(f$constraints), logical(1))
+  if (any(given)) {
+    cons <- fits[[which(given)[1]]]$constraints
+    cons <- cons[intersect(c("fixed", "within", "min_segment", "min_effect"),
+                           names(cons))]
+    if (length(cons)) res$constraints <- cons
+  }
+  res$diagnostics$na_omitted <- first$diagnostics$na_omitted
   attr(res, "consensus") <- list(detections = detections,
                                  methods = ok, tolerance = tolerance,
                                  threshold = threshold,
@@ -209,7 +209,7 @@ cpt_consensus <- function(x, methods = c("pelt", "binseg", "amoc"),
                                  counts = vapply(detections, length,
                                                  integer(1)))
   class(res) <- c("ggcpt_consensus", class(res))
-  attach_index(res, series$index, series$index_label)
+  attach_index(res, first$index, first$index_label %||% "Index")
 }
 
 # Internal: group detections from several methods into clusters, on the same
@@ -275,13 +275,33 @@ autoplot.ggcpt_consensus <- function(object,
   x_lab <- plot_index_label(object)
 
   if (plot_type == "series") {
-    p <- autoplot.ggcpt(unclass_ggcpt(object), ...) +
+    # The ordinary plot with its rules hidden, and the rules drawn again at
+    # the width their votes give them.
+    dots <- list(...)
+    colour <- dots$cptline_color %||% "blue"
+    alpha <- dots$cptline_alpha %||% 1
+    type <- dots$cptline_type %||% "solid"
+    dots$cptline_linewidth <- NULL
+    dots$cptline_alpha <- 0
+    p <- do.call(autoplot.ggcpt, c(list(unclass_ggcpt(object)), dots)) +
       ggplot2::labs(title = paste0("Consensus of ",
                                    length(info$methods), " methods"),
                     subtitle = paste0("A location enters when at least ",
                                       info$threshold,
                                       " method(s) find it within ",
                                       info$tolerance, " positions"))
+    cps <- object$changepoints
+    if (nrow(cps)) {
+      m <- length(info$methods)
+      if (!is.null(dots$index)) idx_vals <- plot_index(object, dots$index)
+      d <- tibble::tibble(at = idx_vals[cps$cp], votes = cps$votes)
+      p <- p + ggplot2::geom_vline(
+        data = d, ggplot2::aes(xintercept = at, linewidth = votes),
+        colour = colour, alpha = alpha, linetype = type) +
+        ggplot2::scale_linewidth_continuous(
+          name = "Votes", range = c(0.3, 1.5), limits = c(1, m),
+          breaks = unique(round(seq(1, m, length.out = min(m, 4)))))
+    }
     return(p)
   }
 
@@ -367,9 +387,11 @@ print.ggcpt_consensus <- function(x, ...) {
 #'   \code{\link{cpt_detect}()}. Defaults to \code{"mean"}.
 #' @param noise Noise structure: \code{"iid"} (default), \code{"heavy"}
 #'   (heavy-tailed), \code{"autocorrelated"}, or \code{"heteroscedastic"}.
-#' @param n Series length. Methods the runtime table saw fail to finish at
-#'   that length are left out (and listed), and the slow ones carry a
-#'   caveat. Optional.
+#' @param n Series length. False alarms are scored at this length: a method
+#'   that raises one in 300 correlated observations raises ten in 5,000.
+#'   Methods the runtime table saw fail to finish at that length are left out
+#'   (and listed), and the slow ones carry a caveat. Optional; without it the
+#'   false alarms are those at 300 observations.
 #' @param need_uncertainty Does the answer have to come with a confidence
 #'   interval or significance region? Defaults to \code{FALSE}.
 #' @param online Is detection sequential (alarms as data arrive) rather than
@@ -382,54 +404,72 @@ print.ggcpt_consensus <- function(x, ...) {
 #'   \code{snht}) cannot find a second one, so they are ranked down unless
 #'   this is \code{1}.
 #' @param data_type What the values are: \code{"continuous"} (default),
-#'   \code{"counts"}, \code{"binary"} or \code{"proportion"}. Measured, a
-#'   Gaussian cost raises about 165 times the false positives on binary data
-#'   that it raises on Gaussian data, so engines are scored on their
-#'   measured false positives for this data type, and those that can fit a
-#'   cost for it (\code{family = "poisson"} or \code{"binomial"}) are
-#'   preferred and recommended with that argument.
-#' @param family Optional distribution family the method must fit (see
-#'   \code{\link{cpt_families}()}).
+#'   \code{"counts"}, \code{"binary"} or \code{"proportion"}. A Gaussian cost
+#'   raises many times the false positives on 0/1 data that it raises on
+#'   Gaussian data, so methods are scored on what they were measured to do
+#'   with this type, and those that can fit a cost for it (\code{family =
+#'   "poisson"} or \code{"binomial"}) are scored, and recommended, with that
+#'   argument.
+#' @param family Optional distribution family the method must fit for this
+#'   \code{change_in} (see \code{\link{cpt_families}()}). \code{"poisson"} and
+#'   \code{"binomial"} imply \code{data_type} counts and binary.
 #' @param fit Optional \code{ggcpt} fit already made. Its dimension, length
 #'   and change type fill in the arguments not given; its values set the
 #'   data type; and when its residuals are autocorrelated (see
 #'   \code{\link{cpt_assumptions}()}) the noise is taken as
 #'   \code{"autocorrelated"} unless \code{noise} was given.
 #' @param jump Optional expected change size, in noise standard deviations.
-#'   With \code{n}, the top three candidates' power to find it is simulated
-#'   (\code{\link{cpt_power}()} with 50 replicates), and the printout says
-#'   so when no method is likely to.
+#'   With \code{n}, the top three candidates' power to find it under the
+#'   stated noise is simulated (\code{\link{cpt_power}()} with 50
+#'   replicates), and the printout says so when no method is likely to.
 #'
 #' @return A \code{ggcpt_recommendation} tibble ordered by suitability, with
 #'   columns \code{method}, \code{engine}, \code{installed}, \code{score},
 #'   \code{tie} (candidates with the same score share a number: the
 #'   recommender cannot tell them apart on what was supplied), \code{call}
-#'   (the \code{cpt_detect()} call to run, including the noise-model or
-#'   family argument the recommendation depends on), \code{hits} and
-#'   \code{false_positives} (measured in the stated regime: mean real
-#'   changes found out of two, and mean spurious ones), \code{power} (when
-#'   \code{jump} is given), \code{why} and \code{caveat}. \code{print()}
-#'   reads as advice and \code{autoplot()} shows the scores and the ties.
+#'   (the \code{cpt_detect()} call to run, with the change type, the family
+#'   and the noise model the recommendation depends on), \code{hits} and
+#'   \code{of} (real changes found per series in the benchmark, and how many
+#'   there were), \code{false_positives} and \code{fp_n} (false changes per
+#'   series, and the length they were measured at), \code{power} (when
+#'   \code{jump} is given), \code{why} and \code{caveat}. The measured
+#'   columns are \code{NA} where nothing was measured for this question.
+#'   \code{print()} reads as advice and \code{autoplot()} shows the scores
+#'   and the ties.
 #'
 #' @section How the score is built:
-#' Where the method was measured in the stated noise regime, the score
-#' starts from \eqn{3 - E}, where \eqn{E} is the expected number of errors
-#' per series in that benchmark (real changes missed plus false alarms),
-#' taking the method's best setting of its noise-model argument (which is
-#' then the one in \code{call}). A method not measured there starts at 1.
+#' It starts from \eqn{3 - E}, where \eqn{E} is the number of errors per
+#' series the method was measured to make: real changes missed, plus false
+#' alarms. For continuous data the misses come from
+#' \code{\link{cpt_noise_benchmark}} (two shifts in the mean of 300
+#' observations, in the stated noise), and the false alarms are those of
+#' that benchmark or those on pure noise of length \code{n}
+#' (\code{\link{cpt_null_sizes}}), whichever is larger. Between measured
+#' lengths they are interpolated; beyond the longest they are the ones at
+#' the longest, and the printout says so. The method's best setting of its
+#' noise-model argument counts, and is the one in \code{call}. For counts,
+#' 0/1 data and proportions both come from \code{\link{cpt_data_types}}, for
+#' the family in \code{call}. \eqn{E} is rounded to quarters, which is what
+#' forty series can tell apart. A method with more than one false alarm per
+#' series, or one that finds fewer than a quarter of the real changes, loses
+#' another 3. With a binomial cost, one that puts the change several
+#' observations late loses a quarter, and its caveat says how late.
+#'
+#' Both benchmarks are of shifts in the mean of one series. For any other
+#' question a method starts at 1 and the printout says that nothing was
+#' measured.
+#'
 #' Then: minus 3 for a single-change design unless \code{n_expected = 1};
-#' minus the log of one plus its measured false positives on the stated
-#' data type, and plus 1.5 if it fits that data type's family; plus 1 for a
-#' location interval and 0.5 for a posterior when uncertainty is needed;
-#' at \eqn{n \ge 5000}, plus 0.5 for a fast engine and minus 1 for a slow
-#' one; and small tie-breakers for the general-purpose methods (0.25) and
-#' for an installed engine (0.1). Sort by \code{false_positives} instead if
-#' a false alarm costs you more than a miss.
+#' plus 1 for a location interval and 0.5 for a posterior when uncertainty
+#' is needed; at \eqn{n \ge 5000}, plus 0.5 for a fast engine and minus 1
+#' for a slow one; and small tie-breakers for the general-purpose methods
+#' (0.25) and for an installed engine (0.1). Sort by \code{false_positives}
+#' instead if a false alarm costs you more than a miss.
 #' @seealso \code{\link{cpt_methods}()}, \code{\link{cpt_consensus}()},
 #'   \code{\link{cpt_cite}()}.
 #' @export
 #' @examples
-#' cpt_recommend(noise = "autocorrelated")
+#' cpt_recommend(noise = "autocorrelated", n = 5000)
 #' cpt_recommend(data_type = "counts", n_expected = 2)
 #' cpt_recommend(dimension = "multivariate", change_in = "covariance")
 cpt_recommend <- function(dimension = c("univariate", "multivariate"),
@@ -456,15 +496,17 @@ cpt_recommend <- function(dimension = c("univariate", "multivariate"),
         scalar_chr(fit$change_in) %in% cpt_change_in_levels()) {
       change_in <- scalar_chr(fit$change_in)
     }
-    if (missing(data_type)) data_type <- detect_data_type(fit$data$value)
+    if (missing(data_type)) {
+      data_type <- if (n_coordinates(fit) > 1L) "continuous" else
+        detect_data_type(fit$data$value)
+    }
     dep <- fit$diagnostics$residual_dependence %||%
       residual_dependence(fit$data$value, fit$changepoints$cp,
                           fitted = residual_signal(fit))
     if (!noise_given && !is.null(dep) && isTRUE(dep$p_value < 0.05)) {
       noise <- "autocorrelated"
       notes <- c(notes, paste0("the fit's residuals are autocorrelated ",
-                               "(Ljung-Box p = ", format(signif(dep$p_value,
-                                                                2)),
+                               "(Ljung-Box ", p_text(dep$p_value),
                                "), so the noise is taken as autocorrelated"))
     }
   }
@@ -480,21 +522,30 @@ cpt_recommend <- function(dimension = c("univariate", "multivariate"),
   if (!is.null(jump)) validate_scalar(jump, "jump", min = 0, min_open = TRUE)
   if (!is.null(family)) {
     family <- cpt_match_arg(family, family_levels(), name = "family")
+    # A Poisson or binomial cost is for counts or 0/1 data, whose benchmark
+    # is the one that applies.
+    if (data_type == "continuous") {
+      data_type <- switch(family, poisson = "counts", binomial = "binary",
+                          data_type)
+    }
+  }
+  # Each family is offered for some change types and not others.
+  tr <- family_translation()
+  fits_family <- function(m, f) {
+    any(tr$method == m & tr$change_in == change_in & tr$family %in% f)
   }
 
   reg <- full_registry()
   tab <- cpt_methods()
   reg$installed <- tab$installed[match(reg$method, tab$method)]
 
-  # The same rule validate_method_change_in() applies, and for the same
-  # reason: `change_in = "mean"` is accepted by every method, because a
-  # method targeting something else (distribution, slope) treats a "mean"
-  # request as its native change type. Reading `supports` strictly here
-  # dropped every distribution-only method -- np, ecp, geomcp, npmojo -- so
-  # the two canonical univariate nonparametric answers were filtered out
-  # before scoring and could not be recommended at all.
+  # A change in the mean is a change in distribution, so the methods that
+  # look for any change (np, ecp, kernel, geomcp) are answers to it. A slope
+  # or covariance method is not, although cpt_detect() runs one on a "mean"
+  # request as its native change type.
   supports <- vapply(reg$supports, function(s) {
-    identical(change_in, "mean") || change_in %in% s
+    change_in %in% s ||
+      (identical(change_in, "mean") && "distribution" %in% s)
   }, logical(1))
   # A break in a regression is what the formula interface detects, and the
   # methods that take one list "regression" under no `supports`: asked for
@@ -507,17 +558,18 @@ cpt_recommend <- function(dimension = c("univariate", "multivariate"),
     reg <- reg[reg$multivariate, , drop = FALSE]
   } else {
     # A univariate user must not be pointed at a high-dimensional engine,
-    # however well it matches on everything else. Nine of the fourteen do
-    # error on a single column; the other four (npmojo, inspect, esac,
-    # pilliat) would run and return something, which is exactly why the
-    # filter is on intent rather than on whether the call happens to fail.
+    # however well it matches on everything else. Most of them error on a
+    # single column, but npmojo, inspect, esac and pilliat run and return
+    # something, which is why the filter is on intent rather than on whether
+    # the call happens to fail.
     reg <- reg[reg$univariate, , drop = FALSE]
   }
   if (online) reg <- reg[reg$online, , drop = FALSE]
   if (need_uncertainty) reg <- reg[reg$ci | reg$posterior, , drop = FALSE]
   if (installed_only) reg <- reg[isTRUE_vec(reg$installed), , drop = FALSE]
   if (!is.null(family)) {
-    reg <- reg[reg$method %in% methods_with_family(family), , drop = FALSE]
+    reg <- reg[vapply(reg$method, fits_family, logical(1), family), ,
+               drop = FALSE]
   }
 
   # A method the runtime table saw fail to finish at this length (or a
@@ -553,48 +605,143 @@ cpt_recommend <- function(dimension = c("univariate", "multivariate"),
   k <- nrow(reg)
   score <- rep(1, k)
   why <- rep(paste0("handles change_in = \"", change_in, "\""), k)
+  native <- vapply(reg$supports, function(s) !change_in %in% s, logical(1))
+  for (i in which(native & !regression)) {
+    why[i] <- paste0("looks for any change in ",
+                     paste(reg$supports[[i]], collapse = " or "),
+                     ", which a change in ", change_in, " is")
+  }
   caveat <- rep(NA_character_, k)
   add_caveat <- function(i, txt) {
     caveat[i] <<- ifelse(is.na(caveat[i]), txt, paste0(caveat[i], "; ", txt))
   }
-  call_args <- rep("", k)
-  hits <- rep(NA_real_, k)
-  fps <- rep(NA_real_, k)
+  hits <- fps <- fp_n <- rep(NA_real_, k)
+  of <- rep(NA_integer_, k)
+  setting <- rep("default", k)
 
-  # ---- the measured noise regime ----------------------------------------------
+  # ---- the family the call names ----------------------------------------------
+  if (is.null(family)) {
+    family_call <- switch(data_type, counts = "poisson", binary = "binomial",
+                          NA_character_)
+    fam <- ifelse(vapply(reg$method, fits_family, logical(1), family_call),
+                  family_call, NA_character_)
+  } else {
+    fam <- rep(family, k)
+  }
+
+  # ---- what was measured ------------------------------------------------------
+  # Two benchmarks, both of a shift in the mean of one series, so neither
+  # says anything about a change in variance, a break in a regression or
+  # several coordinates. A method that answers a request for a change in
+  # distribution with what it does by default was measured doing it.
   regime <- switch(noise, iid = "iid", heavy = "heavy", autocorrelated = "ar1",
                    heteroscedastic = "hetero")
-  bench <- measured_data("cpt_noise_benchmark")
-  # The benchmark measured mean shifts in a series; it says nothing about a
-  # break in a regression, so it does not score one.
-  if (!is.null(bench) && !regression) {
-    b <- bench[bench$regime == regime, , drop = FALSE]
-    for (i in seq_len(k)) {
-      rows <- b[b$method == reg$method[i], , drop = FALSE]
+  at_n <- n %||% 300
+  measured_shift <- dimension == "univariate" & !regression &
+    (change_in %in% c("mean", "meanvar") |
+       (change_in == "distribution" &
+          !vapply(reg$supports, function(s) "mean" %in% s, logical(1))))
+  if (data_type == "continuous") {
+    bench <- measured_data("cpt_noise_benchmark")
+    if (!is.null(bench)) bench <- bench[bench$regime == regime, ]
+    for (i in which(measured_shift)) {
+      if (is.null(bench) || !fam[i] %in% c(NA, "gaussian")) next
+      rows <- bench[bench$method == reg$method[i], , drop = FALSE]
+      # The setting has to leave the question alone: `change_in = "meanvar"`
+      # answers another one than "mean". And it cannot set the family the
+      # caller set.
+      answers <- grepl("^change_in", rows$setting) == (change_in == "meanvar")
+      rows <- rows[answers & !(!is.na(fam[i]) &
+                                 grepl("^family", rows$setting)), ,
+                   drop = FALSE]
       if (!nrow(rows)) next
-      err <- (2 - rows$hits) + rows$fp
-      j <- which.min(err)
+      alarms <- lapply(seq_len(nrow(rows)), function(j) {
+        r <- null_rate(reg$method[i], at_n, regime, rows$setting[j])
+        if (!is.null(r) && r$value > rows$fp[j]) {
+          list(fp = r$value, n = r$n)
+        } else {
+          list(fp = rows$fp[j], n = 300)
+        }
+      })
+      fp <- vapply(alarms, `[[`, numeric(1), "fp")
+      j <- which.min((2 - rows$hits) + fp)
       hits[i] <- rows$hits[j]
-      fps[i] <- rows$fp[j]
-      score[i] <- 3 - min(err[j], 6)
-      if (!identical(rows$setting[j], "default")) {
-        call_args[i] <- paste0(", ", rows$setting[j])
+      of[i] <- 2L
+      fps[i] <- fp[j]
+      fp_n[i] <- alarms[[j]]$n
+      setting[i] <- rows$setting[j]
+      if (!setting[i] %in% "default" && !grepl("^change_in", setting[i])) {
         why[i] <- paste0(why[i], "; its best setting under ", noise,
-                         " noise is ", rows$setting[j])
-      }
-      # One spurious changepoint per series is already as many as a real
-      # change: worth saying next to the call, whatever the score.
-      if (rows$fp[j] >= 1) {
-        add_caveat(i, paste0(format(rows$fp[j]), " spurious changepoints per ",
-                             "series measured under ", noise, " noise; check ",
-                             "the fit with cpt_assumptions()"))
+                         " noise is ", setting[i])
       }
     }
     if (noise != "iid") {
-      unmeasured <- is.na(hits)
-      why[!unmeasured] <- paste0(why[!unmeasured], "; measured under ",
-                                 noise, " noise")
+      why[!is.na(hits)] <- paste0(why[!is.na(hits)], "; measured under ",
+                                  noise, " noise")
     }
+  } else {
+    dt_key <- switch(data_type, counts = "poisson", binary = "bernoulli",
+                     proportion = "proportion")
+    dtab <- measured_data("cpt_data_types")
+    for (i in which(measured_shift)) {
+      if (is.null(dtab)) next
+      st <- if (is.na(fam[i])) "default" else
+        paste0("family = \"", fam[i], "\"")
+      r <- dtab[dtab$method == reg$method[i] & dtab$data_type == dt_key &
+                  (dtab$setting %||% "default") == st, , drop = FALSE]
+      if (!nrow(r)) next
+      hits[i] <- r$hit_rate[1]
+      of[i] <- 1L
+      fps[i] <- r$fp[1]
+      fp_n[i] <- 400
+      why[i] <- paste0(why[i], "; measured on ", data_type, " data")
+    }
+  }
+  for (i in which(!is.na(fam) & !fam %in% "gaussian")) {
+    why[i] <- paste0(why[i], "; fits ", if (fam[i] == "exponential") "an " else
+      "a ", fam[i], " cost")
+  }
+  for (i in which(!is.na(hits))) {
+    # Forty series cannot tell a tenth of an error from nothing, so the
+    # score works in quarters: methods the benchmark cannot separate tie.
+    score[i] <- 3 - round(4 * min((of[i] - hits[i]) + fps[i], 6)) / 4
+    # A method that raises more than one false change in every series of this
+    # length and noise is not an answer, whatever it also finds. Nor is one
+    # that misses three changes in four, however quiet and fast.
+    if (fps[i] > 1 || hits[i] < of[i] / 4) score[i] <- score[i] - 3
+    if (fps[i] >= 1) {
+      add_caveat(i, paste0("about ", format(signif(fps[i], 2)), " false ",
+                           "changepoints per series at n = ",
+                           format(fp_n[i], big.mark = ","), "; check the fit ",
+                           "with cpt_assumptions()"))
+    }
+  }
+  # Where each engine puts a change in 0/1 outcomes, on average over 1,000
+  # series (data-raw/family_locations.R). The exact split and `smuce` are
+  # centred on it.
+  late <- c(cpm = 5, fastcpd = 3)
+  for (i in which(fam %in% "binomial" & reg$method %in% names(late))) {
+    score[i] <- score[i] - 0.25
+    add_caveat(i, paste0("puts a change in 0/1 outcomes about ",
+                         late[[reg$method[i]]], " observations late",
+                         if (reg$method[i] == "cpm") {
+                           "; `lambda = 0.3` makes it 2"
+                         }))
+  }
+  if (all(is.na(hits))) {
+    notes <- c(notes, paste0(
+      "no benchmark covers ",
+      if (dimension == "multivariate") "several coordinates" else
+        if (regression) "a break in a regression" else
+          if (!is.null(family) && family != "gaussian")
+            paste("series with", family, "noise") else
+              paste0("changes in ", change_in),
+      ", so the order rests on what each method can do, not on how well ",
+      "it was measured to do it"))
+  }
+  if (noise != "iid" && data_type != "continuous") {
+    notes <- c(notes, paste0("false alarms on ", data_type, " data were ",
+                             "measured for independent observations only"))
   }
 
   # ---- how many changes -------------------------------------------------------
@@ -608,33 +755,6 @@ cpt_recommend <- function(dimension = c("univariate", "multivariate"),
   } else {
     score[single] <- score[single] + 0.5
     why[single] <- paste0(why[single], "; a single-change design")
-  }
-
-  # ---- the data type ------------------------------------------------------------
-  if (data_type != "continuous") {
-    dt_key <- switch(data_type, counts = "poisson", binary = "bernoulli",
-                     proportion = "proportion")
-    fam_for <- switch(data_type, counts = "poisson", binary = "binomial",
-                      proportion = "binomial")
-    dtab <- measured_data("cpt_data_types")
-    fam_ok <- reg$method %in% methods_with_family(fam_for)
-    for (i in seq_len(k)) {
-      if (fam_ok[i] && data_type != "proportion") {
-        score[i] <- score[i] + 1.5
-        call_args[i] <- paste0(call_args[i], ", family = \"", fam_for, "\"")
-        why[i] <- paste0(why[i], "; fits a ", fam_for, " cost")
-        next
-      }
-      if (is.null(dtab)) next
-      r <- dtab[dtab$method == reg$method[i] & dtab$data_type == dt_key, ,
-                drop = FALSE]
-      if (!nrow(r)) next
-      score[i] <- score[i] - log1p(r$fp[1])
-      if (r$fp[1] > 5) {
-        add_caveat(i, paste0(format(r$fp[1]), " spurious changepoints ",
-                             "measured on ", data_type, " data"))
-      }
-    }
   }
 
   if (need_uncertainty) {
@@ -677,34 +797,69 @@ cpt_recommend <- function(dimension = c("univariate", "multivariate"),
   installed <- isTRUE_vec(reg$installed)
   score[installed] <- score[installed] + 0.1
 
+  # The call answers the question asked: the change type, the family and the
+  # noise model the score depends on are in it.
+  if (identical(change_in, "slope")) {
+    for (i in which(reg$method == "not")) {
+      add_caveat(i, paste0("if the level can jump where the slope changes, ",
+                           "add contrast = \"pcwsLinMean\""))
+    }
+  }
+  args <- vapply(seq_len(k), function(i) {
+    a <- c(if (!regression && change_in != "mean") {
+      paste0("change_in = \"", change_in, "\"")
+    }, if (!is.na(fam[i])) paste0("family = \"", fam[i], "\""),
+    if (setting[i] != "default" && !grepl("^change_in", setting[i])) {
+      setting[i]
+    })
+    if (length(a)) paste0(", ", a, collapse = "") else ""
+  }, character(1))
   calls <- paste0(if (regression) "cpt_detect(y ~ x, data = d, method = \"" else
-                    "cpt_detect(x, method = \"", reg$method, "\"", call_args,
-                  ")")
+                    "cpt_detect(x, method = \"", reg$method, "\"", args, ")")
   out <- tibble::tibble(
     method = reg$method, engine = reg$engine, installed = reg$installed,
     score = round(score, 2), tie = NA_integer_, call = calls,
-    hits = hits, false_positives = fps, power = NA_real_,
-    why = why, caveat = caveat
+    hits = hits, of = of, false_positives = signif(fps, 3), fp_n = fp_n,
+    power = NA_real_, why = why, caveat = caveat
   )
+  out$.setting <- setting
   # Scores equal to the second decimal share a tie number: the recommender
   # cannot tell those candidates apart on the information supplied, which
-  # is a finding to report rather than a ranking to invent (§186.3).
-  out <- out[order(-out$score, !gp[match(out$method, reg$method)],
+  # is a finding to report rather than a ranking to invent (§186.3). Within
+  # a tie the fewest measured errors come first, then the alphabet.
+  errors <- (out$of - out$hits) + out$false_positives
+  out <- out[order(-out$score, !gp[match(out$method, reg$method)], errors,
                    out$method), , drop = FALSE]
   out$tie <- match(out$score, unique(out$score))
 
   if (!is.null(jump) && !is.null(n)) {
-    top <- utils::head(which(isTRUE_vec(out$installed) |
-                               is.na(out$installed)), 3)
-    for (i in top) {
-      pw <- tryCatch(suppressWarnings(cpt_power(
-        n = n, jump = jump, method = out$method[i], n_sim = 50,
-        change_in = if (change_in %in% c("mean", "var", "meanvar", "slope"))
-          change_in else "mean", parallel = FALSE))$power[1],
-        error = function(e) NA_real_)
-      out$power[i] <- pw
+    simulated <- c("mean", "var", "meanvar", "slope")
+    if (data_type != "continuous" || !change_in %in% simulated ||
+        !(is.null(family) || family == "gaussian")) {
+      notes <- c(notes, paste0("power is simulated for continuous series and ",
+                               "changes in mean, variance or slope only"))
+    } else {
+      model <- switch(noise, heavy = list(noise = "t", df = 3),
+                      autocorrelated = list(noise = "ar1", rho = 0.7),
+                      list(noise = "gauss"))
+      if (noise == "heteroscedastic") {
+        notes <- c(notes, "the power figures assume a constant variance")
+      }
+      top <- utils::head(which(isTRUE_vec(out$installed) |
+                                 is.na(out$installed)), 3)
+      for (i in top) {
+        a <- c(list(n = n, jump = jump, method = out$method[i], n_sim = 50,
+                    change_in = change_in, parallel = FALSE), model,
+               if (!grepl("^change_in", out$.setting[i])) {
+                 setting_args(out$.setting[i])
+               })
+        pw <- tryCatch(suppressWarnings(do.call(cpt_power, a))$power[1],
+                       error = function(e) NA_real_)
+        out$power[i] <- pw
+      }
     }
   }
+  out$.setting <- NULL
 
   attr(out, "query") <- list(dimension = dimension, change_in = change_in,
                              noise = noise, n = n,
@@ -720,6 +875,33 @@ cpt_recommend <- function(dimension = c("univariate", "multivariate"),
 
 #' @noRd
 isTRUE_vec <- function(v) !is.na(v) & v
+
+# Internal: a benchmark setting ("family = \"ar\", order = 1") as arguments.
+# The text comes from the package's own table.
+#' @noRd
+setting_args <- function(setting) {
+  if (identical(setting, "default")) return(list())
+  eval(parse(text = paste0("list(", setting, ")"))[[1]], baseenv())
+}
+
+# Internal: what a method was measured to do, and at which length. `n` is
+# the length asked about, NULL when none was.
+#' @noRd
+measured_text <- function(hits, of, fp, fp_n, n = NULL) {
+  num <- function(v) format(round(v, if (v < 0.1) 3 else if (v < 10) 2 else 0))
+  at <- format(fp_n, big.mark = ",")
+  found <- if (of == 1L) {
+    paste0("the change found in ", round(100 * hits), "% of series")
+  } else {
+    paste0(num(hits), " of ", of, " changes found")
+  }
+  bench_n <- if (of == 1L) 400 else 300
+  if (fp_n == bench_n) {
+    return(paste0(found, " and ", num(fp), " false per series (n = ", at, ")"))
+  }
+  paste0(found, " (n = ", bench_n, "); ", num(fp), " false per series at n = ",
+         at, if (!is.null(n) && n > fp_n) ", the longest measured")
+}
 
 #' @rdname cpt_recommend
 #' @export
@@ -764,11 +946,14 @@ print.ggcpt_recommendation <- function(x, top = 5, ...) {
   for (i in seq_len(n_show)) {
     cat(i, ". ", x$call[i] %||% x$method[i], tag(i), "\n", sep = "")
     if (!is.null(x$hits) && !is.na(x$hits[i])) {
-      cat("   measured: ", format(x$hits[i]), " of 2 changes found, ",
-          format(x$false_positives[i]), " spurious per series\n", sep = "")
+      cat("   measured: ", measured_text(x$hits[i], x$of[i],
+                                         x$false_positives[i], x$fp_n[i],
+                                         q$n), "\n", sep = "")
     }
     if (!is.null(x$power) && !is.na(x$power[i])) {
-      cat("   power for a shift of ", q$jump, " sd at n = ", q$n, ": ",
+      cat("   power for a change of ", q$jump, " sd at n = ", q$n,
+          switch(q$noise, heavy = ", heavy-tailed noise",
+                 autocorrelated = ", autocorrelated noise", ""), ": ",
           format(round(x$power[i], 2)), "\n", sep = "")
     }
     cat("   why: ", x$why[i], "\n", sep = "")
@@ -802,6 +987,14 @@ print.ggcpt_recommendation <- function(x, top = 5, ...) {
   if (nrow(x) > n_show) {
     cat("\n(", nrow(x) - n_show, " further candidate(s); the full table is ",
         "the return value.)\n", sep = "")
+  }
+  if (q$noise %in% c("heavy", "autocorrelated") && !isTRUE(q$online) &&
+      identical(q$dimension, "univariate") &&
+      q$change_in %in% c("mean", "var", "meanvar", "slope",
+                         "distribution")) {
+    cat("\nMethods with a penalty (pelt, fpop, np, ...) are scored at their ",
+        "default one, which\nassumes independent Gaussian noise. ",
+        "cpt_calibrate(x) sets it to the noise in your series.\n", sep = "")
   }
   cat("\nCite the method you use with cpt_cite(). Cross-check the choice ",
       "with\ncpt_robustness() and cpt_assumptions().\n", sep = "")

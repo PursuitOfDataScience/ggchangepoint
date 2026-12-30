@@ -138,3 +138,13 @@ Caused by error:
 "gfpop",1e+06,8.419,4,"ok",NA
 "ga",1000,8.435,4,"ok",NA
 "ga",10000,NA,NA,"timeout",NA
+"wcm",1000,0.211,4,"ok",""
+"wcm",10000,0.637,4,"ok",""
+"wcm",1e+05,11.868,4,"ok",""
+"kernel",1000,5.885,4,"ok",""
+"kernel",10000,NA,NA,"error","! in callr subprocess.
+Caused by error: 
+! `kernel` compares every pair of observations, and 10,000 "
+"sbs",1000,0.685,4,"ok",""
+"sbs",10000,6.417,4,"ok",""
+"sbs",1e+05,74.794,4,"ok",""

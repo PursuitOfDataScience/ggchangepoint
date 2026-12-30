@@ -27,9 +27,8 @@
 </defs>
 <g clip-path='url(#cpMzcuNjl8NzE0LjUyfDM4LjEyfDU0NS4xMQ==)'>
 <rect x='37.69' y='38.12' width='676.83' height='507.00' style='stroke-width: 1.07; stroke: none; fill: #FFFFFF;' />
-<polyline points='68.45,61.16 191.51,180.98 314.57,522.07 437.63,518.67 560.70,511.41 683.76,502.40 ' style='stroke-width: 1.07; stroke: #8C8C8C; stroke-linecap: butt;' />
+<polyline points='68.45,61.16 314.57,522.07 437.63,518.67 560.70,511.41 683.76,502.40 ' style='stroke-width: 1.07; stroke: #8C8C8C; stroke-linecap: butt;' />
 <circle cx='68.45' cy='61.16' r='2.06' style='stroke-width: 0.71; stroke: #4D4D4D; fill: #4D4D4D;' />
-<circle cx='191.51' cy='180.98' r='2.06' style='stroke-width: 0.71; stroke: #4D4D4D; fill: #4D4D4D;' />
 <circle cx='314.57' cy='522.07' r='3.98' style='stroke-width: 0.71; stroke: #D55E00; fill: #D55E00;' />
 <circle cx='437.63' cy='518.67' r='2.06' style='stroke-width: 0.71; stroke: #4D4D4D; fill: #4D4D4D;' />
 <circle cx='560.70' cy='511.41' r='2.06' style='stroke-width: 0.71; stroke: #4D4D4D; fill: #4D4D4D;' />

@@ -180,9 +180,14 @@ reference:
   - cpt_segment_models
   - predict.ggcpt
   - cpt_counterfactual
-- title: Choosing the number of changepoints
+- title: How many changepoints
+  desc: >
+    A criterion's choice, a penalty calibrated to the noise in the series,
+    the weights of the alternatives, and how many changes are certain.
   contents:
   - cpt_select
+  - cpt_calibrate
+  - cpt_count_bound
   - cpt_k_weights
 - title: Diagnostics
   desc: >
@@ -252,9 +257,11 @@ reference:
   - kcp_wrapper
   - npmojo_wrapper
   - sn_wrapper
+  - kernel_wrapper
 - title: Robust and model-selection wrappers
   contents:
   - decafs_wrapper
+  - wcm_wrapper
   - envcpt_wrapper
   - fastcpd_wrapper
   - ga_wrapper
@@ -266,6 +273,7 @@ reference:
   - esac_wrapper
   - pilliat_wrapper
   - hdcov_wrapper
+  - sbs_wrapper
   - network_wrapper
   - var_wrapper
   - hdreg_wrapper
@@ -330,7 +338,6 @@ reference:
 - title: Method comparison, batch, and stability
   contents:
   - ggcpt_compare
-  - ggcpt_compare_table
   - cpt_batch
   - cpt_stability
 - title: Evaluation

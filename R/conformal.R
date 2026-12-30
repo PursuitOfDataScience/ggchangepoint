@@ -24,12 +24,13 @@
 # Internal: which score serves this result, or NULL with the reason. A
 # result records what it detected, and kcp labels its answer by the running
 # statistic ("running mean"), which is the same exchangeable two-segment
-# problem as "mean".
+# problem as "mean". `score` is the caller's choice; "rank" looks at what
+# the result says changed.
 #' @noRd
-conformal_score_for <- function(object) {
+conformal_score_for <- function(object, score = "auto") {
   ch <- scalar_chr(object$change_in)
   label <- sub("^running ", "", ch %||% "")
-  score <- switch(label,
+  own <- switch(label,
     mean = "mean",
     var = "var",
     variance = "var",
@@ -37,14 +38,26 @@ conformal_score_for <- function(object) {
     distribution = "rank",
     NULL
   )
-  if (is.null(score)) {
+  if (is.null(own)) {
     return(list(score = NULL, why = paste0(
       "a change in ", if (is.na(ch)) "an unrecorded quantity" else
         paste0("`", ch, "`"), " is not a change between two exchangeable ",
       "segments (a trend, a model or a dependence structure changes within ",
       "each one)")))
   }
+  if (is.function(score)) return(list(score = score, why = NULL))
+  if (score == "auto") score <- own
+  if (score == "rank") {
+    score <- switch(own, mean = "rank_level", var = "rank_spread", "rank")
+  }
   list(score = score, why = NULL)
+}
+
+# Internal: a named score, or a function of the caller's.
+#' @noRd
+check_conformal_score <- function(score) {
+  if (is.function(score)) return(score)
+  cpt_match_arg(score, c("auto", "mean", "rank", "var", "meanvar"))
 }
 
 # Internal: can the conformal route serve this result?
@@ -69,14 +82,20 @@ conformal_matrix <- function(object) {
 
 # Internal: cpt_confint(method = "conformal").
 #' @noRd
-confint_conformal <- function(object, level, B = 200, seed = NULL) {
-  sc <- conformal_score_for(object)
+confint_conformal <- function(object, level, B = 200, seed = NULL,
+                              score = "auto") {
+  sc <- conformal_score_for(object, score)
   if (is.null(sc$score)) {
     cpt_abort("`method = \"conformal\"` needs each segment to be ",
-              "exchangeable, and here ", sc$why, ". Use `method = ",
-              "\"bootstrap\"`, or the engine's own interval with `method = ",
-              "\"native\"` where it supplies one.",
-              class = "capability_absent")
+              "exchangeable, and here ", sc$why, ". ",
+              if (rerun_matches_result(object)) {
+                paste0("Use `method = \"bootstrap\"`, or the engine's own ",
+                       "interval with `method = \"native\"` where it ",
+                       "supplies one.")
+              } else {
+                paste0("The engine's own interval, where it supplies one, is ",
+                       "`method = \"native\"`.")
+              }, class = "capability_absent")
   }
   local_seed(seed)
   B <- as.integer(B)
@@ -141,6 +160,9 @@ confint_conformal <- function(object, level, B = 200, seed = NULL) {
 # the set and carry an NA p-value in the profile.
 #' @noRd
 conch_window <- function(W, B, score, exhaustive_max = 300L) {
+  if (is.function(score)) {
+    return(conch_window_custom(W, B, score, exhaustive_max))
+  }
   m <- nrow(W)
   edge <- if (score %in% c("var", "meanvar")) 2L else 1L
   if (m < 2L * edge + 2L) return(NULL)
@@ -156,19 +178,64 @@ conch_window <- function(W, B, score, exhaustive_max = 300L) {
     q <- conch_q(prep, idx, grid, score)
     (1 + sum(q >= t_obs - tol)) / (B + 1)
   }
+  list(t = grid, p = conch_candidates(grid, q_obs, p_of, B,
+                                      m <= exhaustive_max))
+}
+
+# Internal: the p-value of every candidate, or of those worth evaluating.
+#' @noRd
+conch_candidates <- function(grid, q_obs, p_of, B, all) {
+  if (all) return(vapply(grid, p_of, numeric(1)))
   p <- rep(NA_real_, length(grid))
-  if (m <= exhaustive_max) {
-    p <- vapply(grid, p_of, numeric(1))
-  } else {
-    floor_p <- 1 / (B + 1)
-    run <- 0L
-    for (i in order(q_obs, decreasing = TRUE)) {
-      p[i] <- p_of(grid[i])
-      run <- if (p[i] <= floor_p) run + 1L else 0L
-      if (run >= 10L && sum(!is.na(p)) >= 20L) break
-    }
+  floor_p <- 1 / (B + 1)
+  run <- 0L
+  for (i in order(q_obs, decreasing = TRUE)) {
+    p[i] <- p_of(grid[i])
+    run <- if (p[i] <= floor_p) run + 1L else 0L
+    if (run >= 10L && sum(!is.na(p)) >= 20L) break
   }
-  list(t = grid, p = p)
+  p
+}
+
+# Internal: the same window with the caller's own score: a function of the
+# observations, in order, that gives the evidence for a change after each of
+# them but the last. Nothing is known about how a permutation moves it, so
+# the score of candidate t is compared whole: its evidence at t less the
+# largest anywhere. That is a valid conformity score for any function.
+#' @noRd
+conch_window_custom <- function(W, B, score, exhaustive_max = 300L) {
+  m <- nrow(W)
+  if (m < 4L) return(NULL)
+  at <- function(rows) {
+    q <- score(if (ncol(W) == 1L) W[rows, 1L] else W[rows, , drop = FALSE])
+    if (!is.numeric(q) || length(q) != m - 1L) {
+      cpt_abort("`score` must return one number for every split: given ", m,
+                " observations, ", m - 1L, " values (the evidence for a ",
+                "change after the 1st, 2nd, ... of them). It returned ",
+                if (is.numeric(q)) paste(length(q), "values") else
+                  paste0("a ", class(q)[1L]), ".", class = "bad_argument")
+    }
+    q <- as.numeric(q)
+    q[is.na(q)] <- -Inf
+    q
+  }
+  grid <- seq_len(m - 1L)
+  q_obs <- at(seq_len(m))
+  s_obs <- q_obs - max(q_obs)
+  tol <- 1e-10 * max(1, abs(q_obs[is.finite(q_obs)]))
+  ord <- conch_orders(m, B)
+  p_of <- function(t) {
+    # Where the score has no opinion the candidate cannot be ruled out.
+    if (!is.finite(s_obs[t])) return(1)
+    less <- vapply(seq_len(B), function(b) {
+      o <- ord[, b]
+      q <- at(c(o[o <= t], o[o > t]))
+      q[t] - max(q) <= s_obs[t] + tol
+    }, logical(1))
+    (1 + sum(less, na.rm = TRUE)) / (B + 1)
+  }
+  list(t = grid, p = conch_candidates(grid, q_obs, p_of, B,
+                                      m <= exhaustive_max))
 }
 
 # Internal: B independent uniform orderings of 1..m, as the columns of an
@@ -190,7 +257,7 @@ conch_orders <- function(m, B) {
 #' @noRd
 conch_prepare <- function(W, score) {
   m <- nrow(W)
-  if (score == "rank") {
+  if (startsWith(score, "rank")) {
     R <- apply(W, 2L, rank, ties.method = "average")
     if (!is.matrix(R)) R <- matrix(R, ncol = ncol(W))
     C <- sweep(R, 2L, colMeans(R))
@@ -220,7 +287,7 @@ col_cumsum <- function(M) {
 # summed over coordinates.
 #' @noRd
 conch_q <- function(prep, idx, grid, score, reduce = TRUE) {
-  ncoord <- if (score == "rank") ncol(prep$C) else ncol(prep$Z)
+  ncoord <- if (is.null(prep$Z)) ncol(prep$C) else ncol(prep$Z)
   total <- matrix(0, length(grid), ncol(idx))
   for (j in seq_len(ncoord)) {
     q <- conch_q_coord(prep, idx, grid, score, j)
@@ -237,14 +304,18 @@ conch_q_coord <- function(prep, idx, grid, score, j) {
   m <- prep$m
   B <- ncol(idx)
   s <- grid
-  if (score == "rank") {
+  if (startsWith(score, "rank")) {
     f <- s * (m - s) / (m * (m - 1))
-    if (prep$ss_c[j] <= 0 && prep$ss_s[j] <= 0) return(NULL)
-    cl <- col_cumsum(matrix(prep$C[idx, j], m, B))[s, , drop = FALSE]
-    cs2 <- col_cumsum(matrix(prep$S[idx, j], m, B))[s, , drop = FALSE]
-    zl <- if (prep$ss_c[j] > 0) cl^2 / (f * prep$ss_c[j]) else 0 * cl
-    zs <- if (prep$ss_s[j] > 0) cs2^2 / (f * prep$ss_s[j]) else 0 * cs2
-    return(pmax(zl, zs))
+    part <- function(what, ss) {
+      if (ss[j] <= 0) return(NULL)
+      col_cumsum(matrix(what[idx, j], m, B))[s, , drop = FALSE]^2 /
+        (f * ss[j])
+    }
+    level <- if (score != "rank_spread") part(prep$C, prep$ss_c)
+    spread <- if (score != "rank_level") part(prep$S, prep$ss_s)
+    if (is.null(level)) return(spread)
+    if (is.null(spread)) return(level)
+    return(pmax(level, spread))
   }
   v <- prep$v[j]
   if (!is.finite(v) || v <= 0) return(NULL)
@@ -304,6 +375,8 @@ conch_q_coord <- function(prep, idx, grid, score, j) {
 #' @param B Replicates (bootstrap) or permutations (conformal) per
 #'   interval. Defaults to \code{100}.
 #' @param seed Optional seed, scoped to this call.
+#' @param score Score of the conformal route, as in
+#'   \code{\link{cpt_confint}()}.
 #' @param ... Passed to \code{\link{cpt_simulate}()} (\code{rho}, \code{df},
 #'   ...).
 #'
@@ -332,7 +405,7 @@ cpt_confint_coverage <- function(method = "pelt",
                                  n = 200, jump = 2,
                                  noise = c("gauss", "t", "ar1"),
                                  n_sim = 100, level = 0.95, B = 100,
-                                 seed = NULL, ...) {
+                                 seed = NULL, score = "auto", ...) {
   if (!is.character(method) || length(method) != 1L || is.na(method)) {
     cpt_abort("`method` must be one method name.", class = "bad_argument")
   }
@@ -346,6 +419,7 @@ cpt_confint_coverage <- function(method = "pelt",
   validate_scalar(level, "level", min = 0, max = 1, min_open = TRUE,
                   max_open = TRUE)
   validate_scalar(B, "B", min = 1)
+  score <- check_conformal_score(score)
   local_seed(seed)
   n <- as.integer(n)
   truth <- n %/% 2L
@@ -363,9 +437,10 @@ cpt_confint_coverage <- function(method = "pelt",
     }
     if (!nrow(fit$changepoints)) next
     for (rt in routes) {
-      ci <- tryCatch(suppressWarnings(cpt_confint(fit, method = rt,
-                                                  level = level, B = B)),
-                     error = function(e) NULL)
+      ci <- tryCatch(suppressWarnings(
+        cpt_confint(fit, method = rt, level = level, B = B,
+                    score = if (rt == "conformal") score else "auto")),
+        error = function(e) NULL)
       if (is.null(ci) || !nrow(ci)) {
         failed[[rt]] <- failed[[rt]] + 1L
         next

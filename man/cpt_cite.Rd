@@ -7,8 +7,11 @@
 cpt_cite(x)
 }
 \arguments{
-\item{x}{A \code{ggcpt} object, a method name (e.g. \code{"pelt"}), or
-missing, in which case references for every known method are returned.
+\item{x}{A \code{ggcpt} object, a \code{\link{cpt_monitor}()}, a method
+name (e.g. \code{"pelt"}), or missing, in which case references for
+every known method are returned, and for the package's tools that rest on
+a paper of their own (\code{"conformal"}, \code{"count_bound"},
+\code{"self_start"}, ...).
 A method registered with \code{\link{cpt_register_method}()} returns
 the citation that registration supplied, or a plain statement that none
 was given.}

@@ -3,8 +3,9 @@
 #' Most engines report a point set of changepoints with no measure of how
 #' fragile it is. \code{cpt_stability()} fits the detector once, then
 #' resamples residuals \emph{within} the fitted segments (so the estimated
-#' regime structure is preserved), re-runs the detector on each replicate,
-#' and reports how often each location is re-detected. The resulting
+#' regime structure is preserved; a segment of counts or 0/1 outcomes is
+#' resampled as observed), re-runs the detector on each replicate, and
+#' reports how often each location is re-detected. The resulting
 #' detection-frequency profile is a cheap, model-agnostic confidence signal
 #' available for every wrapped engine, including the many that ship no
 #' confidence intervals.
@@ -87,12 +88,11 @@ cpt_stability <- function(x, method = "pelt", B = 100, margin = 5,
     # data.frame", naming neither what arrived nor the fix.
     if (!bootstrap_possible(x) || !rerun_matches_result(x)) {
       cpt_abort("`cpt_stability()` re-runs the detector, and this result ",
-                "cannot be re-run from the object (",
-                if (!bootstrap_possible(x)) "its method is not one cpt_detect() knows"
-                else "it was fitted from a formula", ").",
+                "cannot be re-run from the object: ",
+                not_rerunnable_because(x) %||%
+                  "its method is not one cpt_detect() knows", ".",
                 class = "capability_absent")
     }
-    refuse_resampling_family(x, "cpt_stability()")
     method <- scalar_chr(x$method)
     dots <- rerun_dots(x, dots, "cpt_stability()")
     if (is.null(dots$family) && !is.null(x$family)) dots$family <- x$family
@@ -109,13 +109,16 @@ cpt_stability <- function(x, method = "pelt", B = 100, margin = 5,
 
   detect <- function(v) do.call(cpt_detect, c(list(v, method = method), dots))
   original <- original %||% detect(data_vec)
+  refuse_resampling_family(original, "cpt_stability()")
 
   seg <- original$segments
-  fitted_step <- resampling_signal(original)
-  resid <- data_vec - fitted_step
+  parts <- resampling_parts(original)
+  fitted_step <- parts$signal
+  resid <- parts$resid
   seg_id <- rep(seq_len(nrow(seg)), times = seg$n)
   if (bootstrap == "block" && is.null(block_length)) {
-    r1 <- tryCatch(stats::acf(resid, lag.max = 1, plot = FALSE,
+    r1 <- tryCatch(stats::acf(data_vec - resampling_signal(original),
+                              lag.max = 1, plot = FALSE,
                               na.action = stats::na.pass)$acf[2],
                    error = function(e) 0)
     if (!is.finite(r1)) r1 <- 0
@@ -209,8 +212,8 @@ cpt_stability <- function(x, method = "pelt", B = 100, margin = 5,
                                 rev_dots))$changepoints$cp, seen),
         error = function(e) NULL)
       if (is.null(rev_cp)) rep(NA, length(cps)) else {
-        mapped <- n - rev_cp
-        vapply(cps, function(cp) any(abs(mapped - cp) <= margin), logical(1))
+        # One reversed changepoint vouches for one, the nearest.
+        seq_along(cps) %in% match_locations(n - rev_cp, cps, margin)$truth
       }
     }
     rev_tab <- tibble::tibble(cp = cps, survives = survives)
@@ -243,22 +246,39 @@ block_indices <- function(m, l) {
   idx[seq_len(m)]
 }
 
-# Internal: the residual bootstraps add resampled residuals to the fitted
-# levels, which a count, binary or waiting-time series cannot absorb:
-# counts stop being counts, and the family's own refusal follows on every
-# replicate.
+# Internal: the signal and the residuals a replicate is put together from.
+# A fit to counts, 0/1 outcomes or waiting times is resampled as observed:
+# around a level, a resampled residual gives back a value of the segment,
+# but only up to a rounding error, and the family refuses a count that is
+# not whole. All four families were refused here for it.
+#' @noRd
+resampling_parts <- function(object) {
+  v <- object$data$value
+  signal <- resampling_signal(object)
+  if (holds_family_values(object$family)) signal <- rep(0, length(v))
+  list(signal = signal, resid = v - signal)
+}
+
+#' @noRd
+holds_family_values <- function(family) {
+  !is.null(family) && !is.null(family_data_rule(scalar_chr(family)))
+}
+
+# Internal: a line fitted to counts moves within a segment, so a residual
+# from one position added to the line at another is no count, and the
+# family's own refusal would follow on every replicate.
 #' @noRd
 refuse_resampling_family <- function(object, what) {
-  fam <- object$family
-  if (!is.null(fam) && fam %in% c("poisson", "binomial", "exponential",
-                                  "gamma")) {
-    cpt_abort("`", what, "` perturbs the series with resampled residuals, ",
-              "and a ", fam, " series cannot absorb them (the replicates ",
-              "would no longer be ", switch(fam, poisson = "counts",
-                                           binomial = "0/1 outcomes",
-                                           "positive"), "). For a ", fam,
-              " fit use cpt_confint(method = \"native\") where the engine ",
-              "gives one, or cpt_effect(method = \"split\").",
+  fam <- scalar_chr(object$family)
+  if (holds_family_values(object$family) &&
+      scalar_chr(object$change_in) %in% c("slope", "seasonality")) {
+    cpt_abort("`", what, "` adds resampled residuals to the fitted signal, ",
+              "and for a change in ", scalar_chr(object$change_in), " of a ",
+              fam, " series the sums are not ",
+              switch(family_data_rule(fam), counts = "counts",
+                     binary = "0/1 outcomes", "always positive"),
+              ". Use cpt_confint(method = \"native\") where the engine gives ",
+              "intervals.",
               class = "capability_absent",
               data = list(family = fam))
   }

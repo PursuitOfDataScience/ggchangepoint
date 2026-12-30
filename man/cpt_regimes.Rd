@@ -96,15 +96,19 @@ their own means; \code{"meanvar"} pools both. For a univariate fit with
 regimes is found exactly (by dynamic programming over the segments
 sorted by the parameter, where the optimal groups are contiguous);
 otherwise by agglomerative merging, each step joining the two regimes
-whose union costs least. The criterion is \eqn{n \log(\mathrm{RSS}/n) +
-\kappa k d} for a regime parameter of dimension \eqn{d}, with
-\eqn{\kappa = \log n} (BIC) or 2 (AIC).
+whose union costs least. For \code{"mean"} the criterion is \eqn{n d
+\log(\mathrm{RSS}/(n d)) + \kappa k d} with \eqn{d} coordinates, each
+first divided by its own noise standard deviation (the pooled one within
+segments), and \eqn{\kappa = \log n} (BIC) or 2 (AIC); for the others it
+is the cost above plus \eqn{\kappa} times the number of parameters. Up
+to 0.8.0 a multivariate fit was scored without the \eqn{d} in the first
+term and without the scaling, which chose too few regimes.
 
-Measured on 400 series of 500 observations alternating between two
+Measured on 2,000 series of 500 observations alternating between two
 levels over five segments of 100, segmented by \code{"pelt"}: two
 regimes were chosen in 90\% of series for levels one noise standard
-deviation apart (95\% of those where the five segments were found), in
-95\% at 1.5 and in 96\% at 2; the misses chose three.
+deviation apart (94\% of those where the five segments were found), and
+in 94\% at 1.5 and at 2. Most of the others chose three.
 }
 
 \section{When the segments are not the right object}{

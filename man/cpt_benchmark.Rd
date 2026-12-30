@@ -38,7 +38,9 @@ or a list with \code{series} and one of \code{truth},
 \code{changepoints} (an integer vector) or \code{annotations} (a list
 of integer vectors, one per annotator). A list carrying none of those
 is scored \code{NA} and warns. A \code{series} with several columns
-stays a matrix, so only the multivariate methods can score it.
+(a matrix or a data frame) stays one multivariate series, which only
+the multivariate methods can score; a \code{ts} or another time series
+object reaches each method as it is.
 \code{\link{cpt_datasets}()} builds a ready-made collection.}
 
 \item{methods}{Character vector of method names.}
@@ -62,7 +64,9 @@ installed and a handler is enabled? Defaults to \code{TRUE}.}
 \code{.Random.seed} is saved and restored, so a seeded call inside a
 simulation loop does not pin the loop's own stream.}
 
-\item{...}{Additional arguments passed to every \code{cpt_detect()} call.}
+\item{...}{Additional arguments passed to every \code{cpt_detect()} call;
+\code{na_action = "omit"} scores series with missing values on the
+values they have.}
 
 \item{x}{A \code{ggcpt_benchmark} object.}
 
@@ -97,9 +101,11 @@ every cell with \code{\link{cpt_metrics}()} (or
 annotators). A method that fails on one dataset (its engine errors, is
 not installed, or cannot take that series: see
 \link{ggchangepoint-conditions}) records the message and the grid
-continues. Invalid data or arguments, which every method would reject,
-stop the benchmark instead, naming the dataset and method, so a mistake
-in the call is not reported as a finding about an engine.
+continues, and so does a dataset with missing values, which no method
+takes unless \code{na_action} is given. Invalid arguments, which every
+method would reject, stop the benchmark instead, naming the dataset and
+method, so a mistake in the call is not reported as a finding about an
+engine.
 }
 \section{Reading the critical-difference diagram}{
 

@@ -54,15 +54,19 @@
 #' regimes is found exactly (by dynamic programming over the segments
 #' sorted by the parameter, where the optimal groups are contiguous);
 #' otherwise by agglomerative merging, each step joining the two regimes
-#' whose union costs least. The criterion is \eqn{n \log(\mathrm{RSS}/n) +
-#' \kappa k d} for a regime parameter of dimension \eqn{d}, with
-#' \eqn{\kappa = \log n} (BIC) or 2 (AIC).
+#' whose union costs least. For \code{"mean"} the criterion is \eqn{n d
+#' \log(\mathrm{RSS}/(n d)) + \kappa k d} with \eqn{d} coordinates, each
+#' first divided by its own noise standard deviation (the pooled one within
+#' segments), and \eqn{\kappa = \log n} (BIC) or 2 (AIC); for the others it
+#' is the cost above plus \eqn{\kappa} times the number of parameters. Up
+#' to 0.8.0 a multivariate fit was scored without the \eqn{d} in the first
+#' term and without the scaling, which chose too few regimes.
 #'
-#' Measured on 400 series of 500 observations alternating between two
+#' Measured on 2,000 series of 500 observations alternating between two
 #' levels over five segments of 100, segmented by \code{"pelt"}: two
 #' regimes were chosen in 90\% of series for levels one noise standard
-#' deviation apart (95\% of those where the five segments were found), in
-#' 95\% at 1.5 and in 96\% at 2; the misses chose three.
+#' deviation apart (94\% of those where the five segments were found), and
+#' in 94\% at 1.5 and at 2. Most of the others chose three.
 #'
 #' @section When the segments are not the right object:
 #' A regime that recurs with a structure (states that switch with fixed
@@ -110,13 +114,8 @@ cpt_regimes <- function(x, k = NULL, k_max = 10,
   if (!is.null(k)) validate_scalar(k, "k", min = 1)
   segs <- x$segments
   m <- nrow(segs)
-  is_mv <- !is.null(x$data_wide)
-  Y <- if (is_mv) {
-    as.matrix(x$data_wide[, setdiff(names(x$data_wide), "index"),
-                          drop = FALSE])
-  } else {
-    matrix(as.numeric(x$data$value), ncol = 1)
-  }
+  Y <- wide_values(x)
+  if (is.null(Y)) Y <- matrix(as.numeric(x$data$value), ncol = 1)
   if (anyNA(Y)) {
     cpt_abort("cpt_regimes() needs a complete series; this fit has missing ",
               "values.", class = "non_finite")
@@ -131,7 +130,7 @@ cpt_regimes <- function(x, k = NULL, k_max = 10,
   } else {
     on <- regimes_on(on, x$change_in)
     source <- "estimated"
-    stats_seg <- segment_stats(Y, segs)
+    stats_seg <- segment_stats(noise_scaled(Y, segs), segs)
     k_hi <- min(m, as.integer(k %||% k_max))
     if (!is.null(k) && k > m) {
       cpt_abort("`k = ", k, "` regimes cannot be formed from ", m,
@@ -151,7 +150,21 @@ cpt_regimes <- function(x, k = NULL, k_max = 10,
     labels <- relabel_by_appearance(groupings[[pick]]$group)
   }
 
-  regime_tables(x, Y, segs, labels, on, source, crit_tab, criterion)
+  out <- regime_tables(x, Y, segs, labels, on, source, crit_tab, criterion)
+  out$k_given <- !is.null(k)
+  out
+}
+
+# Internal: every coordinate in units of its own noise, the pooled standard
+# deviation within segments. The cost of a grouping adds squares over
+# coordinates, so a coordinate measured in thousands decided it alone.
+#' @noRd
+noise_scaled <- function(Y, segs) {
+  if (ncol(Y) == 1L) return(Y)
+  ss <- Reduce(`+`, lapply(segment_stats(Y, segs), `[[`, "ss"))
+  s <- sqrt(ss / max(nrow(Y) - nrow(segs), 1L))
+  s[!is.finite(s) | s <= 0] <- 1
+  sweep(Y, 2, s, `/`)
 }
 
 # Internal: which parameter defines a regime, from `on` or the fit.
@@ -199,14 +212,20 @@ regime_cost <- function(st, idx, on) {
 # exact by dynamic programming for a one-dimensional parameter (the
 # segments sorted by it, the groups contiguous in that order), greedy
 # agglomeration otherwise. Returns, per k, the group of every segment and
-# the total cost, on the scale the criterion uses: n log(RSS / n) for
-# "mean", the summed N log(variance) for the others.
+# the total cost, on the scale the criterion uses: n d log(RSS / (n d)) for
+# "mean", the summed N log(variance) for the others. The d belongs there:
+# minus twice the log-likelihood of n observations of d coordinates sums over
+# n d residuals. With n log(RSS / n) the fit counted once while the penalty
+# counted d times, and two clear regimes became one from 5 coordinates on.
 #' @noRd
 regime_groupings <- function(st, on, k_hi) {
   m <- length(st)
   n <- sum(vapply(st, function(s) s$n, numeric(1)))
   d <- length(st[[1]]$mean)
-  to_scale <- function(c) if (on == "mean") n * log(max(c, .Machine$double.eps) / n) else c
+  to_scale <- function(c) {
+    if (on != "mean") return(c)
+    n * d * log(max(c, .Machine$double.eps) / (n * d))
+  }
   if (d == 1L && on %in% c("mean", "var")) {
     key <- vapply(st, function(s) {
       if (on == "mean") s$mean else s$ss / s$n
@@ -338,8 +357,12 @@ print.ggcpt_regimes <- function(x, ...) {
   cat_field("Source", if (x$source == "model") {
     "the model's states (cpt_from_states())"
   } else {
-    paste0("estimated from the segments' ", x$on, ", chosen by ",
-           toupper(x$criterion_name))
+    paste0("estimated from the segments' ", x$on,
+           if (isTRUE(x$k_given)) {
+             paste0(", with k = ", x$k, " as asked for")
+           } else {
+             paste0(", their number chosen by ", toupper(x$criterion_name))
+           })
   })
   recur <- x$regimes$regime[x$regimes$n_segments > 1L]
   cat_field("Recurring", if (length(recur)) {

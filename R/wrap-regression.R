@@ -76,28 +76,58 @@ strucchange_wrapper <- function(x, data = NULL, breaks = NULL, h = 0.15,
       cpt_abort("`data` must be supplied when `x` is a formula.",
                 class = "bad_argument")
     }
-    response <- all.vars(x)[1]
-    # The formula interface reads the response column straight out of `data`,
-    # which as.numeric() would silently turn into level codes for a factor --
-    # the one series-bearing path in the package that the type guard on `x`
-    # cannot see, because here `x` is the formula.
-    data_vec <- coerce_series_values(data[[response]], arg = response)
+    spec <- formula_series(x, data, NULL, parent.frame())
+    # breakpoints() drops incomplete rows and numbers the rest from one, so
+    # five missing covariate values moved a break at 50 to 45. Refused here
+    # as cpt_detect() refuses it; `na_action = "omit"` there maps the
+    # answer back.
+    incomplete <- is.na(spec$y) | !stats::complete.cases(spec$X)
+    if (any(incomplete)) {
+      cpt_abort(sum(incomplete), " of ", length(incomplete), " rows have a ",
+                "missing response or covariate, and the engine would drop ",
+                "them and report positions in the shortened series. Use ",
+                "`cpt_detect(<formula>, data = , method = \"strucchange\", ",
+                "na_action = \"omit\")`, which maps them back.",
+                class = "non_finite",
+                data = list(n_missing = sum(incomplete)))
+    }
+    data_vec <- spec$y
     fml <- x
+    intercept_only <- spec$intercept_only
+    # breakpoints() ignores an offset() in the formula, so it is taken out of
+    # the response and the rest is handed over as a design.
+    if (!is.null(spec$offset)) {
+      data_vec <- data_vec - as.numeric(spec$offset)
+      design <- design_frame(data_vec, spec$X)
+      data <- design$data
+      fml <- design$formula
+    }
   } else {
     validate_data(x)
     data_vec <- as_uni_vector(x, "strucchange")
     data <- data.frame(.y = data_vec)
     fml <- stats::as.formula(".y ~ 1")
+    intercept_only <- TRUE
   }
 
   args <- list(formula = fml, data = data, h = h, ...)
   if (!is.null(breaks)) args$breaks <- breaks
+  n_obs <- length(data_vec)
   fit <- engine_short_series(
     do.call(strucchange::breakpoints, args),
-    "strucchange", length(data_vec),
-    paste0("The minimum segment is `h` * n = ", h, " * ", length(data_vec),
-           " = ", floor(h * length(data_vec)),
-           " observations; raise `h` or lengthen the series."))
+    "strucchange", n_obs,
+    # `h` is a share of the series below 1 and a count from 1 up; read as a
+    # share throughout, `h = 15` on 20 observations was explained as "15 *
+    # 20 = 300 observations; raise `h`".
+    if (h < 1) {
+      paste0("The minimum segment is `h` = ", h, " of ", n_obs,
+             " observations, which is ", floor(h * n_obs), "; each segment ",
+             "needs more observations than coefficients, and two segments ",
+             "have to fit.")
+    } else {
+      paste0("The minimum segment is `h` = ", h, " observations of ", n_obs,
+             "; two segments have to fit.")
+    })
 
   bp <- fit$breakpoints
   if (length(bp) == 1 && is.na(bp)) bp <- integer(0)
@@ -116,10 +146,10 @@ strucchange_wrapper <- function(x, data = NULL, breaks = NULL, h = 0.15,
     }
   }
 
-  ggcpt_build(
+  res <- ggcpt_build(
     data_vec, cp_indices,
     method = "strucchange",
-    change_in = if (identical(deparse(fml), ".y ~ 1")) "mean" else "regression",
+    change_in = if (intercept_only) "mean" else "regression",
     penalty = list(type = "BIC", value = NA_real_),
     fit = fit,
     call = match.call(),
@@ -127,6 +157,8 @@ strucchange_wrapper <- function(x, data = NULL, breaks = NULL, h = 0.15,
       list(ci_lower = ci_lower, ci_upper = ci_upper)
     }
   )
+  if (!intercept_only) res <- attach_regression(res, spec$X, spec = spec)
+  with_ci_level(res, conf_level)
 }
 
 #' Broken-line regression wrapper (segmented)
@@ -225,12 +257,19 @@ segmented_wrapper <- function(x, npsi = 1, conf_level = 0.95, seed = NULL,
   # Every segment of a broken line needs two points for its slope. Past
   # that the engine either refuses with "psi starting values too close each
   # other" or, for `npsi = 1e6` on 120 observations, runs without returning.
-  max_psi <- floor(length(data_vec) / 2) - 1
+  # Two coefficients, and two more per breakpoint, have to leave a residual,
+  # or there is no standard error.
+  n_obs <- sum(!is.na(data_vec))
+  max_psi <- floor((n_obs - 3) / 2)
+  if (max_psi < 1) {
+    cpt_abort("`segmented` needs at least 5 observations for one breakpoint ",
+              "and its standard error, and the series has ", n_obs, ".",
+              class = "short_series", data = list(n = n_obs))
+  }
   if (npsi > max_psi) {
     cpt_abort("`npsi = ", format(npsi), "` asks for more breakpoints than a ",
-               "series ", "of ", length(data_vec), " can hold: each of the ",
-               "npsi + 1 segments ", "needs two observations, so at most ",
-              max_psi, ".", class = "bad_argument")
+              "series of ", n_obs, " can hold: at most ", max_psi, ".",
+              class = "bad_argument")
   }
 
   # A flat line has no kink. Left to itself the estimator returns an
@@ -252,7 +291,8 @@ segmented_wrapper <- function(x, npsi = 1, conf_level = 0.95, seed = NULL,
   } else {
     stats::glm(.y ~ .t, data = df, family = fam_obj)
   }
-  fit <- segmented::segmented(base_fit, seg.Z = ~.t, npsi = npsi, ...)
+  fit <- segmented_quietly(
+    segmented::segmented(base_fit, seg.Z = ~.t, npsi = npsi, ...))
 
   if (!inherits(fit, "segmented") || is.null(fit$psi)) {
     return(ggcpt_build(
@@ -262,7 +302,8 @@ segmented_wrapper <- function(x, npsi = 1, conf_level = 0.95, seed = NULL,
       fit = fit, call = match.call()
     ))
   }
-  attr(fit, "ggcpt_base") <- base_fit
+  attr(fit, "ggcpt_base") <- with_call_data(
+    base_fit, df, if (family != "gaussian") fam_obj)
 
   psi <- fit$psi[, "Est."]
   # `round()`, not the truncation as_cp_locations() and as_ggcpt() use: a
@@ -312,7 +353,33 @@ segmented_wrapper <- function(x, npsi = 1, conf_level = 0.95, seed = NULL,
   res$coefficients <- segmented_coefficients(fit, ".t", c(.t = "time"),
                                              res$changepoints$cp,
                                              length(data_vec), conf_level)
-  res
+  with_ci_level(res, conf_level)
+}
+
+# Internal: run the engine and say what its warnings mean. A breakpoint
+# estimated within a few observations of an end of the data has no finite
+# standard error, which the engine reports as "Breakpoint estimate(s)
+# outdistanced to allow finite estimates and st.errs" and "NaNs produced".
+#' @noRd
+segmented_quietly <- function(expr) {
+  no_se <- FALSE
+  fit <- withCallingHandlers(expr, warning = function(w) {
+    m <- conditionMessage(w)
+    if (grepl("outdistanced to allow finite estimates", m, fixed = TRUE)) {
+      no_se <<- TRUE
+      invokeRestart("muffleWarning")
+    }
+    if (grepl("NaNs produced", m, fixed = TRUE)) {
+      invokeRestart("muffleWarning")
+    }
+  })
+  if (no_se) {
+    cpt_warn("`segmented` estimates a breakpoint too close to an end of the ",
+             "data, or to another breakpoint, to give it a standard error. ",
+             "Treat its location and interval as unknown.",
+             class = "wide_interval")
+  }
+  fit
 }
 
 # Internal: the formula route of segmented_wrapper(). The rows are put in
@@ -325,7 +392,15 @@ segmented_formula <- function(formula, data, seg_z, npsi, family, fam_obj,
     cpt_abort("`data` must be supplied as a data frame when `x` is a ",
               "formula.", class = "bad_argument")
   }
-  mf <- stats::model.frame(formula, data = data, na.action = stats::na.omit)
+  formula <- expand_dot(formula, data)
+  mf <- formula_model_frame(formula, data)
+  complete <- stats::complete.cases(mf)
+  # The variables the formula names, untransformed: the fit evaluates the
+  # formula again, and the model frame holds `log(z)` under that name.
+  model_data <- row_variables(formula, data, nrow(mf))
+  vars <- names(model_data)
+  model_data <- model_data[complete, , drop = FALSE]
+  mf <- mf[complete, , drop = FALSE]
   y <- stats::model.response(mf)
   refuse_special_values(y, "response")
   y <- coerce_series_values(y, arg = "response")
@@ -358,29 +433,36 @@ segmented_formula <- function(formula, data, seg_z, npsi, family, fam_obj,
   }
   ord <- order(mf[[seg_z]])
   mf <- mf[ord, , drop = FALSE]
+  model_data <- model_data[ord, , drop = FALSE]
   y <- y[ord]
   z <- mf[[seg_z]]
   n <- length(y)
-  max_psi <- floor(n / 2) - 1
-  if (npsi > max_psi) {
-    cpt_abort("`npsi = ", format(npsi), "` asks for more breakpoints than ",
-              n, " rows can hold: at most ", max_psi, ".",
-              class = "bad_argument")
-  }
   local_seed(seed)
-  model_data <- mf
-  names(model_data)[1] <- ".y"
-  rhs <- paste(deparse(formula[[3]]), collapse = "")
-  base_formula <- stats::as.formula(paste(".y ~", rhs))
-  environment(base_formula) <- environment(formula)
+  model_data$.y <- y
+  base_formula <- with_constants(formula, vars)
+  base_formula[[2]] <- as.name(".y")
   base_fit <- if (family == "gaussian") {
     stats::lm(base_formula, data = model_data)
   } else {
     stats::glm(base_formula, data = model_data, family = fam_obj)
   }
-  fit <- segmented::segmented(base_fit,
-                              seg.Z = stats::as.formula(paste("~", seg_z)),
-                              npsi = npsi, ...)
+  # The model's own coefficients, and two more per breakpoint, have to leave
+  # a residual, or there is no standard error.
+  max_psi <- floor((n - base_fit$rank - 1) / 2)
+  if (max_psi < 1) {
+    cpt_abort("`segmented` needs at least ", base_fit$rank + 3L, " rows to ",
+              "add one breakpoint to this model, and has ", n, ".",
+              class = "short_series", data = list(n = n))
+  }
+  if (npsi > max_psi) {
+    cpt_abort("`npsi = ", format(npsi), "` asks for more breakpoints than ",
+              n, " rows can hold: at most ", max_psi, ".",
+              class = "bad_argument")
+  }
+  fit <- segmented_quietly(
+    segmented::segmented(base_fit,
+                         seg.Z = stats::as.formula(paste("~", seg_z)),
+                         npsi = npsi, ...))
   if (!inherits(fit, "segmented") || is.null(fit$psi)) {
     res <- ggcpt_build(y, integer(0), method = "segmented",
                        change_in = "regression",
@@ -388,7 +470,8 @@ segmented_formula <- function(formula, data, seg_z, npsi, family, fam_obj,
                        fit = fit, call = call)
     return(attach_index(res, z, seg_z))
   }
-  attr(fit, "ggcpt_base") <- base_fit
+  attr(fit, "ggcpt_base") <- with_call_data(
+    base_fit, model_data, if (family != "gaussian") fam_obj)
   psi <- as.numeric(fit$psi[, "Est."])
   # A breakpoint on the covariate's scale sits between two ordered rows:
   # the changepoint is the last row at or below it.
@@ -415,21 +498,39 @@ segmented_formula <- function(formula, data, seg_z, npsi, family, fam_obj,
                                              res$changepoints$cp, n,
                                              conf_level)
   res$regression <- list(formula = formula, response = names(mf)[1],
-                         seg_z = seg_z, family = family, row_order = ord)
+                         seg_z = seg_z, family = family, row_order = ord,
+                         variables = model_data[, vars, drop = FALSE])
   if (family != "gaussian") res$family <- family
-  attach_index(res, z, seg_z)
+  attach_index(with_ci_level(res, conf_level), z, seg_z)
+}
+
+# Internal: a formula with what is not one of its row variables `vars` put in
+# by value. segmented() adds every name in the formula to the model as a
+# term of its own, and the knots of a spline are not one.
+#' @noRd
+with_constants <- function(formula, vars) {
+  others <- setdiff(all.vars(formula[[3]]), vars)
+  vals <- mget(others, envir = environment(formula) %||% globalenv(),
+               inherits = TRUE, ifnotfound = list(NULL))
+  vals <- vals[!vapply(vals, is.null, logical(1))]
+  formula[[3]] <- do.call(substitute, list(formula[[3]], vals))
+  formula
 }
 
 # Internal: the per-segment intercepts and slopes of a segmented fit, in
 # the coefficient-table shape (segment, start, end, term, estimate,
-# std_error, conf_low, conf_high). The slope of the segmentation variable
-# changes at each breakpoint and has intervals; the intercepts are implied
-# by continuity and have none.
+# std_error, conf_low, conf_high). segmented rounds both to four significant
+# digits unless told otherwise, so the table did not agree with the fitted
+# signal. Each intercept is implied by continuity, a_k = a_0 minus the sum
+# over j <= k of (slope change)_j * (breakpoint)_j, and its standard error
+# follows from the covariance of the three by the delta method.
 #' @noRd
 segmented_coefficients <- function(fit, var, label, cps, n, conf_level) {
-  sl <- tryCatch(segmented::slope(fit, conf.level = conf_level)[[var]],
+  sl <- tryCatch(segmented::slope(fit, conf.level = conf_level,
+                                  digits = 15)[[var]],
                  error = function(e) NULL)
-  ic <- tryCatch(segmented::intercept(fit)[[var]], error = function(e) NULL)
+  ic <- tryCatch(segmented::intercept(fit, digits = 15)[[var]],
+                 error = function(e) NULL)
   if (is.null(sl)) return(NULL)
   k <- nrow(sl)
   bounds <- c(0L, sort(cps), n)
@@ -443,12 +544,41 @@ segmented_coefficients <- function(fit, var, label, cps, n, conf_level) {
     conf_low = as.numeric(sl[, ncol(sl) - 1L]),
     conf_high = as.numeric(sl[, ncol(sl)]))
   if (is.null(ic) || nrow(ic) != k) return(slope_rows)
+  est <- as.numeric(ic[, 1])
+  se <- segmented_intercept_se(fit, var, k)
+  crit <- if (inherits(fit, "glm")) {
+    stats::qnorm(1 - (1 - conf_level) / 2)
+  } else {
+    stats::qt(1 - (1 - conf_level) / 2, stats::df.residual(fit))
+  }
   int_rows <- tibble::tibble(
     segment = seq_len(k), start = starts, end = ends,
-    term = "(Intercept)", estimate = as.numeric(ic[, 1]),
-    std_error = NA_real_, conf_low = NA_real_, conf_high = NA_real_)
+    term = "(Intercept)", estimate = est,
+    std_error = se, conf_low = est - crit * se, conf_high = est + crit * se)
   out <- rbind(int_rows, slope_rows)
   out[order(out$segment, out$term != "(Intercept)"), , drop = FALSE]
+}
+
+#' @noRd
+segmented_intercept_se <- function(fit, var, k) {
+  none <- rep(NA_real_, k)
+  V <- tryCatch(suppressWarnings(stats::vcov(fit)), error = function(e) NULL)
+  b <- stats::coef(fit)
+  if (is.null(V) || !"(Intercept)" %in% rownames(V)) return(none)
+  u <- paste0("U", seq_len(k - 1L), ".", var)
+  p <- paste0("psi", seq_len(k - 1L), ".", var)
+  if (k > 1L && !all(c(u, p) %in% rownames(V))) return(none)
+  psi <- fit$psi[, "Est."]
+  if (length(psi) != k - 1L || any(!u %in% names(b))) return(none)
+  vapply(seq_len(k), function(s) {
+    g <- stats::setNames(numeric(nrow(V)), rownames(V))
+    g["(Intercept)"] <- 1
+    j <- seq_len(s - 1L)
+    g[u[j]] <- -psi[j]
+    g[p[j]] <- -b[u[j]]
+    v <- as.numeric(t(g) %*% V %*% g)
+    if (is.finite(v) && v >= 0) sqrt(v) else NA_real_
+  }, numeric(1))
 }
 
 #' EnvCpt wrapper: changepoints versus trends versus autocorrelation

@@ -12,8 +12,9 @@
 #' @param algorithm Either \code{divisive} or \code{agglo}. \code{divisive} is
 #'   the default.
 #' @param min_size Minimum number of observations between change points. By
-#'   default is 2. This argument is only applied when \code{algorithm =
-#'   "divisive"}.
+#'   default is 2. Only \code{algorithm = "divisive"} has one, so naming it
+#'   (or \code{min_segment} in \code{\link{cpt_detect}()}) together with
+#'   \code{"agglo"} is an error.
 #' @param seed Optional. A seed for reproducibility of the stochastic
 #'   permutation test. The seed is scoped to this call: \code{.Random.seed}
 #'   is saved and restored, so a seeded call inside a simulation loop does
@@ -62,6 +63,15 @@ ecp_wrapper <- function(data,
   validate_scalar(min_size, "min_size", min = 2)
 
   algorithm <- cpt_match_arg(algorithm, c("divisive", "agglo"))
+  # e.agglo() has no minimum segment size. The value was dropped here, and a
+  # cpt_detect() fit recorded and printed a constraint its segments broke.
+  if (algorithm == "agglo" && !missing(min_size)) {
+    cpt_abort("`algorithm = \"agglo\"` has no minimum segment size, so ",
+              "`min_size` (`min_segment` in cpt_detect()) cannot be ",
+              "honoured. Use `algorithm = \"divisive\"`, or drop the ",
+              "constraint.", class = "unsupported",
+              data = list(method = "ecp", requested = "min_segment"))
+  }
 
   if (!is.numeric(data) && !is.data.frame(data) && !is.matrix(data)) {
     cpt_abort("`data` must be a numeric vector, matrix, or data.frame.",

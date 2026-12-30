@@ -127,7 +127,7 @@ smuce_wrapper <- function(x, alpha = 0.5,
 
   fitted <- rep(fit$value, times = fit$rightIndex - fit$leftIndex + 1)
 
-  ggcpt_build(
+  with_ci_level(ggcpt_build(
     data_vec, cp_indices,
     method = method_name,
     change_in = "mean",
@@ -138,7 +138,7 @@ smuce_wrapper <- function(x, alpha = 0.5,
       list(ci_lower = ci_lower, ci_upper = ci_upper)
     },
     fitted = fitted
-  )
+  ), 1 - alpha)
 }
 
 # Internal: the Poisson and binomial SMUCE fits. stepR's current interface,

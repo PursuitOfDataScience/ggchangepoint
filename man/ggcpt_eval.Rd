@@ -34,7 +34,7 @@ ggcpt_eval(fit$changepoints$cp, truth = 100, data_vec = x)
 }
 \seealso{
 Other plotting: 
-\code{\link{ggcpt_compare_table}()},
+\code{\link{ggcpt_compare}()},
 \code{\link{ggcpt_interactive}()},
 \code{\link{ggcptplot}()},
 \code{\link{ggecpplot}()}

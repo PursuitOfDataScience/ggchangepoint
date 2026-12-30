@@ -48,8 +48,7 @@
 #' @examplesIf requireNamespace("fChange", quietly = TRUE)
 #' \donttest{
 #' set.seed(2026)
-#' # 10 curves and M = 50, not 20 and 200: the example is a demonstration,
-#' # and the wider version measured 6.7 s against CRAN's 5 s budget.
+#' # 60 curves observed at 10 points each; the level moves after the 30th
 #' X <- matrix(rnorm(60 * 10), nrow = 60)
 #' X[31:60, ] <- X[31:60, ] + 2
 #' fmean_wrapper(X, M = 50)
@@ -149,7 +148,7 @@ fmean_wrapper <- function(x, statistic = c("Tn", "Mn"),
 #' @examplesIf requireNamespace("fChange", quietly = TRUE)
 #' \donttest{
 #' set.seed(2026)
-#' # See the note in ?fmean_wrapper on why this is 10 curves and M = 50.
+#' # 60 curves observed at 10 points each; the spread grows after the 30th
 #' X <- matrix(rnorm(60 * 10), nrow = 60)
 #' X[31:60, ] <- X[31:60, ] * 3
 #' fcov_wrapper(X, target = "trace", M = 50)
@@ -259,16 +258,30 @@ fchange_run <- function(x, method, statistic, critical, type, alpha,
   keep <- !is.na(loc)
   loc <- loc[keep]; pval <- pval[keep]
   ord <- order(loc)
+  loc <- loc[ord]; pval <- pval[ord]
+  # `type = "single"` is one test, and the engine returns the place where its
+  # statistic peaks whether or not the test rejects. On pure noise that came
+  # back as a changepoint at 67 with a p-value of 0.94 beside it. A test that
+  # does not reject reports none, as pettitt, buishand and snht do; where it
+  # peaked is kept in the diagnostics.
+  candidate <- NULL
+  if (type == "single" && length(loc)) {
+    candidate <- list(single_test = tibble::tibble(cp = loc, p_value = pval,
+                                                   alpha = alpha))
+    ok <- !is.na(pval) & pval <= alpha
+    loc <- loc[ok]; pval <- pval[ok]
+  }
 
   ggcpt_build(
-    data_vec, loc[ord],
+    data_vec, loc,
     method = method_name,
     change_in = change_in,
     penalty = list(type = "alpha", value = alpha),
     fit = fit,
     call = call,
-    extra_cp_cols = if (length(loc) > 0) list(p_value = pval[ord]),
-    data_wide = mv_data_wide(X)
+    extra_cp_cols = if (length(loc) > 0) list(p_value = pval),
+    data_wide = mv_data_wide(X),
+    diagnostics = candidate
   )
 }
 
@@ -418,17 +431,8 @@ kwc_wrapper <- function(x, algorithm = c("fkwc", "dwbs"), depth = NULL,
 #' \donttest{
 #' # A change in *structure*, not in scale: two latent factors drive
 #' # different halves of the node set before and after the change.
-#' # Deliberately tiny: this is by far the most expensive engine in the
-#' # package (n_runs x n_reps factorisations per candidate split). Measured
-#' # at 5-6 s across fresh sessions, against 27 s for the 2 x 25 /
-#' # n_reps = 4
-#' # version this replaced, and this is the floor: `n_reps = 1` fails
-#' # inside fabisearch with "not enough 'x' observations" (the permutation
-#' # test needs two), and smaller matrices are not reliably cheaper because
-#' # the search then evaluates more splits relative to `min_dist` (2 x 10 at
-#' # min_dist = 8 measured 6.6 s). So this one example stays near CRAN's 5 s
-#' # budget by necessity; `cran-comments.md` says so. Use the defaults on
-#' # real data; the settings here are for the budget, not for detection.
+#' # The settings keep the example short: every candidate split costs
+#' # n_runs x n_reps factorisations. Use the defaults on real data.
 #' set.seed(2026)
 #' block <- function(n, cols) {
 #'   f <- abs(stats::rnorm(n)) + 0.5
@@ -441,6 +445,11 @@ kwc_wrapper <- function(x, algorithm = c("fkwc", "dwbs"), depth = NULL,
 #'                    alpha = 0.25, rank = 2)
 #' }
 #' @family changepoint engines
+# The example is at its floor. `n_reps = 1` fails inside fabisearch ("not
+# enough 'x' observations": the permutation test needs two), and a smaller
+# matrix is not reliably cheaper, because the search then evaluates more
+# splits relative to `min_dist` (2 x 10 at min_dist = 8 took 6.6 s, this one
+# 5 to 6 s in a fresh session).
 fabisearch_wrapper <- function(x, min_dist = 35, n_runs = 50, n_reps = 100,
                                alpha = NULL, rank = NULL, n_core = 1,
                                seed = NULL, ...) {

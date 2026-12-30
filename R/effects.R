@@ -76,10 +76,11 @@ cpt_effect <- function(fit, level = 0.95, method = c("naive", "split"),
   if (identical(scalar_chr(fit$change_in), "regression") &&
       !is.null(fit$coefficients)) {
     if (method == "split") {
-      cpt_abort("`method = \"split\"` re-runs the detector, and a ",
-                "regression fit's covariates are not stored in a form it can ",
-                "re-run. Use the naive estimates, or refit on half the rows ",
-                "yourself.", class = "capability_absent")
+      cpt_abort("`method = \"split\"` measures the levels of a series, and ",
+                "this fit is a regression. Use the naive estimates, or find ",
+                "the changes on the odd rows of the data and fit the ",
+                "segments on the even ones yourself.",
+                class = "capability_absent")
     }
     out <- coefficient_effects(fit, level)
     return(new_effect(out, fit, "naive"))
@@ -93,6 +94,8 @@ cpt_effect <- function(fit, level = 0.95, method = c("naive", "split"),
              "line per segment and reports the slopes.", class = "assumption",
              data = list(change_in = "slope"))
   }
+  warn_no_design(fit, paste0("`cpt_effect()` measures each change as a ",
+                             "difference in segment means"))
   if (method == "split") {
     return(split_effect(fit, level, seed, ...))
   }
@@ -391,20 +394,30 @@ autoplot.ggcpt_effect <- function(object, ...) {
 #'
 #' @param x A numeric series (a vector, \code{ts}, \code{zoo} and so on), a
 #'   \code{ggcpt} fit (its series and index are used), or a formula with
-#'   \code{data} for a break in a regression (a Chow test).
+#'   \code{data} for a break in a regression (a Chow test of every
+#'   coefficient; an \code{offset()} is taken off the response first).
 #' @param when When the change took effect: the \strong{first observation
 #'   of the new regime}, as a position or a value of the series' index (a
 #'   date; for a numeric index such as a \code{ts}'s years, a number
 #'   outside \code{1..n} is read as an index value). A detected changepoint
 #'   \code{cp} (the last observation of the old regime) corresponds to
-#'   \code{when = cp + 1}.
+#'   \code{when = cp + 1}. That is the mapping, not a recipe: a date the
+#'   data chose is not fixed in advance, and testing it this way rejects on
+#'   about half of all series with no change in them. When \code{x} is a
+#'   fit and \code{when} is one of its own changepoints the call warns
+#'   (class \code{ggchangepoint_selected_when}) and reports
+#'   \code{selection_adjusted = FALSE}. If the date really was fixed
+#'   beforehand and the method found the same one, pass the series instead
+#'   of the fit; for the fit's own changepoints see
+#'   \code{\link{cpt_test}()}.
 #' @param window Allow the change anywhere within \code{window}
 #'   observations either side of \code{when}. The statistic is then the
 #'   largest over the window and its p-value comes from a permutation
 #'   distribution of that maximum, which pays for the search. Defaults to
 #'   \code{0}: the date is exact.
 #' @param change_in What to test: \code{"mean"} (the default), \code{"var"},
-#'   \code{"meanvar"} or \code{"distribution"}.
+#'   \code{"meanvar"} or \code{"distribution"}. Does not apply to a formula,
+#'   whose test is of the regression coefficients.
 #' @param family For \code{change_in = "mean"}: \code{"gaussian"} (a Welch
 #'   t-test, the default), \code{"poisson"} (an exact test of two rates),
 #'   \code{"binomial"} (Fisher's exact test of two proportions),
@@ -413,19 +426,50 @@ autoplot.ggcpt_effect <- function(object, ...) {
 #' @param span Optional number of observations each side of the split to
 #'   compare. Defaults to all of them; a span keeps a change elsewhere in a
 #'   long series out of the comparison.
-#' @param index Optional time index when \code{x} is a bare series.
+#' @param index Optional time index when \code{x} is a bare series. With a
+#'   formula, a column of \code{data} (its name, bare or quoted) or a vector
+#'   with one value per row.
 #' @param data A data frame, for formula input.
 #' @param level Confidence level for the interval on the change.
-#' @param B Permutations for \code{window > 0}. Defaults to \code{999}.
-#' @param seed Optional seed for the permutations, scoped to this call.
+#' @param B Permutations (or simulated series) for \code{window > 0}.
+#'   Defaults to \code{999}.
+#' @param seed Optional seed for them, scoped to this call.
+#' @param variance How the noise around the two means is measured, for a
+#'   change in the mean of Gaussian data. \code{"segment"} (the default) is
+#'   Welch's t-test, for independent observations. \code{"longrun"} allows
+#'   for autocorrelation: the standard error and the degrees of freedom are
+#'   corrected by the ratio of the long-run variance to the plain one, from
+#'   an autoregression fitted to the residuals. \code{"selfnorm"} estimates
+#'   neither: the difference is divided by the variability of the cumulative
+#'   sums on each side (Shao and Zhang, 2010). See
+#'   \code{\link{cpt_test_null}()}, which has the same choice.
 #' @return A \code{ggcpt_test_at} tibble with one row: \code{when},
 #'   \code{cp} (the last observation before it, in the package's
 #'   convention) and \code{cp_index}, \code{window}, \code{estimate} (the
 #'   change: a difference in means, a ratio of rates or variances),
 #'   \code{conf_low}, \code{conf_high}, \code{statistic}, \code{p_value},
-#'   \code{n_before}, \code{n_after}, \code{method} and
-#'   \code{selection_adjusted} (\code{TRUE}: the location was not chosen
-#'   from the data, and a window's search is paid for by the permutation).
+#'   \code{n_before}, \code{n_after}, \code{method},
+#'   \code{selection_adjusted} (whether the p-value is honest about how the
+#'   location was chosen: \code{TRUE} unless \code{when} is the fit's own
+#'   changepoint, because the location was not chosen from the data and a
+#'   window's search is paid for by the permutation) and
+#'   \code{interval_adjusted} (the same for the interval: \code{FALSE} with
+#'   \code{window > 0}, where the estimate and its interval are the
+#'   ordinary two-sample ones at the split that looked best, so they
+#'   overstate the change).
+#' @section Autocorrelated observations:
+#' Daily or monthly measurements usually resemble their neighbours, and a
+#' test for independent ones then rejects far too often: the default did on
+#' 33\% of series with no change at a nominal 5\%, for noise with a
+#' lag-one correlation of 0.6 and 100 observations. The call warns (class
+#' \code{ggchangepoint_dependence}) when the residuals around the two means
+#' look like that. \code{variance = "longrun"} rejected on 6\% of the same
+#' series and \code{"selfnorm"} on 7\%. With \code{window > 0} their
+#' p-value compares the largest statistic over the window with its
+#' distribution in simulated independent series, since permuting the
+#' observations would destroy the dependence the test is there to respect.
+#' @references
+#' \insertRef{shao2010testing}{ggchangepoint}
 #' @seealso \code{\link{cpt_attribute_event}()} for the mirror question
 #'   (was a detected change the event you know about?),
 #'   \code{\link{cpt_effect}()}.
@@ -438,15 +482,25 @@ autoplot.ggcpt_effect <- function(object, ...) {
 #' cpt_test_at(x, when = as.Date("2026-03-02"), index = dates)
 #' # the policy took effect sometime in that fortnight
 #' cpt_test_at(x, when = 61, window = 7, seed = 1)
+#' # neighbouring days resemble each other
+#' cpt_test_at(x + stats::arima.sim(list(ar = 0.6), 120), when = 61,
+#'             variance = "longrun")
 cpt_test_at <- function(x, when, window = 0,
                         change_in = c("mean", "var", "meanvar",
                                       "distribution"),
                         family = c("gaussian", "poisson", "binomial",
                                    "exponential", "l1"),
                         span = NULL, index = NULL, data = NULL,
-                        level = 0.95, B = 999, seed = NULL) {
+                        level = 0.95, B = 999, seed = NULL,
+                        variance = c("segment", "longrun", "selfnorm")) {
+  # Read before anything evaluates them: the formula route looks `index` up
+  # in `data`, and says so when an argument it has no use for was given.
+  index_expr <- substitute(index)
+  given <- c(change_in = !missing(change_in), family = !missing(family),
+             variance = !missing(variance))
   change_in <- cpt_match_arg(change_in)
   family <- cpt_match_arg(family)
+  variance <- cpt_match_arg(variance)
   validate_scalar(window, "window", min = 0)
   validate_scalar(level, "level", min = 0, max = 1, min_open = TRUE,
                   max_open = TRUE)
@@ -457,8 +511,22 @@ cpt_test_at <- function(x, when, window = 0,
               "series' index.", class = "bad_argument")
   }
   if (inherits(x, "formula")) {
-    return(test_at_formula(x, data, when, window, span, level, B, seed))
+    # These two were dropped without a word, so a test of a change in
+    # variance came back as a Chow test of the coefficients.
+    odd <- names(given)[given & c(change_in != "mean", family != "gaussian",
+                                  variance != "segment")]
+    if (length(odd)) {
+      cpt_abort("A formula is tested with a Chow test of its regression ",
+                "coefficients (Gaussian errors), so ",
+                paste0("`", odd, "`", collapse = " and "), " cannot be ",
+                "chosen. For another kind of change, pass the series, or the ",
+                "regression's residuals.", class = "unsupported",
+                data = list(argument = odd))
+    }
+    return(test_at_formula(x, data, when, window, span, level, B, seed,
+                           index_expr, parent.frame()))
   }
+  own_cps <- if (is_ggcpt(x)) x$changepoints$cp
   if (is_ggcpt(x)) {
     if (n_coordinates(x) > 1L) {
       cpt_abort("`cpt_test_at()` tests one series, and this fit has ",
@@ -489,19 +557,46 @@ cpt_test_at <- function(x, when, window = 0,
               "location, which is `change_in = \"mean\"`.",
               class = "unsupported")
   }
+  if (variance != "segment" && (change_in != "mean" ||
+                                family != "gaussian")) {
+    cpt_abort("`variance = \"", variance, "\"` is for a change in the mean ",
+              "of Gaussian data; ", if (change_in != "mean") {
+                paste0("`change_in = \"", change_in, "\"`")
+              } else {
+                paste0("`family = \"", family, "\"`")
+              }, " has no such version here.", class = "unsupported")
+  }
   if (family %in% c("poisson", "binomial", "exponential")) {
     check_family_data(v, family, "cpt_test_at")
   }
-  test_one <- function(p, vv) two_sample_test(vv, p, change_in, family, span,
-                                              level)
+  test_one <- function(p, vv, scale = variance) {
+    two_sample_test(vv, p, change_in, family, span, level, scale)
+  }
   window <- as.integer(window)
+  # The fit is right here, so the one thing the caller promises, that the
+  # date was not chosen from these data, can be checked. `when = cp + 1`
+  # on a fit's own changepoint rejected on 48% of series with no change, at
+  # the 5% level, with `selection_adjusted = TRUE` on every one of them.
+  own <- own_cps[abs(own_cps + 1L - pos) <= window]
+  if (length(own)) {
+    cpt_warn("`when` is ", if (window > 0L) "within the window of ",
+             "a changepoint this fit found (", paste(own, collapse = ", "),
+             "). If that is why it was chosen, the location came from the ",
+             "same data and this p-value is far too small: use cpt_test(), ",
+             "which says what each test adjusts for. If the date was fixed ",
+             "beforehand, pass the series itself instead of the fit.",
+             class = "selected_when", data = list(cp = own))
+  }
+  if (change_in == "mean" && family == "gaussian" && variance == "segment") {
+    warn_dependent_split(v, pos, span)
+  }
   if (window == 0L) {
     res <- test_one(pos, v)
     res$method <- paste(res$method, "at a pre-specified location")
   } else {
     cand <- seq(max(2L, pos - window), min(n, pos + window))
-    stat_of <- function(vv) {
-      s <- vapply(cand, function(p) abs(test_one(p, vv)$statistic_z),
+    stat_of <- function(vv, scale = variance) {
+      s <- vapply(cand, function(p) abs(test_one(p, vv, scale)$statistic_z),
                   numeric(1))
       # An untestable split (NA) scores nothing; an infinite statistic, a
       # p-value that underflowed on a strong change, is the strongest
@@ -513,12 +608,22 @@ cpt_test_at <- function(x, when, window = 0,
     best <- cand[which.max(obs)]
     local_seed(seed)
     null_max <- vapply(seq_len(as.integer(B)), function(b) {
-      max(stat_of(v[sample.int(n)]))
+      if (variance == "segment") return(max(stat_of(v[sample.int(n)])))
+      # Permuting would destroy the dependence. Once it is scaled out, the
+      # statistic's limit is that of independent normal noise, so that is
+      # what the search is compared with.
+      noise <- stats::rnorm(n)
+      noise[is.na(v)] <- NA_real_
+      max(stat_of(noise, if (variance == "longrun") "segment" else variance))
     }, numeric(1))
     res <- test_one(best, v)
     res$p_value <- (1 + sum(null_max >= max(obs))) / (1 + as.integer(B))
     res$method <- paste0(res$method, ", largest over a window of +/-",
-                         window, " (permutation, B = ", B, ")")
+                         window, " (", if (variance == "segment") {
+                           "permutation"
+                         } else {
+                           "simulated"
+                         }, ", B = ", B, ")")
     pos <- best
   }
   out <- tibble::tibble(
@@ -526,7 +631,8 @@ cpt_test_at <- function(x, when, window = 0,
     window = window, estimate = res$estimate, conf_low = res$conf_low,
     conf_high = res$conf_high, statistic = res$statistic,
     p_value = res$p_value, n_before = res$n_before, n_after = res$n_after,
-    method = res$method, selection_adjusted = TRUE)
+    method = res$method, selection_adjusted = !length(own),
+    interval_adjusted = window == 0L && !length(own))
   if (!is.null(idx)) {
     out <- tibble::add_column(out, cp_index = idx[out$cp], .after = "cp")
   }
@@ -558,11 +664,37 @@ effective_position <- function(when, idx, n) {
   p
 }
 
+# Internal: Welch's test at a fixed date assumes independent observations;
+# say so when the residuals around the two means do not look it. `span`
+# leaves out a change further off, which would look like dependence too.
+#' @noRd
+warn_dependent_split <- function(v, pos, span) {
+  n <- length(v)
+  reach <- if (is.null(span)) n else as.integer(span)
+  a <- v[max(1L, pos - reach):(pos - 1L)]
+  b <- v[pos:min(n, pos - 1L + reach)]
+  a <- a[!is.na(a)]
+  b <- b[!is.na(b)]
+  e <- c(a - mean(a), b - mean(b))
+  m <- length(e)
+  if (m < 12L || !(sum(e^2) > 0)) return(invisible(FALSE))
+  rho <- sum(e[-1L] * e[-m]) / sum(e^2)
+  if (!looks_dependent(rho, m)) return(invisible(FALSE))
+  cpt_warn("The observations are autocorrelated around the two means (",
+           format(round(rho, 2)), " at lag one), and this test assumes they ",
+           "are independent, so its p-value is too small. `variance = ",
+           "\"longrun\"` allows for it. (If the correlation comes from ",
+           "another change further off, `span` leaves that out.)",
+           class = "dependence", data = list(autocorrelation = rho))
+  invisible(TRUE)
+}
+
 # Internal: the two-sample test at split position `p` (the first
 # observation of the new regime). `statistic_z` is the statistic on a
 # common, sign-free scale for the window's maximum.
 #' @noRd
-two_sample_test <- function(v, p, change_in, family, span, level) {
+two_sample_test <- function(v, p, change_in, family, span, level,
+                            variance = "segment") {
   n <- length(v)
   lo <- if (is.null(span)) 1L else max(1L, p - as.integer(span))
   hi <- if (is.null(span)) n else min(n, p - 1L + as.integer(span))
@@ -579,6 +711,9 @@ two_sample_test <- function(v, p, change_in, family, span, level) {
                                   method = m))
   if (change_in == "mean" && family == "gaussian") {
     if (na < 2L || nb < 2L) return(fail("Welch two-sample t"))
+    if (variance != "segment") {
+      return(c(out, dependent_mean_test(a, b, level, variance)))
+    }
     tt <- tryCatch(stats::t.test(b, a, conf.level = level),
                    error = function(e) NULL)
     if (is.null(tt)) return(fail("Welch two-sample t"))
@@ -711,17 +846,30 @@ split_lr <- function(a, b, family) {
 # Internal: a Chow test of a regression at a pre-specified break.
 #' @noRd
 test_at_formula <- function(formula, data, when, window, span, level, B,
-                            seed) {
+                            seed, index_expr = NULL, caller = parent.frame()) {
   # One regression; a grouped `data` would be tested as one stacked series.
-  grouped <- if (is.data.frame(data)) detect_groups(data, NULL, parent.frame())
+  grouped <- if (is.data.frame(data)) detect_groups(data, NULL, caller)
   if (length(grouped)) {
     cpt_abort("`cpt_test_at()` tests one series, and `data` is grouped by ",
               paste0("`", grouped, "`", collapse = ", "), ". Test each ",
               "group's rows on their own.", class = "unsupported",
               data = list(group = grouped))
   }
-  spec <- formula_series(formula, data, NULL, parent.frame())
-  y <- spec$y
+  # `index` is a column of `data`, or a vector with one value per row.
+  idx <- NULL
+  if (!is.null(index_expr)) {
+    idx <- tryCatch(eval(index_expr, as.list(data), caller),
+                    error = function(e) NULL)
+    if (length(idx) == 1L || is.null(idx)) {
+      idx <- df_column(as.data.frame(data), index_expr, "index", caller)
+    }
+  }
+  spec <- formula_series(formula, data, NULL, caller)
+  if (!is.null(idx)) {
+    validate_index(idx, length(spec$y))
+    check_index_usable(idx)
+  }
+  y <- apply_offset(spec, "gaussian", "cpt_test_at")$y
   X <- spec$X
   ok <- !is.na(y) & stats::complete.cases(X)
   if (!all(ok)) {
@@ -729,26 +877,28 @@ test_at_formula <- function(formula, data, when, window, span, level, B,
               "first.", class = "non_finite")
   }
   n <- length(y)
-  idx <- NULL
   pos <- effective_position(when, idx, n)
+  # The rows compared: all of them, or `span` either side of the split.
+  reach <- if (is.null(span)) n else as.integer(span)
   chow <- function(p, yy) {
     rss <- function(r) {
       f <- stats::lm.fit(X[r, , drop = FALSE], yy[r])
       sum(f$residuals^2)
     }
     k <- ncol(X)
-    left <- seq_len(p - 1L)
-    right <- p:n
+    left <- max(1L, p - reach):(p - 1L)
+    right <- p:min(n, p - 1L + reach)
     if (length(left) <= k || length(right) <= k) return(NA_real_)
-    r0 <- rss(seq_len(n))
+    r0 <- rss(c(left, right))
     r1 <- rss(left) + rss(right)
-    ((r0 - r1) / k) / (r1 / (n - 2 * k))
+    ((r0 - r1) / k) / (r1 / (length(left) + length(right) - 2 * k))
   }
   k <- ncol(X)
   window <- as.integer(window)
   if (window == 0L) {
     f <- chow(pos, y)
-    pval <- stats::pf(f, k, n - 2 * k, lower.tail = FALSE)
+    pval <- stats::pf(f, k, min(pos - 1L, reach) + min(n - pos + 1L, reach) -
+                        2 * k, lower.tail = FALSE)
     method <- "Chow F at a pre-specified break"
   } else {
     cand <- seq(max(k + 2L, pos - window), min(n - k, pos + window))
@@ -766,22 +916,39 @@ test_at_formula <- function(formula, data, when, window, span, level, B,
     method <- paste0("Chow F, largest over a window of +/-", window,
                      " (permutation, B = ", B, ")")
   }
-  structure(tibble::tibble(
+  out <- tibble::tibble(
     when = when, cp = as.integer(pos - 1L), window = window,
     estimate = NA_real_, conf_low = NA_real_, conf_high = NA_real_,
-    statistic = f, p_value = pval, n_before = pos - 1L,
-    n_after = n - pos + 1L, method = method, selection_adjusted = TRUE),
-    class = c("ggcpt_test_at", class(tibble::tibble())),
-    change_in = "regression", family = "gaussian")
+    statistic = f, p_value = pval, n_before = min(pos - 1L, reach),
+    n_after = min(n - pos + 1L, reach), method = method,
+    selection_adjusted = TRUE, interval_adjusted = NA)
+  if (!is.null(idx)) {
+    out <- tibble::add_column(out, cp_index = idx[out$cp], .after = "cp")
+  }
+  structure(out, class = c("ggcpt_test_at", class(tibble::tibble())),
+            change_in = "regression", family = "gaussian")
 }
 
 #' @rdname cpt_test_at
 #' @param ... Ignored.
 #' @export
 print.ggcpt_test_at <- function(x, ...) {
-  cat("ggcpt_test_at (change in ", attr(x, "change_in") %||% "?",
-      "; the location was fixed in advance, so no selection adjustment ",
-      "is needed)\n\n", sep = "")
+  # `[[`, because `x[, 1:5]` keeps the class and may have dropped these.
+  adjusted <- !any(x[["selection_adjusted"]] %in% FALSE)
+  cat("ggcpt_test_at (change in ", attr(x, "change_in") %||% "?", "; ",
+      if (adjusted) {
+        paste0("the location was fixed in advance, so no selection ",
+               "adjustment is needed")
+      } else {
+        paste0("the location is one of the fit's own changepoints, so the ",
+               "p-value is too small")
+      }, ")\n", sep = "")
+  if (adjusted && any(x[["interval_adjusted"]] %in% FALSE) &&
+      any(!is.na(x[["estimate"]]))) {
+    cat("The p-value pays for the search over the window; the estimate and ",
+        "its interval do not.\n", sep = "")
+  }
+  cat("\n")
   print(tibble::as_tibble(x))
   invisible(x)
 }
@@ -800,6 +967,15 @@ tidy.ggcpt_test_at <- function(x, ...) {
 #' inside the interval is consistent with being the change, one outside is
 #' not.
 #'
+#' A changepoint is reported as the \emph{last observation of the old
+#' regime}, while an event is usually dated on the day its effect begins,
+#' the first observation of the new one. An event dated on an observation
+#' may act on that observation or from the next one, and the data cannot
+#' say which, so both readings count: the event is consistent when it lies
+#' between \code{ci_lower} and \code{ci_upper + 1}. With a changepoint at
+#' 100 located exactly, events on day 100 and on day 101 both agree with
+#' it.
+#'
 #' @param fit A \code{ggcpt} object.
 #' @param event One or more event locations: positions, values of the fit's
 #'   index, or a \code{\link{cpt_annotate_events}()} result.
@@ -811,7 +987,8 @@ tidy.ggcpt_test_at <- function(x, ...) {
 #' @return A tibble with one row per event: \code{event},
 #'   \code{event_position}, the nearest changepoint \code{cp} (and
 #'   \code{cp_index}), its interval \code{ci_lower}/\code{ci_upper},
-#'   \code{distance} (positions from the changepoint to the event),
+#'   \code{distance} (positions from the changepoint to the event; 0 and 1
+#'   both mean the event sits exactly at the change),
 #'   \code{inside} and a plain-language \code{verdict}.
 #' @export
 #' @family inference
@@ -858,10 +1035,17 @@ cpt_attribute_event <- function(fit, event, level = 0.95, ...) {
     cpt_confint(fit, level = level, ...)
   rows <- lapply(seq_along(event_pos), function(i) {
     p <- event_pos[i]
-    j <- if (is.na(p)) NA_integer_ else which.min(abs(cps - p))
+    # The change happens between cp and cp + 1, so the nearest one is
+    # measured from there: an event on the first day of a new regime used
+    # to be handed to the next changepoint when both were one step away.
+    j <- if (is.na(p)) NA_integer_ else which.min(abs(cps + 0.5 - p))
     lo <- if (is.na(j)) NA_real_ else ci$ci_lower[j]
     hi <- if (is.na(j)) NA_real_ else ci$ci_upper[j]
-    inside <- !is.na(lo) && !is.na(hi) && p >= lo && p <= hi
+    # The interval is for cp, the last OLD observation; the event may be
+    # dated on the first new one. Comparing the two directly called the
+    # event that matched exactly, an interval of [100, 100] and an event on
+    # day 101, "not supported".
+    inside <- !is.na(lo) && !is.na(hi) && p >= lo && p <= hi + 1
     verdict <- if (is.na(p)) {
       "the event is outside the series"
     } else if (is.na(lo)) {

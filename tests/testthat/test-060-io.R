@@ -12,7 +12,7 @@ test_that("as_json() writes the documented schema", {
   expect_s3_class(j, "json")
   p <- jsonlite::fromJSON(j)
   expect_equal(p$schema, "ggchangepoint.ggcpt")
-  expect_equal(p$schema_version, "1.0.0")
+  expect_equal(p$schema_version, "1.1.0")
   fields <- c("schema", "schema_version", "method", "engine",
               "engine_version", "ggchangepoint_version", "r_version",
               "created", "change_in", "family", "penalty", "cp_convention",

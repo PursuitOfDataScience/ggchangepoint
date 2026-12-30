@@ -24,10 +24,11 @@ cpt_consensus(
 \arguments{
 \item{x}{A \code{ggcpt_consensus} object (for \code{print()}).}
 
-\item{methods}{Character vector of method names. A method that fails on
-this series (its engine errors or is not installed, or it does not
-offer \code{change_in}) is left out of the vote with a warning; invalid
-data or arguments stop the call.}
+\item{methods}{Character vector of method names, or a list that mixes
+names and finished fits. A method that fails on this series (its engine
+errors or is not installed, or it does not offer \code{change_in}) is
+left out of the vote with a warning; invalid data or arguments stop the
+call.}
 
 \item{tolerance}{Matching window, in positions. Defaults to \code{5}.}
 

@@ -24,8 +24,10 @@ cpt_robustness(
 \method{autoplot}{ggcpt_robustness}(object, ...)
 }
 \arguments{
-\item{x}{A numeric series, or a \code{ggcpt} fit (its series, method and
-penalty are used).}
+\item{x}{A numeric series, or a \code{ggcpt} fit. A fit is its own
+reference: its changepoints are the ones examined, and the other noise
+models are run on its series with everything else it was made with
+(penalty, constraints, engine arguments).}
 
 \item{method}{The detector, when \code{x} is a series.}
 
@@ -33,24 +35,30 @@ penalty are used).}
 
 \item{settings}{Optional named list of settings, each a list of
 arguments for \code{\link{cpt_detect}()}, replacing the method's own
-sweep. The first is the reference.}
+sweep. For a series the first is the reference; for a fit they are all
+alternatives to it.}
 
 \item{margin}{Positions within which two changepoints count as the same.
 Defaults to \code{5}.}
 
 \item{seed}{Optional seed, scoped to this call.}
 
-\item{...}{Further arguments for every \code{cpt_detect()} call.}
+\item{...}{Further arguments for every \code{cpt_detect()} call. One that
+states the noise model of a series (\code{family}, or what the method's
+sweep varies) makes that model the reference, as for a fit.}
 
 \item{object}{A \code{ggcpt_robustness} object (for \code{autoplot()}).}
 }
 \value{
 A \code{ggcpt_robustness} object: a list with \code{settings}
-  (one row per setting: \code{setting}, \code{n_cp}, \code{powered} and
-  \code{error}), \code{changepoints} (one row per changepoint of the
+  (one row per setting: \code{setting}, \code{n_cp} (\code{NA} for one
+  that failed), \code{powered} and \code{error}), \code{changepoints}
+  (one row per changepoint of the
   reference setting: \code{cp}, \code{found_by} (how many other powered
   settings find it within \code{margin}), \code{of} (how many powered
-  alternatives there are) and \code{survives}), \code{union} and
+  alternatives there are) and \code{survives}, \code{NA} when no
+  alternative had the power to say; with \code{cp_index} when the series
+  has a time index), \code{union} and
   \code{intersection} (distinct locations found by any and by every
   powered setting) and \code{fits}. With \code{print()} and
   \code{autoplot()}.
@@ -74,6 +82,14 @@ false positives of autocorrelated noise by removing detection altogether
 \code{powered = FALSE} and left out of \code{found_by}.
 }
 
+\section{Which alternatives a fit is given}{
+
+Those of its method's sweep that differ from its own setting and ask the
+same question. A change in variance is compared with \code{"meanvar"}, not
+with a search for changes in the mean, and a Poisson fit with Gaussian
+costs, of which the mean-and-variance one allows for overdispersion.
+}
+
 \examples{
 set.seed(1)
 x <- c(rnorm(100), rnorm(100, 2)) + as.numeric(arima.sim(list(ar = 0.6), 200))
@@ -89,6 +105,7 @@ Other inference:
 \code{\link{cpt_attribute}()},
 \code{\link{cpt_attribute_event}()},
 \code{\link{cpt_confint_coverage}()},
+\code{\link{cpt_count_bound}()},
 \code{\link{cpt_effect}()},
 \code{\link{cpt_gof}()},
 \code{\link{cpt_k_weights}()},

@@ -16,7 +16,8 @@ cpt_leverage(object, ...)
 \value{
 A tibble ordered most influential first, with columns
   \code{index}, \code{delta_n_cp}, \code{max_shift},
-  \code{param_shift} and \code{leverage}.
+  \code{param_shift} and \code{leverage}, and \code{index_value} after
+  \code{index} when the fit carries a time index.
 
   \strong{Rows with \code{leverage = NA} come first, and they are the
   most influential of all.} \code{max_shift} and \code{param_shift}

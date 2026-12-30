@@ -333,14 +333,20 @@ cpt_simulate <- function(n,
                 "shortest segment (", min(seg_len), " observations), so two ",
                 "transitions would overlap.", class = "bad_argument")
     }
+    # The levels come from the signal as designed, before any ramp was drawn
+    # on it, and a ramp touches only the observations it moves. Reading them
+    # off the signal being edited took a level from inside the previous ramp:
+    # with means 0, 3, 0 and a transition of 30, the series jumped by 1.45
+    # where the design moves 0.1 a step.
+    level <- signal
     for (k in seq_len(n_seg - 1L)) {
       cpk <- seg_ends[k]
       span <- seq.int(seg_starts[k], seg_ends[k + 1L])
-      a <- signal[seg_starts[k]]
-      b <- signal[seg_ends[k + 1L]]
-      near <- abs(span - (cpk + 0.5)) <= transition
-      tt <- span[near]
-      signal[tt] <- a + (b - a) * ramp_design(tt, cpk, transition)
+      r <- ramp_design(span, cpk, transition)
+      on_ramp <- r > 0 & r < 1
+      a <- level[seg_starts[k]]
+      b <- level[seg_ends[k + 1L]]
+      signal[span[on_ramp]] <- a + (b - a) * r[on_ramp]
     }
   }
 
@@ -441,6 +447,59 @@ rcpt <- function(...) cpt_simulate(...)
 
 # ---- Canonical test signals ----
 
+# Internal: the five test signals of Fryzlewicz (2014, Appendix B), which most
+# papers on level changes report on. `starts` are the change-points as printed
+# there, the FIRST observation of each new segment; ours are one less. The
+# generators below shipped with signals of our own under the same names, so a
+# number computed on them could not be set beside a published one.
+#' @noRd
+published_signals <- function() {
+  list(
+    blocks = list(
+      n = 2048L, sd = 10,
+      starts = c(205, 267, 308, 472, 512, 820, 902, 1332, 1557, 1598, 1659),
+      levels = c(0, 14.64, -3.66, 7.32, -7.32, 10.98, -4.39, 3.29, 19.03,
+                 7.68, 15.37, 0)),
+    fms = list(
+      n = 497L, sd = 0.3,
+      starts = c(139, 226, 243, 300, 309, 333),
+      levels = c(-0.18, 0.08, 1.07, -0.53, 0.16, -0.69, -0.16)),
+    mix = list(
+      n = 560L, sd = 4,
+      starts = c(11, 21, 41, 61, 91, 121, 161, 201, 251, 301, 361, 421, 491),
+      levels = c(7, -7, 6, -6, 5, -5, 4, -4, 3, -3, 2, -2, 1, -1)),
+    teeth = list(
+      n = 140L, sd = 0.4,
+      starts = seq(11, 131, by = 10),
+      levels = rep(c(0, 1), length.out = 14)),
+    stairs = list(
+      n = 150L, sd = 0.3,
+      starts = seq(11, 141, by = 10),
+      levels = 1:15)
+  )
+}
+
+# Internal: draw one of them. The length is part of the published design, so
+# asking for another is an error rather than a rescaled signal under a
+# published name.
+#' @noRd
+published_signal <- function(name, n, n_given, seed) {
+  s <- published_signals()[[name]]
+  if (n_given && !identical(as.numeric(n), as.numeric(s$n))) {
+    cpt_abort("The published `", name, "` signal has ", s$n,
+              " observations. Leave `n` out, or use `version = \"package\"`, ",
+              "which takes any length.", class = "bad_argument")
+  }
+  local_seed(seed)
+  ends <- c(as.integer(s$starts) - 1L, s$n)
+  signal <- rep(s$levels, times = diff(c(0L, ends)))
+  res <- tibble::tibble(index = seq_len(s$n),
+                        value = signal + stats::rnorm(s$n, 0, s$sd))
+  attr(res, "true_changepoints") <- ends[-length(ends)]
+  attr(res, "signal") <- signal
+  res
+}
+
 #' Blocks test signal
 #'
 #' The classic Donoho-Johnstone blocks test signal with known changepoints.
@@ -449,18 +508,32 @@ rcpt <- function(...) cpt_simulate(...)
 #' @param seed Optional seed. The seed is scoped to this call:
 #'   \code{.Random.seed} is saved and restored, so a seeded call inside a
 #'   simulation loop does not pin the loop's own stream.
+#' @param version \code{"package"} (the default) for this package's own
+#'   signal of any length, or \code{"published"} for the one in Appendix B of
+#'   Fryzlewicz (2014), the levels rounded as printed there, whose length is
+#'   fixed at 2048 and whose noise has standard deviation 10. Use the published
+#'   one to compare with numbers in the literature.
 #' @return A tibble with columns \code{index} and \code{value}. The \code{true_changepoints}
 #'   attribute contains the known changepoint locations.
 #' @export
 #' @references Donoho, D. L. and Johnstone, I. M. (1994). Ideal spatial adaptation
 #'   by wavelet shrinkage. \emph{Biometrika}, 81(3), 425-455.
+#'
+#'   Fryzlewicz, P. (2014). Wild binary segmentation for multiple
+#'   change-point detection. \emph{Annals of Statistics}, 42(6), 2243-2281.
+#'   \doi{10.1214/14-AOS1245}
 #' @family test signals
 #' @examples
 #' x <- signal_blocks(seed = 2026)
 #' attr(x, "true_changepoints")
 #' # PELT recovers all eleven Donoho-Johnstone jumps
 #' cpt_detect(x$value, method = "pelt")$changepoints$cp
-signal_blocks <- function(n = 2048, seed = NULL) {
+signal_blocks <- function(n = 2048, seed = NULL,
+                          version = c("package", "published")) {
+  version <- cpt_match_arg(version)
+  if (version == "published") {
+    return(published_signal("blocks", n, !missing(n), seed))
+  }
   local_seed(seed)
   if (n < 100) {
     cpt_abort("`n` must be at least 100 for the blocks signal.",
@@ -496,23 +569,38 @@ signal_blocks <- function(n = 2048, seed = NULL) {
   res
 }
 
-#' FMS (Four-Metric-Segments) test signal
+#' FMS test signal
 #'
-#' A piecewise-constant test signal from the WBS/NOT literature.
+#' A piecewise-constant test signal with short and long segments. The
+#' published one is named after Frick, Munk and Sieling, who introduced it
+#' with SMUCE; this package's own has the same character at any length.
 #'
 #' @param n Length of the signal. Defaults to 2000.
 #' @param seed Optional seed. The seed is scoped to this call:
 #'   \code{.Random.seed} is saved and restored, so a seeded call inside a
 #'   simulation loop does not pin the loop's own stream.
+#' @param version \code{"package"} (the default) for this package's own
+#'   signal of any length, or \code{"published"} for the one in Appendix B of
+#'   Fryzlewicz (2014), whose length is
+#'   fixed at 497 and whose noise has standard deviation 0.3. Use the published
+#'   one to compare with numbers in the literature.
 #' @return A tibble with columns \code{index} and \code{value}.
 #' @export
+#' @references Fryzlewicz, P. (2014). Wild binary segmentation for multiple
+#'   change-point detection. \emph{Annals of Statistics}, 42(6), 2243-2281.
+#'   \doi{10.1214/14-AOS1245}
 #' @family test signals
 #' @examples
 #' x <- signal_fms(seed = 2026)
 #' cp <- cpt_detect(x$value, method = "pelt")$changepoints$cp
 #' # the smallest jumps (0.5, against noise sd 0.5) are the ones missed
 #' cpt_metrics(cp, attr(x, "true_changepoints"), n = nrow(x))$covering
-signal_fms <- function(n = 2000, seed = NULL) {
+signal_fms <- function(n = 2000, seed = NULL,
+                       version = c("package", "published")) {
+  version <- cpt_match_arg(version)
+  if (version == "published") {
+    return(published_signal("fms", n, !missing(n), seed))
+  }
   local_seed(seed)
   if (n < 40) {
     cpt_abort("`n` must be at least 40 for the fms signal.",
@@ -538,14 +626,25 @@ signal_fms <- function(n = 2000, seed = NULL) {
 
 #' Mix test signal
 #'
-#' A piecewise-constant/linear signal from the literature.
+#' This package's own signal mixes constant stretches with linear ramps. The
+#' published \code{mix} is different: piecewise constant, with levels that
+#' shrink as the segments grow, from two short tall ones to two long faint
+#' ones, so every change is about equally hard to see.
 #'
 #' @param n Length of the signal. Defaults to 2000.
 #' @param seed Optional seed. The seed is scoped to this call:
 #'   \code{.Random.seed} is saved and restored, so a seeded call inside a
 #'   simulation loop does not pin the loop's own stream.
+#' @param version \code{"package"} (the default) for this package's own
+#'   signal of any length, or \code{"published"} for the one in Appendix B of
+#'   Fryzlewicz (2014), whose length is
+#'   fixed at 560 and whose noise has standard deviation 4. Use the published
+#'   one to compare with numbers in the literature.
 #' @return A tibble with columns \code{index} and \code{value}.
 #' @export
+#' @references Fryzlewicz, P. (2014). Wild binary segmentation for multiple
+#'   change-point detection. \emph{Annals of Statistics}, 42(6), 2243-2281.
+#'   \doi{10.1214/14-AOS1245}
 #' @family test signals
 #' @examples
 #' x <- signal_mix(seed = 2026)
@@ -553,7 +652,12 @@ signal_fms <- function(n = 2000, seed = NULL) {
 #' # the linear ramps are not level shifts, so a mean-change detector puts
 #' # changepoints inside them rather than at the segment joins
 #' cpt_detect(x$value, method = "pelt")$changepoints$cp
-signal_mix <- function(n = 2000, seed = NULL) {
+signal_mix <- function(n = 2000, seed = NULL,
+                       version = c("package", "published")) {
+  version <- cpt_match_arg(version)
+  if (version == "published") {
+    return(published_signal("mix", n, !missing(n), seed))
+  }
   local_seed(seed)
   if (n < 40) {
     cpt_abort("`n` must be at least 40 for the mix signal.",
@@ -583,20 +687,35 @@ signal_mix <- function(n = 2000, seed = NULL) {
 
 #' Teeth test signal
 #'
-#' A piecewise-constant signal with regularly spaced changepoints.
+#' A piecewise-constant signal that alternates between two levels at regular
+#' intervals: every 100 observations here, every 10 in the published
+#' \code{teeth10}.
 #'
 #' @param n Length of the signal. Defaults to 2000.
 #' @param seed Optional seed. The seed is scoped to this call:
 #'   \code{.Random.seed} is saved and restored, so a seeded call inside a
 #'   simulation loop does not pin the loop's own stream.
+#' @param version \code{"package"} (the default) for this package's own
+#'   signal of any length, or \code{"published"} for the one in Appendix B of
+#'   Fryzlewicz (2014) (\code{teeth10}), whose length is
+#'   fixed at 140 and whose noise has standard deviation 0.4. Use the published
+#'   one to compare with numbers in the literature.
 #' @return A tibble with columns \code{index} and \code{value}.
 #' @export
+#' @references Fryzlewicz, P. (2014). Wild binary segmentation for multiple
+#'   change-point detection. \emph{Annals of Statistics}, 42(6), 2243-2281.
+#'   \doi{10.1214/14-AOS1245}
 #' @family test signals
 #' @examples
 #' x <- signal_teeth(n = 600, seed = 2026)
 #' attr(x, "true_changepoints")   # a change every 100 observations
 #' cpt_detect(x$value, method = "pelt")$changepoints$cp
-signal_teeth <- function(n = 2000, seed = NULL) {
+signal_teeth <- function(n = 2000, seed = NULL,
+                         version = c("package", "published")) {
+  version <- cpt_match_arg(version)
+  if (version == "published") {
+    return(published_signal("teeth", n, !missing(n), seed))
+  }
   local_seed(seed)
 
   teeth_width <- 100
@@ -622,20 +741,34 @@ signal_teeth <- function(n = 2000, seed = NULL) {
 
 #' Stairs test signal
 #'
-#' A monotonically stepping signal (staircase).
+#' A monotonically stepping signal (staircase): ten steps here, fifteen in the
+#' published \code{stairs10}.
 #'
 #' @param n Length of the signal. Defaults to 2000.
 #' @param seed Optional seed. The seed is scoped to this call:
 #'   \code{.Random.seed} is saved and restored, so a seeded call inside a
 #'   simulation loop does not pin the loop's own stream.
+#' @param version \code{"package"} (the default) for this package's own
+#'   signal of any length, or \code{"published"} for the one in Appendix B of
+#'   Fryzlewicz (2014) (\code{stairs10}), whose length is
+#'   fixed at 150 and whose noise has standard deviation 0.3. Use the published
+#'   one to compare with numbers in the literature.
 #' @return A tibble with columns \code{index} and \code{value}.
 #' @export
+#' @references Fryzlewicz, P. (2014). Wild binary segmentation for multiple
+#'   change-point detection. \emph{Annals of Statistics}, 42(6), 2243-2281.
+#'   \doi{10.1214/14-AOS1245}
 #' @family test signals
 #' @examples
 #' x <- signal_stairs(n = 500, seed = 2026)
 #' attr(x, "true_changepoints")   # ten steps, so nine changes
 #' cpt_detect(x$value, method = "pelt")$changepoints$cp
-signal_stairs <- function(n = 2000, seed = NULL) {
+signal_stairs <- function(n = 2000, seed = NULL,
+                          version = c("package", "published")) {
+  version <- cpt_match_arg(version)
+  if (version == "published") {
+    return(published_signal("stairs", n, !missing(n), seed))
+  }
   local_seed(seed)
 
   n_steps <- 10
@@ -674,6 +807,12 @@ simulate_family <- function(n, changepoints, change_in, params, family,
               "family itself. Drop them.", class = "bad_argument")
   }
   local_seed(seed)
+  # As the Gaussian path refuses it: the sort below drops a missing value,
+  # so `NA` came back as a series with no change in it and no warning.
+  if (anyNA(changepoints)) {
+    cpt_abort("`changepoints` must not contain missing values.",
+              class = "bad_argument")
+  }
   changepoints <- as_cp_locations(changepoints, "changepoints", sort = TRUE)
   keep <- changepoints > 0 & changepoints < n
   if (any(!keep)) {

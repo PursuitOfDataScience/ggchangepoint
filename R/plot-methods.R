@@ -33,7 +33,7 @@
 #' p + ggplot2::labs(title = "Bootstrap stability")
 NULL
 
-# One helper so all fourteen methods agree on what plot() does: dispatch on
+# One helper so all methods agree on what plot() does: dispatch on
 # autoplot() (not a hard-coded autoplot.<class>, which would bypass a
 # subclass's own method), draw, and return the object invisibly.
 plot_via_autoplot <- function(x, ...) {
@@ -137,3 +137,11 @@ plot.ggcpt_panel <- function(x, ...) plot_via_autoplot(x, ...)
 #' @rdname ggcpt_plot_methods
 #' @exportS3Method base::plot
 plot.ggcpt_regimes <- function(x, ...) plot_via_autoplot(x, ...)
+
+#' @rdname ggcpt_plot_methods
+#' @exportS3Method base::plot
+plot.ggcpt_calibration <- function(x, ...) plot_via_autoplot(x, ...)
+
+#' @rdname ggcpt_plot_methods
+#' @exportS3Method base::plot
+plot.ggcpt_count_bound <- function(x, ...) plot_via_autoplot(x, ...)

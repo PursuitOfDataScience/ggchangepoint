@@ -1,3 +1,356 @@
+# ggchangepoint 0.9.0
+
+Numbers that hold. The package answers many questions around a changepoint,
+and this release makes each answer mean what it says. Error rates are
+calibrated to the series at hand instead of quoted from a table, tools that
+assumed independent Gaussian noise stop assuming it or say so, tools that
+re-run a fit replay how it was made, and every defect a line-by-line audit
+of 0.8.0 found is fixed. With three new methods the dispatcher
+reaches 56 wired methods: `wcm` for autocorrelated noise, `kernel` for
+anything that has a distance, and `sbs` for many series.
+
+## Changes to results
+
+These change numbers that code written for 0.8.0 may rely on. The section
+*Fixes* lists the answers that were wrong.
+
+- `cpt_test_null()` and `cpt_screen(test = "cusum")` scale by the long-run
+  standard deviation. The old scale came from first differences, and with
+  no change at all the test rejected 50% of series with heavy-tailed noise
+  (t with two degrees of freedom) and 93% with an autocorrelation of 0.6,
+  at a nominal 5% and 200 observations. Now 3.0% and 5.8%.
+  `variance = "segment"` assumes independence, as before.
+- A monitor learns its new level from 50 observations after an alarm
+  instead of 20 (`relearn`; still 5 for `cpm`). A chart promised one false
+  alarm per 500 observations, but with a baseline of 20 it raised one within
+  50 observations in 29% of streams.
+- `cpt_delay()` counts an alarm at the last observation before a change as a
+  false alarm. It was a detection with a delay of 0.
+- `cpt_metrics_annotated()` is the score of the Turing change point
+  benchmark, checked against its own code: precision against the union of
+  the annotators, recall averaged over them, index 0 in every set. On the
+  three cases in the tests it gives 0.909, 0.8 and 1.0 where it gave 0.333,
+  0.333 and 0.833. Its covering was right.
+- `cpt_metrics()` and the other tools that match locations pair them one to
+  one by distance: as many pairs as the margin allows, and the closest such
+  pairs. The first prediction in range used to win, so 96 was matched to a
+  change at 100 with 100 also predicted.
+- `cpt_select()` takes its candidates from the method it is given: the
+  exact optimum for each number of changes for `segneigh`, segmentations
+  the method can return for the penalised ones. It used binary segmentation
+  for all of them. A count or variance fit is scored by its own likelihood,
+  and `criterion = "stability"` takes the largest number of changes that
+  survives, not the smallest, among equally stable ones.
+- `cpt_recommend()` ranks by the errors a method makes per series, missed
+  and false together, at the length and under the noise you give, and
+  prints the call that answers your question, with its `change_in` and
+  `family`. A method that finds fewer than a quarter of the changes is not
+  recommended for being quiet. For autocorrelated noise at 5,000 observations it named
+  `binseg`, `fpop` and `pelt`; it now names `wcm` and `decafs`. For a change
+  in the mean it no longer lists methods that look for a change in slope or
+  covariance.
+- `cpt_panel(pooling = "none")` joins changepoints into an event only
+  within `tolerance` of each other, compares series by date when they carry
+  one, and gives each event a `p_value` (below). Chains of neighbours used
+  to make events far wider than printed.
+- `ggcpt_compare_table()` has the columns `status` and `message`: a method
+  that is not installed or cannot take the series is a row that says so,
+  instead of an error for the whole table.
+- A setting that fails is `NA` changepoints in `cpt_sensitivity()` and
+  `cpt_robustness()`, not 0.
+- `cpt_counterfactual()`, `predict()` and `cpt_segment_models()` use the
+  model of the fit's own family (`engine = NULL`, the new default). A
+  prediction interval for a count could start below zero. On a multivariate
+  fit they ask for `coordinate`.
+- `capa` keeps the `min_segment` it prints: anomalies closer than it are
+  joined and the result says so (`min_gap` sets the distance for the
+  wrapper). `hdcov` keeps the stronger of two changepoints that are too
+  close, not the earlier. `segmented` refuses a series too short for its
+  own fit.
+- `fmean` and `fcov` with `type = "single"` report a changepoint only when
+  their test rejects. The location stays in the diagnostics.
+- A penalty name `fastcpd` does not know (`"AIC"`, `"None"`,
+  `"Hannan-Quinn"`) is an error. It ran MBIC under that name. A penalty
+  given to a method that takes none warns and names the argument that does
+  the job.
+- `cpt_confint()` reports the level of an engine's own interval, and
+  `print()` shows it. SMUCE's is 50% at its default `alpha`; the `level`
+  column was `NA`.
+- `cpt_verify()` answers `NA` for a method that draws random numbers and was
+  given no seed. It said "CHANGED".
+- `cpt_influence()`'s `max_shift` leaves out changepoints that were lost
+  altogether, which it reports on their own.
+- `cpt_gof()` measures spread around the fitted line of each segment, not
+  around its mean, so a slope is not called a change in spread.
+- `as_cpt_labels()` splits the ground between two close changes instead of
+  overlapping their labels.
+- The tests of `cpt_test_null()`, `cpt_test_at()` and `cpt_screen()` warn
+  with class `ggchangepoint_dependence` when the series is autocorrelated
+  and their scale assumes it is not.
+- With more than 24 coordinates `autoplot()` draws a heatmap, one row each
+  (`type = "heatmap"`, `"panels"` for the old plot).
+- The planned methods `robust` and `focus` are retired from
+  `cpt_methods()`. `gfpop` with `robust_k` and `binsegrcpp` with
+  `family = "l1"` do the first; the second is a monitor (below).
+  `changeforest` is the one method still planned.
+
+## A penalty for your own noise
+
+- New `cpt_calibrate()` finds the smallest penalty at which a method stays
+  silent on 95% of series like yours that contain no change. It estimates
+  the noise around the levels of the series, draws from it (shuffled
+  residuals, an autoregression, blocks, or the family of the data) and
+  returns a calibration that goes where a penalty goes:
+  `cpt_detect(x, penalty = cpt_calibrate(x))`. The printed result says what
+  the noise looked like, the rate at the method's default, and when the
+  dependence is strong enough that a method which models it is the better
+  choice. It works for every method with a penalty.
+- Measured with `pelt` on 400 series per row, at 200 and 1,000
+  observations: independent noise 5.2% and 2.8% false alarms, t with three
+  degrees of freedom 3.2% and 4.0%, autocorrelation 0.4 2.2% and 2.5%, 0.7
+  2.5% and 2.0%.
+
+## How many changes are certain
+
+- New `cpt_count_bound()`: a lower confidence bound on the number of changes
+  that holds for any distribution of the noise (Hore and Ramdas 2026). Given
+  a fit it sets the two side by side: 5 reported, 3 certain. At 95% it
+  exceeded the truth in 4.0% to 4.7% of series without a change (Gaussian,
+  t with two degrees of freedom, Cauchy, Poisson with ties), and it equalled
+  the truth in 96% of series with three changes of two standard deviations.
+
+## Monitors that hold from the first observation
+
+- `cpt_monitor(self_start = TRUE)` needs no baseline. Each observation is
+  standardised by the ones before it, so in-control normal data are exactly
+  standard normal however short the history (Hawkins 1987). A chart set to
+  one false alarm per 500 observations raised one within 50 in 6% (`cusum`),
+  8% (`ewma`), 8% (`focus`) and 4% (`edetector`) of streams, where 10% is
+  the most the promise allows (Ramdas 2026).
+- New monitor `focus` (Romano et al. 2023) looks for a shift of any size
+  from any start, so there is no `k` or `lambda` to choose. It is
+  implemented here, with limits calibrated for run lengths of 20 and more.
+- `cpt_confint()` on a monitor answers when the change behind each alarm
+  began, with a confidence set that is valid although the alarm chose when
+  to stop (Saha and Ramdas 2026). It covered 99% to 100% of the time at a
+  nominal 95%, for normal, heavy-tailed and skewed streams.
+- `alarms()` has a column `cp`, the estimated start of the change, and
+  `cpt_update()` and `cpt_replay()` take the time stamps (`index`).
+
+## Three methods
+
+- New method `kernel` (`kernel_wrapper()`) detects changes in anything that
+  has a distance: pass a `dist` object of texts, networks, images or curves
+  to `cpt_detect()`, or numbers, and get the exact optimum of an energy or
+  Gaussian kernel cost with a penalty calibrated by permutation (Arlot,
+  Celisse and Harchaoui 2019). On 200 sequences of 150 strings with two
+  changes both were located within 3 in every one; of 150 networks in 90%.
+  At its 5% level it reported a change in 5.0% to 5.2% of sequences without
+  one. `autoplot()` draws the distances with the segments marked.
+- New method `wcm` (`wcm_wrapper()`, from breakfast): wild contrast
+  maximisation with a criterion that weighs a change against autocorrelation
+  (Cho and Fryzlewicz 2024). In the noise benchmark, at an autocorrelation
+  of 0.7, it found 1.7 of 2 changes with 0.55 false ones per series.
+- New method `sbs` (`sbs_wrapper()`, from hdbinseg, which needs R 4.5):
+  sparsified binary segmentation for changes in the mean or the covariance
+  of many series (Cho and Fryzlewicz 2015), and the double CUSUM (Cho 2016)
+  as `aggregate = "dcbs"`.
+
+## More of what was there
+
+- `cpt_test_null()`, `cpt_screen()`, `cpt_test()` and `cpt_test_at()` take
+  `variance = "longrun"` or `"selfnorm"` for autocorrelated noise. The
+  self-normalised test (Shao and Zhang 2010) needs no bandwidth.
+- `cpt_confint(method = "conformal", score = )` chooses what the set
+  measures a change by. `"rank"` (Peng et al. 2026) held 9 locations on
+  average where the mean held 55, on heavy-tailed noise. A function of your
+  own works too.
+- An event of `cpt_panel(pooling = "none")` has the probability that as many
+  series change together by chance. Of 2,000 panels of 40 series with a
+  change each at its own place, 5% had an event below 0.05; a change shared
+  by 5 of 20 series was below it in 99% of 800.
+- `gfpop` takes `family = "poisson"`, `"exponential"` or `"variance"`
+  (also as `change_in = "var"`), and `decay` for levels that fall
+  exponentially toward zero. Both of two clear changes were found in 92% to
+  100% of series for each.
+- `idetect` finds changes in slope (`change_in = "slope"`).
+- `ggcpt_compare()`, `ggcpt_compare_table()`, `cpt_consensus()` and
+  `cpt_benchmark()` take finished fits, a time index, missing values and
+  multivariate series. `cpt_batch(on_error = "record")` goes on past a
+  series that fails.
+- `cpt_min_detectable()` takes several series lengths at once.
+- `signal_blocks()`, `signal_fms()`, `signal_mix()`, `signal_teeth()` and
+  `signal_stairs()` have `version = "published"`, the signals of Fryzlewicz
+  (2014) with their noise levels. The default ones are this package's own,
+  and now say so.
+- A result records the arguments its engine was given (`$engine_args`), and
+  every tool that re-runs it replays them. An argument with one value per
+  observation is recorded by name, and a tool that would need its values
+  says so.
+- `as_json()` writes schema 1.1.0, with `target` and `noise` for a
+  calibrated penalty and the engine arguments. It reads 1.0.
+- Short fits take about half the time. `pelt` on 200 observations went from
+  8.6 to 4.0 ms (median ratio 2.11, 95% interval 2.10 to 2.16, over 300
+  interleaved pairs of five fits; the worst pair 0.70), on 2,000 from 10.2
+  to 5.4 ms (1.88, 1.86 to 1.90; worst 1.12).
+
+## Fixes: tests, intervals and effects
+
+- `cpt_test()` on a `segmented` fit runs the Davies test it promises. The
+  test failed inside and a Welch test was reported in its place: p = 0.454
+  for a kink Davies puts at 4e-87.
+- `cpt_test()` on a `strucchange` fit compares each segment with its
+  neighbour, not everything before a break with everything after it. With
+  levels 0, 4, 0, 4 the middle change had an estimate of -0.18.
+- `cpt_test_at()` with a date that is the fit's own changepoint warns and
+  sets `selection_adjusted = FALSE`. It rejected on 48% of noise series.
+  With `window`, it says that the p-value is adjusted for the search and
+  the interval is not. With a formula it refuses the arguments that do not
+  apply.
+- `cpt_attribute_event()` supports an event on the first day of the new
+  regime, the best match there is.
+- `cpt_annotate_events()` reports an event outside the series as outside.
+  It was moved to the first observation. Dates are matched to a date-time
+  index, and refused without an index.
+- `cpt_regimes()` standardises the coordinates of a multivariate series and
+  counts them in its criterion. With two regimes it chose one, in ten of ten
+  series at 5, 10 and 20 dimensions. It works on a dated multivariate fit.
+- `cpt_robustness()` compares a fit with itself, not with a mean fit nobody
+  ran, and a series with the noise model it is given: with
+  `change_in = "meanvar"` it examined the nine changepoints of the mean cost,
+  not the two of the one asked for. `cpt_consensus()` records what its
+  members were held to.
+- `cpt_stability()`, `cpt_confint(method = "bootstrap")` and
+  `cpt_select(criterion = "stability")` take a fit to counts, 0/1 outcomes or
+  waiting times and resample it as observed. They refused it.
+  `cpt_influence(type = "outlier")` puts a count among counts; every re-run
+  failed on one that was not.
+- `cpt_null_power()` counts the changes that `min_effect` would drop.
+- `relevance` in `cpt_test()` works next to a gap and with
+  `type = "segment"`.
+
+## Fixes: detection
+
+- Tools that re-run a fit replay its engine arguments. `cpt_influence()` on
+  a `pelt` fit with `minseglen = 100` reported that deleting any observation
+  adds two changepoints.
+- A constraint that dropped nothing is recorded too, so a re-run applies it.
+- `fixed` keeps the fitted signal of `smuce` and the regions of `nsp` and
+  `capa`, which it dropped. `min_effect` and `within` refit the signal to
+  the changepoints that are left, and a location next to a gap stays inside
+  `within`.
+- `geomcp` uses the numeric penalty it is given.
+- A misspelt penalty name is an argument error that suggests the right one,
+  so `cpt_benchmark()` stops at it. `penalty = "CROPS"` returned a fit
+  without changepoints and now says to use `cpt_crops()`.
+- `bfast` refuses missing values. One made it find nothing. Its
+  `min_segment` no longer loses an observation to rounding.
+- `offset()` in a formula is subtracted, or refused by an engine that cannot
+  take one. It was ignored. `segmented` takes transformed terms.
+- `strucchange_wrapper(y ~ x)` refuses a covariate with gaps, which moved
+  its changepoints.
+- A covariate called `time` or `value` keeps its values in
+  `cpt_segment_models()`. After `y ~ .` it regressed on the response and the
+  row number; it now takes the covariates, a matrix among them, and leaves
+  the knots of a spline as they were given.
+- `strucchange_wrapper(y ~ x)`, `fastcpd_wrapper(covariates = )` and
+  `nsp_wrapper(variant = "tvreg")` return the coefficients of every segment.
+  Their changes were described by the mean of the response: "+99.8%" for a
+  slope that went from 1 to 2.
+- `decafs` survives a noise estimate a rounding error below zero, which made
+  it report a changepoint after every observation.
+- `ecp` with `algorithm = "agglo"` refuses `min_segment`, which it cannot
+  honour. `binsegrcpp` returns as many segments as asked for above 20. `sn`
+  takes a one-column data frame. `inspect` says that it takes at most
+  92,681 observations.
+- Arguments with one value per observation are cut with the series under
+  `na_action = "omit"` and `fixed`.
+- `cpt_select()` and `cpt_crops()` take `na_action = "omit"` for a series.
+  They stopped at the gap with the advice to pass it.
+- Groups are split on their key columns, so `("a/b", "c")` and
+  `("a", "b/c")` are two. A `tsibble` without a key keeps its own index.
+- Monthly, quarterly and yearly dates and fast clocks are regular; they
+  warned "not equally spaced".
+- `cpt_sensitivity()` says so when a setting is both swept and held. Every
+  row was "formal argument matched by multiple actual arguments".
+- `cpt_simulate(transition = )` ramps from the level of the design. The
+  second ramp started from the first and added a jump. A missing changepoint
+  is refused.
+- The upstream notices of `segneigh`, `segmented` and `decafs` on every call
+  or on short series no longer reach you.
+
+## Fixes: monitors
+
+- `ocd` standardises once. With a baseline of mean 100 and standard
+  deviation 10 it raised an alarm at the first in-control observation.
+- The `cpm` monitor's `statistic` is the one its threshold belongs to, the
+  largest over all splits. It was that of the last split. The alarms were
+  right.
+- A chart that cannot reach a run length says which it can. It stopped with
+  an error from `uniroot()`.
+- `cpt_replay()` takes ten observations, as documented.
+
+## Fixes: comparing, supervising, reporting
+
+- `cpt_benchmark()` uses every coordinate of a multivariate data set and
+  goes on past one with gaps.
+- `cpt_batch()` and `cpt_panel()` keep the time index of each series in a
+  list. `cpt_panel(...)$data$value` holds the values; it held the names.
+- `cpt_screen()` goes on past a series with gaps, with a `message` in its
+  row, and refuses a misspelt method before testing anything.
+- `cpt_label_error_curve()` warns once instead of at every penalty, and not
+  at all about the low penalties it tries on purpose.
+- `cpt_assumptions()` gives the false-alarm rate measured for the fit's own
+  penalty and length, as a number.
+- `cpt_import()` restores regions, dependence, thresholds and the states of
+  a model, numbers exactly (`digits = NA`), and `yearmon` and sub-second
+  indexes.
+- `cpt_verify()` runs a regression again on the covariates it carries. It
+  refused, saying they were not stored.
+- `predict()` names the variable that `newdata` lacks. It took one of that
+  name from the session, or stopped with "object is not a matrix".
+- Tables from robustness, sensitivity, abruptness, events and panels carry
+  `cp_index`, and their plots show dates, when the fit has them.
+- `autoplot()` draws the regions and points of a multivariate fit.
+  `stat_changepoint()` passes `penalty`, `min_segment` and other detector
+  arguments on. Bars and tiles are as wide as the spacing of a monthly
+  series. A series with gaps draws without a warning. `ggcpt_posterior()`
+  draws the series above the probabilities for every method.
+- The anomalous windows of `capa` are no longer called significance regions
+  in alt text, reports and `print()`.
+- Small p-values print as "p < 0.001".
+
+## Measured, not asserted
+
+- `cpt_calibration` has 65 rows instead of 23, off Gaussian noise and under
+  autocorrelation, with a new kind: early false alarms. The website's
+  calibration article shows all of them.
+- `cpt_null_sizes` has five lengths and four kinds of noise, and the engine
+  tables have rows for the three new methods. All were measured again.
+- `cpt_methods()$na_handling` lists `ga` and `wbsts` as losing changepoints
+  when a gap reaches them, which is what they do. They were listed as
+  refusing it.
+- `?fastcpd_wrapper` and `?cpm_wrapper` say how late each puts a change in
+  0/1 outcomes: 3 and 5 observations on average, where `smuce` is centred
+  on it. `cpt_recommend(family = "binomial")` now names `smuce` first.
+- `?cpt_confint` has the coverage of its intervals for counts, waiting times
+  and 0/1 outcomes.
+- `data-raw/engine_answers.R` records what every engine answers on six fixed
+  series. The weekly workflow compares, so an upstream release that changes
+  an answer is noticed.
+
+## Documentation
+
+- Four references were to papers that do not exist and two carried another
+  paper's DOI. All are corrected, and `data-raw/check_references.R` compares
+  every entry with Crossref and arXiv.
+- `cpt_cite()` covers the monitors and the tools, and cites the offline
+  method for `network`.
+- The vignettes and articles were read against their output. *Inference* and
+  *Streaming* have new sections, *Choosing a method* has branches for
+  panels, distances, monitors and calibrated penalties, and every exported
+  function appears on a page.
+
 # ggchangepoint 0.8.0
 
 Panels and regimes. Two situations a single segmentation does not fit: many

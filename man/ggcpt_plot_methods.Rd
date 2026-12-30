@@ -26,6 +26,8 @@
 \alias{plot.ggcpt_k_weights}
 \alias{plot.ggcpt_panel}
 \alias{plot.ggcpt_regimes}
+\alias{plot.ggcpt_calibration}
+\alias{plot.ggcpt_count_bound}
 \title{Base plot() methods for ggchangepoint result objects}
 \usage{
 \method{plot}{ggcpt_selection}(x, ...)
@@ -75,6 +77,10 @@
 \method{plot}{ggcpt_panel}(x, ...)
 
 \method{plot}{ggcpt_regimes}(x, ...)
+
+\method{plot}{ggcpt_calibration}(x, ...)
+
+\method{plot}{ggcpt_count_bound}(x, ...)
 }
 \arguments{
 \item{x}{A result object created by one of the package's \code{cpt_*()}

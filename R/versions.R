@@ -41,7 +41,8 @@ version_stamp <- function(method, engine = NULL) {
   list(
     engine = engine,
     engine_version = engine_version(engine),
-    ggchangepoint = as.character(utils::packageVersion("ggchangepoint")),
+    ggchangepoint = cached("own_version", as.character(
+      utils::packageVersion("ggchangepoint"))),
     r = paste(R.version$major, R.version$minor, sep = "."),
     created = format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z")
   )
@@ -88,7 +89,8 @@ version_drift <- function(object) {
 #'   the same. Defaults to \code{0}: an exact match.
 #'
 #' @details
-#' The re-run uses the series stored on the result, its method, the change
+#' The re-run uses the series stored on the result (and the covariates of a
+#' regression), its method, the change
 #' type it can be asked for, its penalty and family, the missing-value
 #' handling and constraints it recorded (\code{na_action}, \code{fixed},
 #' \code{within}, \code{min_segment}, \code{min_effect}), and every engine
@@ -104,12 +106,17 @@ version_drift <- function(object) {
 #'
 #' @return A \code{ggcpt_verification} object: a list with \code{verified}
 #'   (\code{TRUE} when every changepoint reproduces within
-#'   \code{tolerance}), \code{then} and \code{now} (the two sets of
+#'   \code{tolerance}; \code{NA} when they do not but the method draws
+#'   random numbers and was run without a \code{seed}, so that no re-run
+#'   could tell a changed engine from different draws), \code{then} and
+#'   \code{now} (the two sets of
 #'   locations), \code{added} and \code{removed} (locations in one set with
 #'   no partner in the other), \code{versions} (a tibble with
 #'   \code{component}, \code{then}, \code{now} and \code{changed}),
-#'   \code{not_recovered} (call arguments that could not be replayed) and
-#'   \code{refit}, the new \code{ggcpt}. With a \code{print()} method.
+#'   \code{not_recovered} (call arguments that could not be replayed),
+#'   \code{unseeded} (does the method take a \code{seed} that the fit was
+#'   not given?) and \code{refit}, the new \code{ggcpt}. With a
+#'   \code{print()} method.
 #' @seealso \code{\link{glance.ggcpt}()} for the recorded
 #'   \code{engine_version}.
 #' @export
@@ -149,17 +156,31 @@ cpt_verify <- function(object, ..., tolerance = 0) {
               }, class = "capability_absent",
               data = list(method = scalar_chr(object$method)))
   }
-  if (!rerun_matches_result(object)) {
-    cpt_abort("This result was fitted from a formula, and the covariates ",
-              "are not stored on it, so it cannot be re-run from the object ",
-              "alone. Re-run the original cpt_detect(y ~ ..., data = ) call.",
-              class = "capability_absent",
+  distances <- if (isTRUE(object$from_dist)) stored_distances(object)
+  if (is.null(distances) && input_not_kept(object)) {
+    cpt_abort("This result cannot be re-run from the object alone: ",
+              not_rerunnable_because(object), ". Run cpt_detect() on them ",
+              "again.", class = "capability_absent",
+              data = list(method = scalar_chr(object$method)))
+  }
+  # A regression is run again on the covariates it carries.
+  stored <- if (!rerun_matches_result(object)) regression_request(object)
+  if (is.null(distances) && is.null(stored) && !rerun_matches_result(object)) {
+    cpt_abort("This result is a regression on covariates that are not stored ",
+              "on it, so it cannot be re-run from the object alone. Make the ",
+              "original call again.", class = "capability_absent",
               data = list(method = scalar_chr(object$method)))
   }
   method <- scalar_chr(object$method)
   dots <- list(...)
+  if (is.null(dots$covariates)) dots$covariates <- stored$covariates
   replay <- replayable_call_args(object$call)
-  args <- utils::modifyList(replay$args, dots)
+  # What the result recorded wins over what the call happens to show: it is
+  # the value, not the expression.
+  args <- replay_engine_args(object, dots, "cpt_verify()")
+  for (nm in setdiff(names(replay$args), names(args))) {
+    args[[nm]] <- replay$args[[nm]]
+  }
   # The constraints the result recorded, in positions. They win over the
   # call's literals for `fixed` and `within`, which may be index values
   # (`fixed = 1898` on a ts) that mean nothing to a refit given the bare
@@ -170,27 +191,28 @@ cpt_verify <- function(object, ..., tolerance = 0) {
       args[[nm]] <- cons[[nm]]
     }
   }
-  replay$not_recovered <- setdiff(replay$not_recovered, names(cons))
-  if (is.null(args[["change_in", exact = TRUE]])) {
+  replay$not_recovered <- setdiff(replay$not_recovered,
+                                  c(names(cons), names(object$engine_args),
+                                    names(dots)))
+  if (is.null(args[["change_in", exact = TRUE]]) && is.null(stored$formula)) {
     ci <- rerun_change_in(object)
     if (!is.null(ci)) args$change_in <- ci
   }
   if (is.null(args[["penalty", exact = TRUE]])) {
     pen <- rerun_penalty(object)
-    if (!is.null(pen)) args$penalty <- pen
+    if (!is.null(pen)) {
+      args$penalty <- pen
+      replay$not_recovered <- setdiff(replay$not_recovered, "penalty")
+    }
   }
   if (is.null(args[["family", exact = TRUE]]) && !is.null(object$family) &&
       is.null(registry_get(method))) {
     args$family <- object$family
     replay$not_recovered <- setdiff(replay$not_recovered, "family")
   }
-  series <- if (n_coordinates(object) > 1L) {
-    wide <- object$data_wide
-    as.matrix(wide[, setdiff(names(wide), c("index", "index_value")),
-                   drop = FALSE])
-  } else {
-    object$data$value
-  }
+  series <- stored$formula %||% distances %||%
+    if (n_coordinates(object) > 1L) wide_values(object) else object$data$value
+  args$data <- stored$data
   refit <- do.call(cpt_detect, c(list(series, method = method), args))
 
   then <- object$changepoints$cp
@@ -211,14 +233,27 @@ cpt_verify <- function(object, ..., tolerance = 0) {
   )
   versions$changed <- !is.na(versions$then) & !is.na(versions$now) &
     versions$then != versions$now
+  same <- length(added) == 0L && length(removed) == 0L
+  unseeded <- method_takes_seed(method) && is.null(args$seed)
   structure(
-    list(verified = length(added) == 0L && length(removed) == 0L,
+    list(verified = if (!same && unseeded) NA else same,
          then = then, now = now, added = added, removed = removed,
          tolerance = tolerance, versions = versions,
-         not_recovered = replay$not_recovered, refit = refit,
-         method = method),
+         not_recovered = replay$not_recovered, unseeded = unseeded,
+         refit = refit, method = method),
     class = "ggcpt_verification"
   )
+}
+
+# Internal: does this method draw random numbers it can be given a seed for?
+#' @noRd
+method_takes_seed <- function(method) {
+  entry <- registry_get(method)
+  if (!is.null(entry)) return("seed" %in% names(formals(args(entry$fn))))
+  reg <- builtin_registry_core()
+  w <- reg$wrapper[match(method, reg$method)]
+  !is.na(w) &&
+    "seed" %in% names(formals(get(w, asNamespace("ggchangepoint"))))
 }
 
 # Internal: the name of the function a recorded call calls
@@ -271,7 +306,10 @@ replayable_call_args <- function(call) {
 #' @export
 print.ggcpt_verification <- function(x, ...) {
   cat("ggcpt_verification (method: ", x$method, ")\n", sep = "")
-  cat_field("Verdict", if (x$verified) {
+  cat_field("Verdict", if (is.na(x$verified)) {
+    paste0("cannot tell: `", x$method, "` draws random numbers, and this ",
+           "fit was made without a `seed`")
+  } else if (x$verified) {
     "reproduces with the engines installed now"
   } else {
     "CHANGED with the engines installed now"
@@ -282,7 +320,7 @@ print.ggcpt_verification <- function(x, ...) {
   cat_field("Changepoints now", if (length(x$now)) {
     paste(x$now, collapse = ", ")
   } else "none")
-  if (!x$verified) {
+  if (!isTRUE(x$verified)) {
     if (length(x$removed)) cat_field("No longer found", paste(x$removed,
                                                              collapse = ", "))
     if (length(x$added)) cat_field("Newly found", paste(x$added,

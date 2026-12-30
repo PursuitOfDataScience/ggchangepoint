@@ -70,9 +70,14 @@ for this series); \code{ggchangepoint_degenerate_segmentation} (a
 changepoint after every observation); \code{ggchangepoint_implausible_count}
 (more changepoints than the series can plausibly hold);
 \code{ggchangepoint_change_in_routed} (the request was answered with the
-method's native change type); \code{ggchangepoint_argument_ignored};
+method's native change type); \code{ggchangepoint_argument_ignored} and
+its subclass \code{ggchangepoint_penalty_ignored} (the method takes no
+penalty, and the message names what it takes instead);
 \code{ggchangepoint_level_not_applied}; \code{ggchangepoint_selection_unadjusted}
-(p-values computed at data-chosen locations);
+(p-values computed at data-chosen locations) and its subclass
+\code{ggchangepoint_selected_when} (a date tested as fixed in advance is
+one of the fit's own changepoints); \code{ggchangepoint_calibration} (a
+penalty or a monitor used outside what it was calibrated for);
 \code{ggchangepoint_collapsed_ladder}; \code{ggchangepoint_replicates_failed};
 \code{ggchangepoint_cp_dropped} (locations normalised away by
 \code{\link{as_ggcpt}()}); \code{ggchangepoint_irregular_index};

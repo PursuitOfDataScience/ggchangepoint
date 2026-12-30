@@ -14,6 +14,7 @@ capa_wrapper(
   max_seg_len = Inf,
   max_lag = 0,
   standardise = TRUE,
+  min_gap = 1,
   ...
 )
 }
@@ -46,6 +47,14 @@ end may differ between coordinates. Defaults to \code{0}.}
 median absolute deviation before the search. Defaults to \code{TRUE}.
 CAPA assumes a baseline of mean 0 and variance 1, so leave this on
 unless the data are already on that scale.}
+
+\item{min_gap}{Shortest stretch of baseline between two anomalies, or at
+either end of the series. The engine has no such limit, and on a series
+whose level shifts it often leaves a few observations of
+\dQuote{baseline}. A shorter stretch is joined to the anomaly next to
+it; two anomalies that meet become one unless their levels differ.
+Defaults to \code{1} (no limit). \code{\link{cpt_detect}(min_segment =)}
+sets this and \code{min_seg_len}.}
 
 \item{...}{Not used; present so the dispatcher can pass its own
 arguments through. Anything supplied is refused by name.}
@@ -135,6 +144,7 @@ Other changepoint engines:
 \code{\link{idetect_wrapper}()},
 \code{\link{inspect_wrapper}()},
 \code{\link{kcp_wrapper}()},
+\code{\link{kernel_wrapper}()},
 \code{\link{kwc_wrapper}()},
 \code{\link{mcp_wrapper}()},
 \code{\link{mosum_wrapper}()},
@@ -144,6 +154,7 @@ Other changepoint engines:
 \code{\link{nsp_wrapper}()},
 \code{\link{ocd_wrapper}()},
 \code{\link{pilliat_wrapper}()},
+\code{\link{sbs_wrapper}()},
 \code{\link{segmented_wrapper}()},
 \code{\link{smuce_wrapper}()},
 \code{\link{sn_wrapper}()},
@@ -154,6 +165,7 @@ Other changepoint engines:
 \code{\link{var_wrapper}()},
 \code{\link{wbs2_wrapper}()},
 \code{\link{wbs_wrapper}()},
-\code{\link{wbsts_wrapper}()}
+\code{\link{wbsts_wrapper}()},
+\code{\link{wcm_wrapper}()}
 }
 \concept{changepoint engines}

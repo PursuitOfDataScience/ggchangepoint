@@ -86,7 +86,27 @@ cal[grepl("location", cal$guarantee) & grepl("conformal|bootstrap", cal$call),
 ```
 
 `cpt_confint_coverage()` runs the same study for your own length, jump and
-noise.
+noise. When a few extreme values dominate the noise, `score = "rank"`
+compares ranks instead of values and gives a shorter set with the same
+guarantee (Peng, Wu, Yan, Shen and Zhang 2026). It is the default for a
+detector that looks for any change in distribution, such as `np`:
+
+```{r conformal-rank}
+set.seed(28)
+wild <- c(rt(100, df = 2), rt(100, df = 2) + 2)
+at <- cpt_detect(wild, method = "np")
+sapply(c("mean", "rank"), function(s) {
+  cpt_confint(at, method = "conformal", score = s, B = 199, seed = 1)$set_size
+})
+```
+
+And when the question is only how many changes are beyond doubt,
+`cpt_count_bound()` answers with a number that is too large in at most 5% of
+series, whatever the noise:
+
+```{r count-bound}
+cpt_count_bound(wild)
+```
 
 ## What would have happened
 
@@ -131,6 +151,28 @@ cpt_regions(ep)
 autoplot(ep)
 ```
 
+## When an observation is not a number
+
+A document, a network or an image has no mean to shift, but two of them have
+a distance. `method = "kernel"` takes the distances and finds where the
+objects start to differ, with a permutation test so that the level holds for
+any kind of object (Arlot et al. 2019; Garreau and Arlot 2018). Here 80
+short texts whose words change after the fiftieth:
+
+```{r kernel, fig.height = 4, fig.alt = "Distances between 80 texts as a map, with the changepoint at the fiftieth"}
+set.seed(8)
+before <- c("the river was calm and low", "a calm morning by the river",
+            "low water and calm wind", "the river ran low all day")
+after <- c("the storm broke the dam at night", "flood water took the bridge",
+           "a storm and then the flood", "the dam and the bridge are gone")
+texts <- c(sample(before, 50, replace = TRUE),
+           sample(after, 30, replace = TRUE))
+d <- as.dist(adist(texts))             # edit distance between the texts
+fit_text <- cpt_detect(d, method = "kernel", seed = 1)
+fit_text$changepoints
+autoplot(fit_text)
+```
+
 ## How many changes, and which series
 
 `cpt_k_weights()` turns the criterion curve of `cpt_select()` into weights
@@ -160,9 +202,16 @@ autoplot(sc)
 
 ## References
 
+Arlot, S., Celisse, A. and Harchaoui, Z. (2019). A kernel multiple
+change-point algorithm via model selection. *Journal of Machine Learning
+Research*, 20(162), 1-56.
+
 Fisch, A. T. M., Eckley, I. A. and Fearnhead, P. (2022). A linear time
 method for the detection of collective and point anomalies. *Statistical
 Analysis and Data Mining*, 15(4), 494-508.
+
+Garreau, D. and Arlot, S. (2018). Consistent change-point detection with
+kernels. *Electronic Journal of Statistics*, 12(2), 4440-4486.
 
 Hore, R. and Ramdas, A. (2026). Conformal changepoint localization.
 arXiv:2602.06267.
@@ -170,3 +219,7 @@ arXiv:2602.06267.
 Peng, C., Wu, M., Yan, Q., Chen, D. and Shen, Z. (2026). ARM:
 Detector-agnostic changepoint attribution with finite-sample error
 control. arXiv:2608.01691.
+
+Peng, C., Wu, M., Yan, Q., Shen, Z. and Zhang, J. (2026). ARC:
+Augmented-Rank Conformalization for changepoint localization: finite-sample
+validity and distribution-robust efficiency. arXiv:2608.08424.

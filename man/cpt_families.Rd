@@ -52,8 +52,8 @@ binomial, exponential and gamma requests use \code{change_in = "mean"}.
 A grammar that marks the changing parameter
 (\code{poisson(rate = NA)}, \code{normal(mean = NA, sd = 1)}) would unify
 \code{change_in}, \code{family} and the formula interface in one
-expression, and measured against the fifty methods it fits 42 of them
-cleanly. It is deferred to 1.0, where \code{change_in} can be replaced
+expression, and measured against the fifty methods of 0.6.0 it fits 42
+of them cleanly. It is deferred to 1.0, where \code{change_in} can be replaced
 rather than joined by a second idiom, and this table is the first half of
 it: \code{change_in = "mean", family = "poisson"} already means
 \code{poisson(rate = NA)} internally.

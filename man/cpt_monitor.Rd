@@ -8,7 +8,7 @@
 \title{A stateful sequential changepoint monitor}
 \usage{
 cpt_monitor(
-  method = c("edetector", "cpm", "ocd", "cusum", "ewma"),
+  method = c("edetector", "cpm", "ocd", "cusum", "ewma", "focus"),
   baseline = NULL,
   alpha = 0.01,
   arl0 = 500,
@@ -16,13 +16,14 @@ cpt_monitor(
   patience = 5000,
   deltas = c(0.5, 1, 2),
   reset = TRUE,
-  relearn = 20,
+  relearn = if (self_start || method == "cpm") 5 else 50,
   thresh = "MC",
   mc_reps = 100,
   ...,
   k = 0.5,
   lambda = 0.2,
-  limit = NULL
+  limit = NULL,
+  self_start = FALSE
 )
 
 \method{tidy}{ggcpt_monitor}(x, ...)
@@ -53,13 +54,18 @@ cpt_monitor(
   \item{\code{"ewma"}}{an EWMA control chart (Roberts 1959) with
     smoothing \code{lambda} and limits calibrated to \code{arl0}.
     Implemented in this package.}
+  \item{\code{"focus"}}{the likelihood ratio for a shift of any size
+    that started at any time, computed exactly by functional pruning
+    (Romano, Eckley, Fearnhead and Rigaill 2023). It has no shift size
+    to choose, so use it when you do not know how large the change
+    will be. Calibrated to \code{arl0} and implemented in this
+    package.}
 }}
 
 \item{baseline}{A numeric vector (or, for \code{"ocd"}, a matrix with rows
 as time points) of pre-change training data used to estimate the
-in-control mean and scale. Required for \code{"edetector"} and
-\code{"ocd"}; optional for \code{"cpm"}, which has its own start-up
-period.}
+in-control mean and scale. Required unless \code{self_start = TRUE};
+optional for \code{"cpm"}, which has its own start-up period.}
 
 \item{alpha}{Target false-alarm probability for \code{"edetector"}: the
 average run length under the null is at least \code{1 / alpha}, by
@@ -67,7 +73,8 @@ optional stopping on the martingale \eqn{M_t - t} (see Details).
 Defaults to \code{0.01}.}
 
 \item{arl0}{Target in-control average run length for \code{"cpm"},
-\code{"cusum"} and \code{"ewma"}. Defaults to \code{500}.}
+\code{"cusum"}, \code{"ewma"} and \code{"focus"}. Defaults to
+\code{500}.}
 
 \item{cpm_type}{Statistic for \code{"cpm"}. Defaults to
 \code{"Mann-Whitney"}.}
@@ -88,13 +95,14 @@ default) or leave it running? Restarting is what makes a monitor report
 
 \item{relearn}{How many observations after an alarm are used to re-learn
 the in-control baseline, during which no further alarm can fire.
-Defaults to \code{20}. This matters more than it looks: a real change
-is \emph{persistent}, so a detector that restarts against the stale
-pre-change baseline alarms again on the very next observation and keeps
-alarming for the rest of the series: the monitor reports one change as
-hundreds, and \code{\link{cpt_delay}()} then counts them all as false
-alarms. Set \code{relearn = 0} to switch the behaviour off and see
-every threshold crossing.}
+Defaults to \code{50}, or \code{5} for a monitor that needs no baseline
+(\code{self_start = TRUE}, and \code{"cpm"}). This matters more than it
+looks: a real change is \emph{persistent}, so a detector that restarts
+against the stale pre-change baseline alarms again on the very next
+observation and keeps alarming for the rest of the series: the monitor
+reports one change as hundreds, and \code{\link{cpt_delay}()} then
+counts them all as false alarms. Set \code{relearn = 0} to switch the
+behaviour off and see every threshold crossing.}
 
 \item{thresh}{Threshold rule for \code{"ocd"}: \code{"MC"} (default)
 calibrates by Monte Carlo against \code{patience}, or supply a numeric
@@ -106,7 +114,7 @@ already have them, or lower \code{mc_reps} while exploring.}
 \item{mc_reps}{Monte Carlo repetitions for the \code{"ocd"} threshold.}
 
 \item{...}{Additional arguments passed to the engine's constructor
-(\code{"cpm"} and \code{"ocd"}; the three native monitors take none).}
+(\code{"cpm"} and \code{"ocd"}; the native monitors take none).}
 
 \item{k}{CUSUM reference value, in baseline standard deviations: half
 the shift the chart is tuned to detect fastest. Defaults to \code{0.5}
@@ -117,15 +125,22 @@ Defaults to \code{0.2}; smaller values detect small shifts sooner and
 large ones later.}
 
 \item{limit}{Optional control limit, overriding the calibration to
-\code{arl0}: the CUSUM decision interval \eqn{h}, or the EWMA limit
-multiplier \eqn{L}, both in baseline standard deviations.}
+\code{arl0}: the CUSUM decision interval \eqn{h}, the EWMA limit
+multiplier \eqn{L}, both in baseline standard deviations, or the
+\code{"focus"} threshold (twice the log likelihood ratio).}
+
+\item{self_start}{Standardise each observation by the mean and standard
+deviation of the ones before it, instead of by a fixed baseline?
+Defaults to \code{FALSE}. For \code{"edetector"}, \code{"cusum"},
+\code{"ewma"} and \code{"focus"}; see the section on short baselines.}
 
 \item{x}{A \code{ggcpt_monitor} object (for \code{print()}).}
 
 \item{object}{A \code{ggcpt_monitor} object (for \code{autoplot()}).}
 
 \item{plot_type}{\code{"timeline"} (the monitored series with the alarms
-marked), \code{"control_chart"} (the detection statistic at every
+dashed and the estimated starts of the changes dotted),
+\code{"control_chart"} (the detection statistic at every
 observation against its limits, with the alarms flagged: for a CUSUM
 the upper and lower sums against \eqn{\pm h}, for an EWMA the
 smoothed statistic between its limits), \code{"statistic"} (the
@@ -133,7 +148,8 @@ statistic at each alarm only, against its threshold) or
 \code{"runlength"} (the gaps between alarms, which estimate the run
 length). For a multivariate monitor the timeline draws
 the first coordinate: the alarms are shared, so the rules are right
-whichever coordinate is shown, but the line is one of several.}
+whichever coordinate is shown, but the line is one of several. With
+time stamps the horizontal axis shows them.}
 }
 \value{
 A \code{ggcpt_monitor} object: a list carrying the detector's
@@ -143,8 +159,8 @@ A \code{ggcpt_monitor} object: a list carrying the detector's
   \describe{
     \item{\code{alarms}}{the tibble \code{\link{alarms}()} and
       \code{\link[=tidy.ggcpt_monitor]{tidy}()} return: one row per
-      alarm, with \code{time}, \code{statistic} and
-      \code{threshold}. Empty (zero rows) until something fires.}
+      alarm, with \code{time}, \code{statistic}, \code{threshold} and
+      \code{cp}. Empty (zero rows) until something fires.}
     \item{\code{t}}{how many observations the monitor has consumed
       through \code{\link{cpt_update}()}, \strong{not} counting the
       baseline; an alarm's \code{time} is on this same clock. A monitor
@@ -155,10 +171,12 @@ A \code{ggcpt_monitor} object: a list carrying the detector's
     \item{\code{data}}{every monitored observation so far, baseline
       excluded (the first coordinate, for a multivariate monitor),
       which is what \code{autoplot()} draws.}
+    \item{\code{index}}{the time stamps of those observations, when
+      they came with any.}
     \item{\code{method}, \code{alpha}, \code{n_baseline},
-      \code{reset}, \code{relearn}}{the settings this call fixed,
-      kept so a later \code{cpt_update()} cannot silently disagree
-      with them.}
+      \code{reset}, \code{relearn}, \code{self_start}}{the settings
+      this call fixed, kept so a later \code{cpt_update()} cannot
+      silently disagree with them.}
     \item{\code{state}}{the detector's internal statistics. Engine
       internals: their shape differs by \code{method} and is not part
       of the interface.}
@@ -173,6 +191,33 @@ because for an online method "did you find the location?" is the wrong
 question and "how long did you take, and how often do you false-alarm?"
 is the right one.
 }
+\section{Short baselines, and starting without one}{
+
+The calibration of every monitor treats the baseline's mean and standard
+deviation as the truth. Estimated from few observations they are not, and
+the price is early false alarms. Measured on independent normal data
+(\code{\link{cpt_calibration}}), a CUSUM calibrated to one false alarm per
+500 observations raised one within the first 50 in 29\% of streams when
+its baseline had 20 observations and in 14\% when it had 100. A chart
+that deserves its average may do so in 10\% at most: \eqn{n / b} by
+observation \eqn{n} for an average of \eqn{b} (Ramdas 2026). The average
+hides it, because other baselines make the chart slower than it should
+be.
+
+With \code{self_start = TRUE} each observation is compared with the
+\eqn{k} before it, \eqn{T = \sqrt{k/(k+1)}(x - \bar x_k)/s_k}, and
+\eqn{z = \Phi^{-1}(F_{k-1}(T))} with \eqn{F_{k-1}} the distribution
+function of Student's \eqn{t} (Hawkins 1987). For independent normal data
+the \eqn{z} are exactly independent standard normal whatever the unknown
+mean and variance, so the calibration holds from the start: 6\% in the
+experiment above, after a warm-up of any length. \code{baseline} is then
+optional, and the first \code{relearn} observations are the warm-up. The
+price is paid by changes that come early, before the average they are
+compared with has settled: a shift of half a standard deviation is found
+later (36 observations against 26, in the same experiment) while shifts
+of one and two are found as fast.
+}
+
 \section{Control charts}{
 
 \code{"cusum"} and \code{"ewma"} are the two charts statistical process
@@ -191,13 +236,28 @@ with \code{k = 0.5} and \eqn{h = 4} or 5 has in-control run lengths of
 one of 500. Measured through this function with a 5,000-observation
 baseline and \code{arl0 = 100}, the first alarm on in-control data came
 after 99.4 observations on average for the CUSUM and 99.8 for the EWMA
-(400 runs each, standard errors about 5). The calibration treats the
-baseline's mean and standard deviation as exact, so a short baseline
-shortens the in-control run length: a few hundred observations is a
-reasonable minimum. Rational subgroups, run rules and capability indices are not
-modelled; for a formal quality-control programme use a dedicated
-package such as \pkg{qcc}. \code{autoplot(plot_type = "control_chart")}
-draws the chart.
+(400 runs each, standard errors about 5). A limit fixed by hand is
+translated back into the run length it gives. Rational subgroups, run
+rules and capability indices are not modelled; for a formal
+quality-control programme use a dedicated package such as \pkg{qcc}.
+\code{autoplot(plot_type = "control_chart")} draws the chart.
+}
+
+\section{The likelihood ratio chart}{
+
+\code{"focus"} alarms when \eqn{\max_s (Z_t - Z_s)^2/(t - s)} reaches
+its threshold, with \eqn{Z_t} the running sum of the standardised stream:
+twice the log likelihood ratio of a shift in mean of any size after
+observation \eqn{s}, maximised over every \eqn{s}. A CUSUM is this chart
+with the size fixed at \eqn{2k}. Only starts on the lower (for a fall,
+upper) convex hull of the running sum can be the maximum, so a handful
+are kept instead of all of them. The limits were measured by simulation
+with this function for \code{arl0} from 20 to 40,000, and follow the
+theory of Siegmund and Venkatraman (1995) beyond. With all charts set to
+raise a false alarm in the first 1,000 observations of 10\% of streams,
+the median delay for shifts of 0.25, 0.5, 1 and 2 standard deviations was
+192, 53, 16 and 5 observations; for a CUSUM with \code{k = 0.5} 443, 54,
+14 and 5, and with \code{k = 0.25} 165, 44, 17 and 8 (400 streams each).
 }
 
 \section{The e-detector, and why it is implemented rather than wrapped}{
@@ -221,10 +281,17 @@ finite-sample lower bound on the in-control average run length, with no
 asymptotics and no calibration run. A convex combination of e-detectors
 is an e-detector; a \emph{maximum} of them is not, and taking one
 silently multiplies the false-alarm rate by roughly the number of shifts
-mixed over. Apart from it and the two textbook control charts below,
-every detector in this package wraps published, separately maintained
-code; the three native monitors are labelled as such wherever they
-appear.
+mixed over. The native monitors are labelled as such wherever they
+appear; every other sequential detector wraps published, separately
+maintained code.
+}
+
+\section{When did the change start?}{
+
+An alarm comes after the change. Its \code{cp} column is the estimate made
+at that moment, the start with the largest likelihood ratio.
+\code{\link{cpt_confint}(monitor)} gives a confidence set for it, valid
+although the alarm chose when to stop looking; see there.
 }
 
 \examples{
@@ -233,6 +300,11 @@ mon <- cpt_monitor("edetector", baseline = rnorm(100))
 mon <- cpt_update(mon, rnorm(50))          # still in control
 mon <- cpt_update(mon, rnorm(50, 3))       # a change arrives
 alarms(mon)
+cpt_confint(mon)                           # when did it start?
+
+# no baseline at all: each observation is compared with those before it
+mon <- cpt_monitor("focus", self_start = TRUE)
+alarms(cpt_update(mon, c(rnorm(100), rnorm(50, 2))))
 }
 \references{
 \insertRef{shin2023edetectors}{ggchangepoint}
@@ -244,6 +316,14 @@ alarms(mon)
 \insertRef{brook1972arl}{ggchangepoint}
 
 \insertRef{lucas1990ewma}{ggchangepoint}
+
+\insertRef{hawkins1987selfstarting}{ggchangepoint}
+
+\insertRef{romano2023focus}{ggchangepoint}
+
+\insertRef{siegmund1995glr}{ggchangepoint}
+
+\insertRef{ramdas2026arl}{ggchangepoint}
 }
 \seealso{
 \code{\link{cpt_update}()}, \code{\link{alarms}()},

@@ -19,7 +19,8 @@
 #' @param check_regular Warn when the index is not equally spaced? Defaults
 #'   to \code{TRUE}. Every engine in the package assumes equal spacing, so an
 #'   irregular index means the positions the engine sees are not the times
-#'   the user means.
+#'   the user means. Monthly, quarterly and yearly dates count as equally
+#'   spaced, although the months differ in length.
 #'
 #' @return A list with components \code{values} (a numeric vector, or a
 #'   matrix for multivariate input), \code{index} (the time index, or
@@ -155,9 +156,7 @@ check_index_usable <- function(idx, check_regular = TRUE) {
               class = "bad_argument")
   }
   if (isTRUE(check_regular) && length(num) > 2) {
-    gaps <- diff(num)
-    span <- max(num) - min(num)
-    if (span > 0 && stats::sd(gaps) / mean(gaps) > 1e-6) {
+    if (max(num) > min(num) && !equally_spaced(idx, num)) {
       # The advice used to be "pass `check_regular = FALSE`", an argument
       # of as_cpt_series() alone: through cpt_detect() it reached the
       # engine as "unused argument". Muffling by class works from every
@@ -171,6 +170,29 @@ check_index_usable <- function(idx, check_regular = TRUE) {
     }
   }
   invisible(TRUE)
+}
+
+# Internal: does the index advance by one step throughout? Equal numbers of
+# days or seconds, to within the rounding of the numbers themselves (ten
+# readings a second are not a tenth apart to six decimals in a timestamp),
+# or equal steps on the calendar: a month is 28 to 31 days, and a day at
+# local midnight 23 to 25 hours. Those all drew the "not equally spaced"
+# warning, which monthly data should never see.
+#' @noRd
+equally_spaced <- function(idx, num) {
+  gaps <- diff(num)
+  step <- stats::median(gaps)
+  tol <- max(1e-6 * abs(step), 8 * .Machine$double.eps * max(abs(num)))
+  if (all(abs(gaps - step) <= tol)) return(TRUE)
+  if (!inherits(idx, c("Date", "POSIXt"))) return(FALSE)
+  lt <- as.POSIXlt(idx)
+  same <- function(v) all(v == v[1])
+  if (!same(round(lt$hour * 3600 + lt$min * 60 + lt$sec, 3))) return(FALSE)
+  day <- as.Date(lt)
+  if (same(as.numeric(diff(day)))) return(TRUE)
+  months <- diff(12 * lt$year + lt$mon)
+  month_end <- as.POSIXlt(day + 1)$mday == 1L
+  (same(lt$mday) || all(month_end)) && same(months) && months[1] > 0
 }
 
 # Internal: attach a time index to a finished ggcpt object. Positions stay
@@ -219,6 +241,104 @@ attach_index <- function(res, index, label = "Index") {
 #' @noRd
 plot_index <- function(object, index = NULL) {
   index %||% object$index %||% object$data$index
+}
+
+# Internal: the typical distance between neighbours on a time axis, in the
+# axis's own units (days for dates, seconds for date-times). Bars one unit
+# wide are right for positions 1..n and twelve times too wide on a monthly
+# `ts`, whose observations are 1/12 apart.
+#' @noRd
+index_step <- function(idx) {
+  num <- suppressWarnings(as.numeric(idx))
+  gaps <- diff(sort(unique(num[is.finite(num)])))
+  if (length(gaps) == 0L) 1 else stats::median(gaps)
+}
+
+# Internal: the x axis of a faceted plot in which only one panel runs over
+# time and the others over lags, quantiles or segment numbers. ggplot2 has
+# one kind of scale per plot, so that panel is drawn on the numbers under
+# its dates and this scale writes the dates back: `x` is what to draw at,
+# `scale` what to add. `counts` holds the upper ends of the panels that run
+# over 1, 2, ..., which get whole numbers (there is no segment 1.2).
+#
+# A scale's break function is handed one panel's limits, widened by a
+# twentieth at each end, so a panel is recognised by the range it covers.
+# The labels the time panel was given are remembered for the label
+# function, which is handed breaks alone.
+#' @noRd
+one_time_panel <- function(idx, counts = integer(0)) {
+  if (inherits(idx, c("yearmonth", "yearweek", "yearquarter"))) {
+    idx <- as.Date(idx)
+  }
+  x <- suppressWarnings(as.numeric(idx))
+  if (anyNA(x)) x <- seq_along(idx)
+  dated <- inherits(idx, c("Date", "POSIXct"))
+  memory <- new.env(parent = emptyenv())
+  covers <- function(limits, ends) {
+    room <- 0.1 * max(diff(ends), 1)
+    limits[1L] <= ends[1L] && limits[2L] >= ends[2L] &&
+      limits[1L] >= ends[1L] - room && limits[2L] <= ends[2L] + room
+  }
+  breaks <- function(limits) {
+    limits <- range(as.numeric(limits))
+    if (anyNA(limits)) return(NULL)
+    if (dated && covers(limits, range(x))) {
+      b <- pretty(idx[1L] + (limits - x[1L]), n = 3)
+      memory$at <- as.numeric(b)
+      memory$label <- attr(b, "labels") %||% format(b)
+      return(memory$at)
+    }
+    b <- pretty(limits)
+    whole <- any(vapply(counts, function(k) covers(limits, c(1, k)), NA))
+    if (whole) unique(round(b)) else b
+  }
+  labels <- function(b) {
+    k <- match(b, memory$at)
+    if (length(b) && !anyNA(k[!is.na(b)])) return(memory$label[k])
+    vapply(b, function(v) if (is.na(v)) NA_character_ else format(v), "")
+  }
+  list(x = x, scale = ggplot2::scale_x_continuous(breaks = breaks,
+                                                  labels = labels))
+}
+
+# Internal: does ggplot2 accept this axis for a raster, which is one image
+# and needs its columns the same distance apart? The rule is ggplot2's own.
+#' @noRd
+raster_ready <- function(v) {
+  if (is.factor(v) || is.character(v)) return(TRUE)
+  gaps <- diff(sort(unique(as.numeric(v))))
+  length(gaps) < 2L || !any(abs(diff(gaps)) > sqrt(.Machine$double.eps))
+}
+
+# Internal: the cells of a heatmap over one or two time axes, for a plot
+# whose `x` (and `y`) aesthetics are `x` and `y` here. On monthly dates, 28
+# to 31 days apart, geom_raster() moved the cells and warned that it had, so
+# an uneven axis gets tiles instead: each reaches half way to its
+# neighbours, which leaves neither gaps nor overlaps.
+#' @noRd
+heat_cells <- function(x, y = NULL) {
+  even <- c(raster_ready(x), is.null(y) || raster_ready(y))
+  if (all(even)) return(ggplot2::geom_raster(na.rm = TRUE))
+  cells <- function(v) {
+    num <- as.numeric(v)
+    at <- sort(unique(num))
+    mid <- (at[-1L] + at[-length(at)]) / 2
+    lo <- c(2 * at[1L] - mid[1L], mid)
+    hi <- c(mid, 2 * at[length(at)] - mid[length(mid)])
+    i <- match(num, at)
+    # Centred between its edges and not on the observation, which is what
+    # lets a tile be wider on one side.
+    list(centre = v + ((lo + hi) / 2 - at)[i], width = (hi - lo)[i])
+  }
+  cx <- if (even[1L]) list(centre = x, width = index_step(x)) else cells(x)
+  mapping <- if (even[2L]) {
+    ggplot2::aes(x = !!cx$centre, width = !!cx$width)
+  } else {
+    cy <- cells(y)
+    ggplot2::aes(x = !!cx$centre, width = !!cx$width,
+                 y = !!cy$centre, height = !!cy$width)
+  }
+  ggplot2::geom_tile(mapping, na.rm = TRUE)
 }
 
 # Internal: the x-axis label matching plot_index().

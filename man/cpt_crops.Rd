@@ -40,7 +40,8 @@ or \code{"meanvar"}. Defaults to \code{"mean"}.}
 
 \item{...}{Additional arguments passed to the underlying
 \code{changepoint::cpt.mean()}, \code{cpt.var()}, or
-\code{cpt.meanvar()} call.}
+\code{cpt.meanvar()} call, and \code{na_action = "omit"} for a series
+with missing values, as in \code{\link{cpt_detect}()}.}
 
 \item{object}{A \code{ggcpt_path} object (for \code{autoplot()}).}
 

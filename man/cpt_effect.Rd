@@ -90,6 +90,7 @@ Other inference:
 \code{\link{cpt_attribute}()},
 \code{\link{cpt_attribute_event}()},
 \code{\link{cpt_confint_coverage}()},
+\code{\link{cpt_count_bound}()},
 \code{\link{cpt_gof}()},
 \code{\link{cpt_k_weights}()},
 \code{\link{cpt_null_power}()},

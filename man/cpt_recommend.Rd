@@ -37,9 +37,11 @@ cpt_recommend(
 \item{noise}{Noise structure: \code{"iid"} (default), \code{"heavy"}
 (heavy-tailed), \code{"autocorrelated"}, or \code{"heteroscedastic"}.}
 
-\item{n}{Series length. Methods the runtime table saw fail to finish at
-that length are left out (and listed), and the slow ones carry a
-caveat. Optional.}
+\item{n}{Series length. False alarms are scored at this length: a method
+that raises one in 300 correlated observations raises ten in 5,000.
+Methods the runtime table saw fail to finish at that length are left out
+(and listed), and the slow ones carry a caveat. Optional; without it the
+false alarms are those at 300 observations.}
 
 \item{need_uncertainty}{Does the answer have to come with a confidence
 interval or significance region? Defaults to \code{FALSE}.}
@@ -57,15 +59,16 @@ single-change designs (\code{amoc}, \code{pettitt}, \code{buishand},
 this is \code{1}.}
 
 \item{data_type}{What the values are: \code{"continuous"} (default),
-\code{"counts"}, \code{"binary"} or \code{"proportion"}. Measured, a
-Gaussian cost raises about 165 times the false positives on binary data
-that it raises on Gaussian data, so engines are scored on their
-measured false positives for this data type, and those that can fit a
-cost for it (\code{family = "poisson"} or \code{"binomial"}) are
-preferred and recommended with that argument.}
+\code{"counts"}, \code{"binary"} or \code{"proportion"}. A Gaussian cost
+raises many times the false positives on 0/1 data that it raises on
+Gaussian data, so methods are scored on what they were measured to do
+with this type, and those that can fit a cost for it (\code{family =
+"poisson"} or \code{"binomial"}) are scored, and recommended, with that
+argument.}
 
-\item{family}{Optional distribution family the method must fit (see
-\code{\link{cpt_families}()}).}
+\item{family}{Optional distribution family the method must fit for this
+\code{change_in} (see \code{\link{cpt_families}()}). \code{"poisson"} and
+\code{"binomial"} imply \code{data_type} counts and binary.}
 
 \item{fit}{Optional \code{ggcpt} fit already made. Its dimension, length
 and change type fill in the arguments not given; its values set the
@@ -74,9 +77,9 @@ data type; and when its residuals are autocorrelated (see
 \code{"autocorrelated"} unless \code{noise} was given.}
 
 \item{jump}{Optional expected change size, in noise standard deviations.
-With \code{n}, the top three candidates' power to find it is simulated
-(\code{\link{cpt_power}()} with 50 replicates), and the printout says
-so when no method is likely to.}
+With \code{n}, the top three candidates' power to find it under the
+stated noise is simulated (\code{\link{cpt_power}()} with 50
+replicates), and the printout says so when no method is likely to.}
 
 \item{x}{A \code{ggcpt_recommendation} object (for \code{print()}).}
 
@@ -92,12 +95,15 @@ A \code{ggcpt_recommendation} tibble ordered by suitability, with
   columns \code{method}, \code{engine}, \code{installed}, \code{score},
   \code{tie} (candidates with the same score share a number: the
   recommender cannot tell them apart on what was supplied), \code{call}
-  (the \code{cpt_detect()} call to run, including the noise-model or
-  family argument the recommendation depends on), \code{hits} and
-  \code{false_positives} (measured in the stated regime: mean real
-  changes found out of two, and mean spurious ones), \code{power} (when
-  \code{jump} is given), \code{why} and \code{caveat}. \code{print()}
-  reads as advice and \code{autoplot()} shows the scores and the ties.
+  (the \code{cpt_detect()} call to run, with the change type, the family
+  and the noise model the recommendation depends on), \code{hits} and
+  \code{of} (real changes found per series in the benchmark, and how many
+  there were), \code{false_positives} and \code{fp_n} (false changes per
+  series, and the length they were measured at), \code{power} (when
+  \code{jump} is given), \code{why} and \code{caveat}. The measured
+  columns are \code{NA} where nothing was measured for this question.
+  \code{print()} reads as advice and \code{autoplot()} shows the scores
+  and the ties.
 }
 \description{
 Turns the capability matrix and the package's measurements into an
@@ -114,23 +120,37 @@ explicit and printable is the point.
 }
 \section{How the score is built}{
 
-Where the method was measured in the stated noise regime, the score
-starts from \eqn{3 - E}, where \eqn{E} is the expected number of errors
-per series in that benchmark (real changes missed plus false alarms),
-taking the method's best setting of its noise-model argument (which is
-then the one in \code{call}). A method not measured there starts at 1.
+It starts from \eqn{3 - E}, where \eqn{E} is the number of errors per
+series the method was measured to make: real changes missed, plus false
+alarms. For continuous data the misses come from
+\code{\link{cpt_noise_benchmark}} (two shifts in the mean of 300
+observations, in the stated noise), and the false alarms are those of
+that benchmark or those on pure noise of length \code{n}
+(\code{\link{cpt_null_sizes}}), whichever is larger. Between measured
+lengths they are interpolated; beyond the longest they are the ones at
+the longest, and the printout says so. The method's best setting of its
+noise-model argument counts, and is the one in \code{call}. For counts,
+0/1 data and proportions both come from \code{\link{cpt_data_types}}, for
+the family in \code{call}. \eqn{E} is rounded to quarters, which is what
+forty series can tell apart. A method with more than one false alarm per
+series, or one that finds fewer than a quarter of the real changes, loses
+another 3. With a binomial cost, one that puts the change several
+observations late loses a quarter, and its caveat says how late.
+
+Both benchmarks are of shifts in the mean of one series. For any other
+question a method starts at 1 and the printout says that nothing was
+measured.
+
 Then: minus 3 for a single-change design unless \code{n_expected = 1};
-minus the log of one plus its measured false positives on the stated
-data type, and plus 1.5 if it fits that data type's family; plus 1 for a
-location interval and 0.5 for a posterior when uncertainty is needed;
-at \eqn{n \ge 5000}, plus 0.5 for a fast engine and minus 1 for a slow
-one; and small tie-breakers for the general-purpose methods (0.25) and
-for an installed engine (0.1). Sort by \code{false_positives} instead if
-a false alarm costs you more than a miss.
+plus 1 for a location interval and 0.5 for a posterior when uncertainty
+is needed; at \eqn{n \ge 5000}, plus 0.5 for a fast engine and minus 1
+for a slow one; and small tie-breakers for the general-purpose methods
+(0.25) and for an installed engine (0.1). Sort by \code{false_positives}
+instead if a false alarm costs you more than a miss.
 }
 
 \examples{
-cpt_recommend(noise = "autocorrelated")
+cpt_recommend(noise = "autocorrelated", n = 5000)
 cpt_recommend(data_type = "counts", n_expected = 2)
 cpt_recommend(dimension = "multivariate", change_in = "covariance")
 }

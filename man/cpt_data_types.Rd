@@ -5,9 +5,10 @@
 \alias{cpt_data_types}
 \title{False positives and power by data type}
 \format{
-A tibble with one row per engine and data type:
+A tibble with one row per engine, setting and data type:
 \describe{
-  \item{method}{the engine.}
+  \item{method, setting}{the engine and the argument setting
+    (\code{"default"} or the argument as written).}
   \item{data_type}{\code{"gaussian"}, \code{"bernoulli"},
     \code{"poisson"} or \code{"proportion"}.}
   \item{reps}{replicates that ran.}
@@ -23,11 +24,12 @@ A tibble with one row per engine and data type:
 cpt_data_types
 }
 \description{
-Ten replicates of a 400-point series with one change at 200, at
+Forty replicates of a 400-point series with one change at 200, at
 comparable effect sizes across four data types: Gaussian (a shift of 1.4
 standard deviations), Bernoulli (probability 0.15 to 0.75), Poisson (rate
 2 to 10) and a proportion (binomial of 20, 0.25 to 0.6). Each engine is
-at its default, as a user who does not set \code{family} gets it.
+at its default, as a user who does not set \code{family} gets it, and,
+where it can fit the data's own family, with that \code{family} too.
 }
 \examples{
 b <- subset(cpt_data_types, data_type == "bernoulli")

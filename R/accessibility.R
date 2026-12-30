@@ -101,7 +101,12 @@ cpt_alt_text <- function(object, what = "series") {
     object$method, " method on a change in ", object$change_in, ".",
     if (!is.null(object$regions) && nrow(object$regions) > 0) {
       paste0(" ", nrow(object$regions),
-             " shaded band(s) mark significance regions.")
+             " shaded band(s) mark ",
+             if (identical(object$region_kind, "anomaly")) {
+               "anomalous windows."
+             } else {
+               "significance regions."
+             })
     } else {
       ""
     }

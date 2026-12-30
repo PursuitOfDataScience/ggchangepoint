@@ -12,7 +12,7 @@ cpt_counterfactual(
   fit,
   model = NULL,
   data = NULL,
-  engine = stats::lm,
+  engine = NULL,
   level = 0.95,
   ...
 )
@@ -31,7 +31,8 @@ cpt_counterfactual(
 \item{model, data, engine, ...}{Passed to \code{\link{cpt_segment_models}()}:
 the model fitted to each segment (by default its level, its line for a
 change in slope, or the formula of a formula fit), covariates it uses,
-and the fitting function.}
+and the fitting function (by default the one the fit's \code{family}
+calls for: a Poisson model for counts, and so on).}
 
 \item{level}{Level of the prediction interval around the counterfactual.
 Defaults to \code{0.95}.}
@@ -46,11 +47,13 @@ A \code{ggcpt_counterfactual} tibble with one row per
   change it belongs to), \code{position}, \code{index} (the time index,
   or the position when there is none), \code{observed},
   \code{counterfactual}, \code{lower} and \code{upper} (the prediction
-  interval, \code{NA} when the model supplies none) and \code{effect}
-  (\code{observed - counterfactual}). \code{autoplot()} draws the series
-  with each counterfactual and its band; \code{glance()} gives one row
-  per change with the mean and cumulative effect; \code{print()} and
-  \code{tidy()} work as usual.
+  interval, as \code{\link{predict.ggcpt}()} gives it; \code{NA} where
+  there is none, as for a binary outcome) and \code{effect}
+  (\code{observed - counterfactual}, \code{NA} at a gap in the series).
+  \code{autoplot()} draws the series with each counterfactual and its
+  band; \code{glance()} gives one row per change with the number of
+  observations and their mean and cumulative effect (a gap adds nothing
+  to either); \code{print()} and \code{tidy()} work as usual.
 }
 \description{
 For each changepoint, carries the segment before it forward over the

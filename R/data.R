@@ -74,7 +74,7 @@
 
 #' False positives and power under four noise regimes
 #'
-#' Ten replicates of a 300-point series with mean changes of two marginal
+#' Forty replicates of a 300-point series with mean changes of two marginal
 #' standard deviations at 100 and 200, under independent Gaussian noise,
 #' heavy-tailed noise (\eqn{t_3}, scaled to unit variance), AR(1) noise with
 #' \eqn{\rho = 0.7} and heteroscedastic noise (standard deviations 0.5, 1
@@ -105,15 +105,17 @@
 
 #' False positives and power by data type
 #'
-#' Ten replicates of a 400-point series with one change at 200, at
+#' Forty replicates of a 400-point series with one change at 200, at
 #' comparable effect sizes across four data types: Gaussian (a shift of 1.4
 #' standard deviations), Bernoulli (probability 0.15 to 0.75), Poisson (rate
 #' 2 to 10) and a proportion (binomial of 20, 0.25 to 0.6). Each engine is
-#' at its default, as a user who does not set \code{family} gets it.
+#' at its default, as a user who does not set \code{family} gets it, and,
+#' where it can fit the data's own family, with that \code{family} too.
 #'
-#' @format A tibble with one row per engine and data type:
+#' @format A tibble with one row per engine, setting and data type:
 #' \describe{
-#'   \item{method}{the engine.}
+#'   \item{method, setting}{the engine and the argument setting
+#'     (\code{"default"} or the argument as written).}
 #'   \item{data_type}{\code{"gaussian"}, \code{"bernoulli"},
 #'     \code{"poisson"} or \code{"proportion"}.}
 #'   \item{reps}{replicates that ran.}
@@ -128,16 +130,28 @@
 #' b[order(-b$fp), ][1:5, ]
 "cpt_data_types"
 
-#' False alarms on pure noise at scale
+#' False alarms on pure noise, by length and kind of noise
 #'
-#' Independent Gaussian noise with no changepoint anywhere, at 1,000 (50
-#' replicates), 10,000 (10) and 100,000 (6) observations, for the engines
-#' the runtime table shows finishing that length quickly. Every changepoint
-#' reported is a false alarm.
+#' Series without a changepoint, so every one reported is a false alarm.
+#' Independent Gaussian, heavy-tailed, AR(1) and heteroscedastic noise (as in
+#' \code{\link{cpt_noise_benchmark}}; the heteroscedastic series does change,
+#' in variance and not in mean) at 300, 1,000 and 5,000 observations, and
+#' independent noise at 10,000 and 100,000 too. Up to 50 replicates at the
+#' first two lengths, then 20, 10 and 6, with fewer for slow engines and
+#' none where the runtime table shows an engine would not finish.
 #'
-#' @format A tibble with one row per engine and length:
+#' A rate measured at one length does not carry over to another: under
+#' correlated noise most engines raise false alarms in proportion to the
+#' length. \code{\link{cpt_recommend}()} and \code{\link{cpt_assumptions}()}
+#' read the rate at the length of your series from this table.
+#'
+#' @format A tibble with one row per engine, setting, kind of noise and
+#'   length:
 #' \describe{
-#'   \item{method}{the engine.}
+#'   \item{method, setting}{the engine and the setting of its noise-model
+#'     argument (\code{"default"} or the argument as written).}
+#'   \item{noise}{\code{"iid"}, \code{"heavy"}, \code{"ar1"} or
+#'     \code{"hetero"}.}
 #'   \item{n}{the series length.}
 #'   \item{reps}{replicates that ran.}
 #'   \item{size}{share of replicates reporting at least one changepoint.}
@@ -146,7 +160,7 @@
 #' @source \code{data-raw/measure_engines.R} (part \code{null}).
 #' @family measurement tables
 #' @examples
-#' subset(cpt_null_sizes, n == max(n))
+#' subset(cpt_null_sizes, method == "pelt" & noise == "ar1")
 "cpt_null_sizes"
 
 #' What the package promises, against what it delivers
@@ -154,26 +168,36 @@
 #' The calibration suite: every guarantee the documentation states that a
 #' simulation can check, with the realised value and its Monte Carlo
 #' standard error. Location intervals and sets are scored for coverage
-#' (conditional on a changepoint landing within 20 positions of the truth),
-#' tests for their size at 5\% on data with no change (\code{cpt_panel()}'s
-#' support test on a series that did not change), monitors for their
-#' in-control run length, and the panel screen and \code{cpt_panel()}'s
-#' support calls for their false discovery rate. The row for
-#' \code{cpt_test()} at a location the
-#' data chose is there to show what \code{selection_adjusted = FALSE}
-#' means: its nominal 5\% is not what it delivers.
+#' (conditional on a changepoint landing within 20 positions of the truth,
+#' or, for the start of a change behind an alarm, on the alarm coming after
+#' it), tests and calibrated detectors for how often they report a change on
+#' data without one (\code{cpt_panel()}'s support test on a series that did
+#' not change), monitors for their in-control run length and for how often
+#' they have raised a false alarm early, and the panel screen and
+#' \code{cpt_panel()}'s support calls for their false discovery rate.
+#'
+#' Guarantees that claim to survive heavy tails or autocorrelation are
+#' measured there too. Three rows are there to show what goes wrong, not
+#' right: \code{cpt_test()} at a location the data chose
+#' (\code{selection_adjusted = FALSE}), \code{cpt_test_null()} with
+#' \code{variance = "segment"} on autocorrelated noise, and a CUSUM chart
+#' with a baseline of 20.
 #'
 #' @format A tibble with one row per guarantee and setting:
 #' \describe{
 #'   \item{guarantee}{what is promised, and by which function.}
 #'   \item{call}{the call that was measured.}
 #'   \item{setting}{the data and the options it was measured on.}
-#'   \item{kind}{\code{"coverage"}, \code{"size"} (for
+#'   \item{kind}{\code{"coverage"}, \code{"size"} (the share of series
+#'     without a change in which one is reported; for
 #'     \code{\link{cpt_attribute}()}, the family-wise error over the
-#'     coordinates that did not change), \code{"run_length"} or
-#'     \code{"false_discovery_rate"}.}
-#'   \item{nominal}{the promised value: a confidence level, a test's level
-#'     or an average run length (for the e-detector, a lower bound).}
+#'     coordinates that did not change; for \code{\link{cpt_count_bound}()},
+#'     the share in which the bound is above the truth), \code{"run_length"},
+#'     \code{"early_alarm"} (the share of streams in control with an alarm by
+#'     observation \eqn{n}) or \code{"false_discovery_rate"}.}
+#'   \item{nominal}{the promised value: a confidence level, a test's level,
+#'     an average run length \eqn{b} (for the e-detector, a lower bound) or,
+#'     for an early alarm, the most allowed, \eqn{n / b}.}
 #'   \item{realised}{the measured value.}
 #'   \item{mcse}{its Monte Carlo standard error.}
 #'   \item{reps}{replicates that counted (for coverage, those that detected

@@ -39,7 +39,8 @@ that come next, and that a bare list of locations cannot answer:
 1. **How sure are we about *where*?** `cpt_confint()`, `nsp_wrapper()`.
 2. **Is the change real at all?** `cpt_test()`, and why the answer is
    harder than it looks.
-3. **How many changes are there?** `cpt_select()`.
+3. **How many changes are there?** `cpt_select()`, and
+   `cpt_count_bound()` for how many are certain.
 4. **What is driving this answer?** `cpt_influence()`,
    `cpt_sensitivity()`, `cpt_statistic()`.
 
@@ -82,6 +83,21 @@ ggplot(attr(ci, "profile"), aes(position, p_value)) +
   labs(x = "Candidate location", y = "Conformal p-value")
 ```
 
+What the permutations compare is the `score`. The default, `"mean"` for a
+change in mean, is the most precise when the noise is close to normal. One
+wild observation can stretch it a long way, and ranks cannot be stretched
+[@peng2026arc]. On Student t noise with two degrees of freedom, the ranks
+give a set a fraction of the size at the same guarantee:
+
+```{r confint-rank}
+set.seed(8)
+heavy <- c(rt(100, 2), rt(100, 2) + 2)
+heavy_fit <- as_ggcpt(100, heavy, method = "known date")
+rbind(cpt_confint(heavy_fit, method = "conformal", score = "mean", seed = 1),
+      cpt_confint(heavy_fit, method = "conformal", score = "rank", seed = 1)
+      )[, c("cp", "ci_lower", "ci_upper", "set_size")]
+```
+
 The bootstrap route remains for everything else:
 
 ```{r confint-bootstrap}
@@ -103,7 +119,9 @@ cpt_confint(sm)
 
 Those are SMUCE's *simultaneous* confidence sets, a different object from
 a bootstrap frequency band, which is exactly why the `source` column
-exists.
+exists. Their level is the engine's own: SMUCE's is `1 - alpha`, and its
+default `alpha = 0.5` is chosen for counting changes. Ask for
+`smuce_wrapper(x, alpha = 0.05)` to have 95% intervals.
 
 ## A changepoint that is an interval
 
@@ -130,11 +148,14 @@ what the result does **not** claim: NSP produces no point estimate, so the
 inferential object.
 
 The self-normalised and autoregressive variants keep the guarantee under
-heavy tails, heteroscedasticity and serial dependence:
+heavy tails, heteroscedasticity and serial dependence. The guarantee is
+paid for in power: in autoregressive noise with a coefficient of 0.6, a
+shift of 5 is found in most series and one of 3 in few.
 
 ```{r nsp-ar, eval = has_nsp}
+set.seed(2026)
 y_ar <- as.numeric(stats::arima.sim(list(ar = 0.6), 300)) +
-  rep(c(0, 3), each = 150)
+  rep(c(0, 5), each = 150)
 cpt_regions(nsp_wrapper(y_ar, variant = "ar", ord = 1, M = 200, seed = 1))
 ```
 
@@ -171,6 +192,26 @@ not a missing value.
 ```{r confint-nsp, eval = has_nsp}
 cpt_confint(fit, method = "nsp", level = 0.9, seed = 1)
 ```
+
+## Two tests with nothing to adjust for
+
+Two questions carry no selection, because neither uses a detected location.
+*Did the series change on a date known in advance?* is `cpt_test_at()`.
+*Did it change at all?* is `cpt_test_null()`. Correlated noise can still
+fool a test that assumes independence, so `cpt_test_null()` scales by the
+long-run standard deviation. `variance = "selfnorm"` avoids estimating one
+[@shao2010testing]. This series is correlated and does not change:
+
+```{r test-null}
+set.seed(8)
+drifting <- as.numeric(arima.sim(list(ar = 0.6), 300))
+vapply(c("segment", "longrun", "selfnorm"), function(v) {
+  suppressWarnings(cpt_test_null(drifting, variance = v)$p_value)
+}, numeric(1))
+```
+
+`"segment"`, the scale of independent noise, sees a change that is not
+there.
 
 # 3. How many changepoints?
 
@@ -210,6 +251,33 @@ A note on AIC: its $2k$ penalty does not grow with $n$, so it over-selects
 and will usually take every rung the ladder offers. It is available
 because people ask for it and because seeing the curve is instructive, not
 because it is a good default.
+
+## How many are certain?
+
+A criterion picks one number. `cpt_count_bound()` answers a different
+question: what is the *smallest* number of changes these data are
+compatible with, at 95% confidence? It uses ranks, so it needs no noise
+model, only independent observations between changes [@hore2026count].
+
+```{r count-bound}
+bound <- cpt_count_bound(fit)
+bound
+```
+
+```{r count-bound-plot, fig.height = 3, fig.alt = "P-value of every number of changes up to the bound, against the 5 per cent line"}
+autoplot(bound)
+```
+
+When a detector reports more than the bound, the rest are changes too small
+to be certain about, or no changes at all. On the heavy-tailed series below,
+which changes once in the middle, `pelt` takes outliers for changes. The
+bound does not:
+
+```{r count-bound-heavy}
+set.seed(6)
+outliers <- c(rt(150, 3), rt(150, 3) + 2)
+cpt_count_bound(cpt_detect(outliers, method = "pelt"))
+```
 
 # 4. What is driving the answer?
 

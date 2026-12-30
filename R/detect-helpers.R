@@ -21,12 +21,8 @@ formula_series <- function(formula, data, index_expr, caller) {
               "response alone), not a one-sided `~ x`.",
               class = "bad_argument")
   }
-  mf <- tryCatch(
-    stats::model.frame(formula, data = data, na.action = stats::na.pass),
-    error = function(e) {
-      cpt_abort("Could not evaluate the formula: ", conditionMessage(e),
-                class = "bad_argument", parent = e)
-    })
+  formula <- expand_dot(formula, data)
+  mf <- formula_model_frame(formula, data)
   y <- stats::model.response(mf)
   if (is.null(y)) {
     cpt_abort("The formula has no response.", class = "bad_argument")
@@ -52,18 +48,84 @@ formula_series <- function(formula, data, index_expr, caller) {
   # The variables the formula names, untransformed, for an engine that
   # refits the formula itself (segmented): the model frame holds `log(x)`
   # under that name, and a formula cannot be re-evaluated on it.
-  vars_data <- if (!is.null(data)) {
-    data
-  } else {
-    vars <- all.vars(formula)
-    as.data.frame(mget(vars, envir = environment(formula), inherits = TRUE))
-  }
+  vars_data <- data %||% row_variables(formula, NULL, nrow(mf))
   list(formula = formula, y = as.numeric(y), X = X, terms = tt,
        labels = labels, intercept_only = length(labels) == 0L,
+       offset = stats::model.offset(mf),
        has_intercept = attr(tt, "intercept") == 1L, response = resp_name,
        index = idx, vars_data = vars_data,
        index_label = if (!is.null(index_expr)) deparse(index_expr) else
          "Index")
+}
+
+# Internal: evaluate a formula, keeping the rows with gaps.
+#' @noRd
+formula_model_frame <- function(formula, data) {
+  tryCatch(
+    stats::model.frame(formula, data = data, na.action = stats::na.pass),
+    error = function(e) {
+      cpt_abort("Could not evaluate the formula: ", conditionMessage(e),
+                class = "bad_argument", parent = e)
+    })
+}
+
+# Internal: write out the `.` of a formula, the columns of `data` it does not
+# name. The engines and the segment models evaluate the formula again, on a
+# table with other columns: the segment models of `y ~ .` had the response
+# itself and the row number among their covariates.
+#' @noRd
+expand_dot <- function(formula, data) {
+  if (!"." %in% all.vars(formula) || !is.data.frame(data)) return(formula)
+  tt <- tryCatch(stats::terms(formula, data = data), error = function(e) NULL)
+  if (is.null(tt)) return(formula)
+  out <- stats::formula(tt)
+  environment(out) <- environment(formula)
+  out
+}
+
+# Internal: the variables a formula names, untransformed, that have a value
+# for each of `n` rows. The rest of what it names (the knots of a spline, a
+# constant) stays where the formula finds it: put in the same table it was
+# repeated to the table's length, and a spline with 3 knots had 120.
+#' @noRd
+row_variables <- function(formula, data, n, vars = all.vars(formula)) {
+  env <- environment(formula) %||% globalenv()
+  vals <- lapply(stats::setNames(vars, vars), function(v) {
+    val <- tryCatch(eval(as.name(v), data, env), error = function(e) NULL)
+    if (is.atomic(val) && NROW(val) == n) val
+  })
+  columns_to_frame(vals, n)
+}
+
+# Internal: a data frame from a named list, a matrix staying one variable.
+#' @noRd
+columns_to_frame <- function(vals, n) {
+  out <- data.frame(row.names = seq_len(n))
+  for (v in names(vals)) out[[v]] <- vals[[v]]
+  out
+}
+
+# Internal: an `offset()` is part of the mean with its coefficient held at
+# one. model.matrix() leaves it out, and it used to be dropped there: `y ~ 1
+# + offset(z)` ran on `y`, and every change in `z` was reported as a change
+# in `y`. For a Gaussian response it is subtracted; a cost for counts or
+# binary data would need it inside the likelihood, which no engine but
+# `segmented` (which fits the formula itself) takes.
+#' @noRd
+apply_offset <- function(spec, family, method) {
+  if (is.null(spec$offset)) return(spec)
+  if (!is.null(family) && !identical(family, "gaussian")) {
+    cpt_abort("The formula has an offset, and `", scalar_chr(method), "` ",
+              "cannot take one with `family = \"", scalar_chr(family),
+              "\"`: it belongs inside the likelihood. For counts with an ",
+              "exposure, detect on a covariate's relationship with method ",
+              "`segmented`, which fits the formula itself, or model the rate ",
+              "(`count / exposure ~ 1`).", class = "unsupported",
+              data = list(method = scalar_chr(method), requested = "offset",
+                          supported = "gaussian"))
+  }
+  spec$y <- spec$y - as.numeric(spec$offset)
+  spec
 }
 
 # ---- grouped and long data frames -----------------------------------------
@@ -192,17 +254,27 @@ split_grouped_frame <- function(x, groups, y_expr, index_expr, caller) {
     yv <- yv[!unkeyed]
     if (!is.null(index_col)) index_col <- index_col[!unkeyed]
   }
-  key_str <- do.call(paste, c(lapply(keys, as.character), sep = "/"))
-  ukeys <- unique(keys)
-  ukeys <- ukeys[do.call(order, unname(as.list(ukeys))), , drop = FALSE]
+  # Groups are matched on codes, one per key column. Matched on the pasted
+  # names, `("a/b", "c")` and `("a", "b/c")` were one series.
+  codes <- do.call(paste, lapply(keys, function(k) match(k, unique(k))))
+  first <- !duplicated(codes)
+  ukeys <- keys[first, , drop = FALSE]
+  ucodes <- codes[first]
+  o <- do.call(order, unname(as.list(ukeys)))
+  ukeys <- ukeys[o, , drop = FALSE]
+  ucodes <- ucodes[o]
   ustr <- do.call(paste, c(lapply(ukeys, as.character), sep = "/"))
-  series <- list()
-  idx_list <- list()
-  for (k in seq_along(ustr)) {
-    rows <- which(key_str == ustr[k])
-    if (!is.null(index_col)) rows <- rows[order(index_col[rows])]
-    series[[ustr[k]]] <- yv[rows]
-    if (!is.null(index_col)) idx_list[[ustr[k]]] <- index_col[rows]
+  ustr[!nzchar(ustr)] <- "(blank)"
+  ustr <- make.unique(ustr)
+  by_group <- lapply(ucodes, function(code) {
+    rows <- which(codes == code)
+    if (!is.null(index_col)) rows[order(index_col[rows])] else rows
+  })
+  series <- stats::setNames(lapply(by_group, function(rows) yv[rows]), ustr)
+  idx_list <- if (!is.null(index_col)) {
+    stats::setNames(lapply(by_group, function(rows) index_col[rows]), ustr)
+  } else {
+    list()
   }
   list(series = series, index = if (length(idx_list)) idx_list else NULL,
        keys = ukeys, index_name = index_name)
@@ -253,6 +325,31 @@ to_compact_positions <- function(p, keep) {
   vapply(p, function(v) sum(keep[seq_len(v)]), numeric(1))
 }
 
+# Internal: `within` windows on the series with its missing values removed.
+# A bound is moved inwards to the nearest observed position, so a reported
+# changepoint cannot leave the window it was asked for: moved outwards,
+# `within = c(100, 150)` with a gap at 90 to 110 reported 89.
+#' @noRd
+compact_windows <- function(windows, pos) {
+  lo <- vapply(windows[, "lo"], function(v) {
+    hit <- which(pos >= v)
+    if (length(hit)) hit[1] else NA_integer_
+  }, integer(1))
+  hi <- vapply(windows[, "hi"], function(v) {
+    hit <- which(pos <= v)
+    if (length(hit)) hit[length(hit)] else NA_integer_
+  }, integer(1))
+  hi <- pmin(hi, length(pos) - 1L)
+  ok <- !is.na(lo) & !is.na(hi) & lo <= hi
+  if (!any(ok)) {
+    cpt_abort("Every `within` window falls inside a gap: no observed value ",
+              "is left in it for a changepoint to be reported at.",
+              class = "bad_argument")
+  }
+  out <- cbind(lo = as.integer(lo), hi = as.integer(hi))
+  out[ok, , drop = FALSE]
+}
+
 # Internal: expand a result fitted on the compacted series back to the
 # original positions. Changepoints map to the last observed position of
 # their left segment, per-observation columns gain NA at the gaps, and the
@@ -278,8 +375,11 @@ restore_missing <- function(res, info) {
   cp <- res$changepoints
   if (nrow(cp)) {
     cp$cp <- map(cp$cp)
+    # Every column that holds a position, an online detector's alarm times
+    # included.
     for (col in intersect(c("ci_lower", "ci_upper", "region_start",
-                            "region_end"), names(cp))) {
+                            "region_end", "detection_time", "declared_at"),
+                          names(cp))) {
       cp[[col]] <- map(cp[[col]])
     }
     cp$cp_value <- value[cp$cp]
@@ -586,9 +686,9 @@ detect_fixed <- function(x, fixed, run_piece, min_len = 3) {
     # or than two minimum segments) is left unsearched rather than handed
     # to an engine that refuses it and takes the whole fit down with it.
     fit_i <- if (length(rows) < min_len) NULL else tryCatch(
-      run_piece(xi),
+      run_piece(xi, rows),
       ggchangepoint_short_series = function(e) NULL)
-    pieces[[i]] <- fit_i
+    pieces[i] <- list(fit_i)
     if (!is.null(fit_i) && nrow(fit_i$changepoints)) {
       cp_i <- fit_i$changepoints
       off <- bounds[i]
@@ -608,7 +708,102 @@ detect_fixed <- function(x, fixed, run_piece, min_len = 3) {
   cps <- cps[!duplicated(cps$cp) | cps$fixed, , drop = FALSE]
   cps <- cps[order(cps$cp, -cps$fixed), , drop = FALSE]
   cps <- cps[!duplicated(cps$cp), , drop = FALSE]
-  list(changepoints = cps, pieces = pieces)
+  list(changepoints = cps, pieces = pieces,
+       fitted = stack_fitted(pieces, bounds, x),
+       regions = stack_regions(pieces, bounds))
+}
+
+# Internal: the fitted signal and the regions of the stretches a `fixed`
+# fit was made of, put back together. The combined result used to be built
+# from the changepoints alone, so a `smuce` fit with one fixed changepoint
+# had no fitted signal and an `nsp` fit reported no regions. A stretch too
+# short to search is its own mean.
+#' @noRd
+stack_fitted <- function(pieces, bounds, x) {
+  has <- vapply(pieces, function(p) !is.null(p$data[["fitted"]]), logical(1))
+  if (!any(has)) return(NULL)
+  value <- if (is.matrix(x) || is.data.frame(x)) as.matrix(x)[, 1] else x
+  out <- rep(NA_real_, length(value))
+  for (i in seq_along(pieces)) {
+    rows <- (bounds[i] + 1L):bounds[i + 1L]
+    out[rows] <- if (has[i]) {
+      pieces[[i]]$data[["fitted"]]
+    } else {
+      mean(value[rows], na.rm = TRUE)
+    }
+  }
+  out
+}
+
+#' @noRd
+stack_regions <- function(pieces, bounds) {
+  rows <- lapply(seq_along(pieces), function(i) {
+    r <- pieces[[i]]$regions
+    if (is.null(r) || !nrow(r)) return(r)
+    for (col in intersect(c("start", "end"), names(r))) {
+      r[[col]] <- r[[col]] + bounds[i]
+    }
+    r
+  })
+  rows <- Filter(Negate(is.null), rows)
+  if (length(rows)) dplyr::bind_rows(rows) else NULL
+}
+
+# Internal: after changepoints were removed from a finished fit, bring the
+# rest of it in line. A significance region or anomalous window stays when a
+# surviving changepoint lies in it or at its edge. A fitted signal that was
+# a step function, or a broken line through the changepoints, is refitted on
+# the segments that are left; anything else (a posterior mean, an
+# autoregressive fit) describes the unconstrained segmentation and cannot be
+# recomputed here, so it is dropped rather than drawn next to changepoints
+# it does not have.
+#' @noRd
+refit_after_drop <- function(res, old_cps) {
+  cps <- res$changepoints$cp
+  if (identical(as.integer(cps), as.integer(old_cps))) return(res)
+  if (!is.null(res$regions) && nrow(res$regions)) {
+    keep <- vapply(seq_len(nrow(res$regions)), function(i) {
+      any(cps >= res$regions$start[i] - 1L & cps <= res$regions$end[i])
+    }, logical(1))
+    res$regions <- res$regions[keep, , drop = FALSE]
+  }
+  old <- res$data[["fitted"]]
+  if (is.null(old)) return(res)
+  y <- res$data$value
+  n <- length(y)
+  step_at <- function(k) {
+    seg <- findInterval(seq_len(n) - 1L, sort(k))
+    stats::ave(y, seg, FUN = function(v) mean(v, na.rm = TRUE))
+  }
+  tol <- 1e-6 * max(stats::sd(y, na.rm = TRUE), 1e-12, na.rm = TRUE)
+  line_at <- function(k) {
+    t <- seq_len(n)
+    X <- cbind(1, t, vapply(sort(k), function(v) pmax(t - v, 0), numeric(n)))
+    ok <- !is.na(y)
+    b <- stats::lm.fit(X[ok, , drop = FALSE], y[ok])$coefficients
+    b[is.na(b)] <- 0
+    as.numeric(X %*% b)
+  }
+  seg <- findInterval(seq_len(n) - 1L, sort(old_cps))
+  flat <- all(tapply(old, seg, function(v) {
+    v <- v[!is.na(v)]
+    !length(v) || diff(range(v)) <= tol
+  }))
+  new <- if (flat) {
+    step_at(cps)
+  } else if (identical(scalar_chr(res$change_in), "slope")) {
+    line_at(cps)
+  } else {
+    NULL
+  }
+  if (is.null(new)) {
+    res$data$fitted <- NULL
+    res$constraints$fitted_dropped <- TRUE
+  } else {
+    new[is.na(old)] <- NA_real_
+    res$data$fitted <- new
+  }
+  res
 }
 
 # Internal: keep only the changepoints inside a `within` window (and every
@@ -618,6 +813,7 @@ detect_fixed <- function(x, fixed, run_piece, min_len = 3) {
 #' @noRd
 apply_within <- function(res, windows) {
   cp <- res$changepoints
+  res$constraints$dropped_outside_within <- integer(0)
   if (!nrow(cp)) return(res)
   inside <- vapply(cp$cp, function(v) {
     any(v >= windows[, "lo"] & v <= windows[, "hi"])
@@ -626,7 +822,7 @@ apply_within <- function(res, windows) {
   res$constraints$dropped_outside_within <- cp$cp[!keep]
   res$changepoints <- cp[keep, , drop = FALSE]
   res$segments <- build_segments(res$data$value, res$changepoints$cp)
-  res
+  refit_after_drop(res, cp$cp)
 }
 
 # Internal: the noise standard deviation of a series, estimated from its
@@ -682,6 +878,11 @@ apply_min_effect <- function(res, min_effect) {
               data = list(method = scalar_chr(res$method),
                           requested = "min_effect", supported = "mean"))
   }
+  # Recorded whether or not it dropped anything: a fit that found nothing
+  # kept no trace of its `min_effect`, and every tool that re-runs the fit
+  # re-ran it without one.
+  res$constraints$min_effect <- min_effect
+  res$constraints$dropped_below_min_effect <- integer(0)
   cp <- res$changepoints
   if (!nrow(cp)) return(res)
   wide <- n_coordinates(res) > 1L
@@ -717,9 +918,8 @@ apply_min_effect <- function(res, min_effect) {
   }
   res$changepoints <- cp
   res$segments <- build_segments(res$data$value, cp$cp)
-  res$constraints$min_effect <- min_effect
   res$constraints$dropped_below_min_effect <- sort(removed)
-  res
+  refit_after_drop(res, c(cp$cp, removed))
 }
 
 # ---- a missing engine ---------------------------------------------------------
@@ -820,16 +1020,38 @@ warn_data_type <- function(x, family, method) {
   # made; the warning is for the call that never considered one.
   if (!is.null(family)) return(invisible(NULL))
   if (method %in% distribution_free_methods()) return(invisible(NULL))
-  v <- if (is.matrix(x) || is.data.frame(x)) as.numeric(as.matrix(x)[, 1]) else
-    as.numeric(x)
-  type <- detect_data_type(v)
-  if (type == "continuous") return(invisible(type))
-  fams <- methods_with_family(switch(type, binary = "binomial",
-                                     counts = "poisson", "binomial"))
-  cpt_warn("`x` looks like ", switch(type,
+  m <- if (is.matrix(x) || is.data.frame(x)) as.matrix(x) else
+    matrix(as.numeric(x), ncol = 1L)
+  # Every coordinate counts: a panel whose second column is binary was
+  # judged by its first.
+  types <- vapply(seq_len(ncol(m)), function(j) {
+    detect_data_type(as.numeric(m[, j]))
+  }, character(1))
+  odd <- which(types != "continuous")
+  if (!length(odd)) return(invisible("continuous"))
+  type <- types[odd[1]]
+  many <- ncol(m) > 1L
+  what <- switch(type,
     binary = "binary (0/1) data",
     counts = "counts whose variance tracks their mean",
-    proportion = "proportions on a coarse grid"),
+    proportion = "proportions on a coarse grid")
+  if (many) {
+    same <- odd[types[odd] == type]
+    cpt_warn("Coordinate", if (length(same) > 1) "s " else " ",
+             paste(utils::head(same, 5), collapse = ", "),
+             if (length(same) > 5) ", ..." else "", " of `x` look",
+             if (length(same) > 1) "" else "s", " like ", what, ", and `",
+             method, "` is fitting a Gaussian cost, which raises spurious ",
+             "changepoints on such data. No multivariate engine fits their ",
+             "distribution; `kernel` and `ecp` assume none.",
+             class = "data_type",
+             data = list(data_type = type, method = method,
+                         coordinates = same))
+    return(invisible(type))
+  }
+  fams <- methods_with_family(switch(type, binary = "binomial",
+                                     counts = "poisson", "binomial"))
+  cpt_warn("`x` looks like ", what,
     ", and `", method, "` is fitting a Gaussian cost. Measured on such ",
     "series, Gaussian costs raise many spurious changepoints (on binary ",
     "data some engines mark nearly every 0/1 transition). ",

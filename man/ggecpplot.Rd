@@ -27,8 +27,9 @@ multivariate).}
 the default.}
 
 \item{min_size}{Minimum number of observations between change points. By
-default is 2. This argument is only applied when \code{algorithm =
-"divisive"}.}
+default is 2. Only \code{algorithm = "divisive"} has one, so naming it
+(or \code{min_segment} in \code{\link{cpt_detect}()}) together with
+\code{"agglo"} is an error.}
 
 \item{...}{Extra arguments to pass on either from \code{e.divisive()} or
 \code{e.agglo()}.}
@@ -73,7 +74,7 @@ ggecpplot(c(rnorm(100,0,1),rnorm(100,10,1)))
 }
 \seealso{
 Other plotting: 
-\code{\link{ggcpt_compare_table}()},
+\code{\link{ggcpt_compare}()},
 \code{\link{ggcpt_eval}()},
 \code{\link{ggcpt_interactive}()},
 \code{\link{ggcptplot}()}

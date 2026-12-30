@@ -29,7 +29,9 @@ Turns a plain ground-truth changepoint set (the kind
 annotation can drive both the metric and the supervised machinery. Each
 true changepoint becomes a \code{"one_change"} region of width
 \code{2 * margin + 1}, and the stretches between them become
-\code{"no_change"} regions.
+\code{"no_change"} regions. Where two true changepoints are closer than
+that, their regions stop half way between them, so every changepoint is
+inside its own region and no other's.
 }
 \examples{
 as_cpt_labels(c(50, 120), n = 200)

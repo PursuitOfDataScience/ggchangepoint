@@ -34,7 +34,8 @@ half the window.}
 }
 \value{
 A \code{ggcpt_abruptness} tibble with one row per changepoint:
-  \code{cp}, \code{window_start}, \code{window_end}, \code{width} (the
+  \code{cp} (and \code{cp_index} when the fit has a time index),
+  \code{window_start}, \code{window_end}, \code{width} (the
   best ramp width, in observations), \code{width_lower} and
   \code{width_upper} (its interval), \code{centre} (the ramp's centre),
   \code{statistic} (the likelihood-ratio statistic against the step),
@@ -94,6 +95,7 @@ Other inference:
 \code{\link{cpt_attribute}()},
 \code{\link{cpt_attribute_event}()},
 \code{\link{cpt_confint_coverage}()},
+\code{\link{cpt_count_bound}()},
 \code{\link{cpt_effect}()},
 \code{\link{cpt_gof}()},
 \code{\link{cpt_k_weights}()},

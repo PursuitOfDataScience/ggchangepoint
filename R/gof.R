@@ -42,8 +42,9 @@ fit_residuals <- function(fit, values = NULL) {
 #' @param lag Ljung-Box lag. Defaults to \code{min(10, n / 5)} per segment.
 #' @return A \code{ggcpt_gof} tibble with one row per segment (per segment
 #'   and coordinate for a multivariate fit): \code{seg_id}, \code{start},
-#'   \code{end}, \code{n}, \code{mean}, \code{sd}, \code{acf1} (lag-1
-#'   autocorrelation of the residuals), \code{ljung_box_p},
+#'   \code{end}, \code{n}, \code{mean}, \code{sd} (of the residuals, so
+#'   that a segment's own slope is not counted as spread), \code{acf1}
+#'   (lag-1 autocorrelation of the residuals), \code{ljung_box_p},
 #'   \code{shapiro_p}, and \code{too_short} (fewer than 12 observations,
 #'   where the tests are left \code{NA}). The whole-series Ljung-Box result
 #'   is attached as the \code{"overall"} attribute, and \code{print()}
@@ -88,8 +89,7 @@ cpt_gof <- function(fit, lag = NULL) {
       tibble::tibble(seg_id = d$seg_id[1], start = min(d$index),
                      end = max(d$index), n = nrow(d),
                      mean = mean(d$value, na.rm = TRUE),
-                     sd = if (m > 1) stats::sd(d$value, na.rm = TRUE) else
-                       NA_real_,
+                     sd = if (m > 1) stats::sd(res) else NA_real_,
                      acf1 = acf1, ljung_box_p = lb, shapiro_p = sw,
                      too_short = short)
     })
@@ -114,7 +114,7 @@ print.ggcpt_gof <- function(x, ...) {
       nrow(x), " segment rows)\n", sep = "")
   ov <- attr(x, "overall")
   if (!is.null(ov)) {
-    cat("Whole series: Ljung-Box p = ", format(signif(ov$p_value, 2)),
+    cat("Whole series: Ljung-Box ", p_text(ov$p_value),
         " at lag ", ov$lag, ", lag-1 autocorrelation ",
         format(round(ov$acf1, 2)), "\n", sep = "")
   }
@@ -150,14 +150,27 @@ tidy.ggcpt_gof <- function(x, ...) {
 
 # Internal: the four-panel diagnostics display.
 #' @noRd
-autoplot_diagnostics <- function(object, max_lag = 10) {
+autoplot_diagnostics <- function(object, max_lag = 10, coordinate = NULL) {
+  shown <- NULL
+  if (n_coordinates(object) > 1L) {
+    cols <- setdiff(names(object$data_wide), c("index", "index_value"))
+    shown <- if (is.null(coordinate)) cols[1L] else coordinate
+    object <- one_coordinate(object, shown, "autoplot(type = \"diagnostics\")")
+    if (is.numeric(shown)) shown <- cols[shown]
+    shown <- paste0("Coordinate `", shown, "`, 1 of ", length(cols))
+  } else if (!is.null(coordinate)) {
+    object <- one_coordinate(object, coordinate,
+                             "autoplot(type = \"diagnostics\")")
+  }
   r <- fit_residuals(object)
+  axis <- one_time_panel(plot_index(object),
+                         counts = c(max_lag, nrow(object$segments)))
   r$segment <- factor(r$seg_id)
   cps <- object$changepoints$cp
   panels <- c("Residuals", "Residual autocorrelation", "Normal Q-Q",
               "Spread by segment")
   lvl <- function(p) factor(p, levels = panels)
-  res_d <- data.frame(x = r$index, y = r$resid, panel = lvl(panels[1]))
+  res_d <- data.frame(x = axis$x, y = r$resid, panel = lvl(panels[1]))
   acf_d <- do.call(rbind, lapply(split(r, r$seg_id), function(d) {
     res <- d$resid[is.finite(d$resid)]
     if (length(res) < 4L || stats::sd(res) == 0) return(NULL)
@@ -177,7 +190,9 @@ autoplot_diagnostics <- function(object, max_lag = 10) {
   }))
   sd_d <- do.call(rbind, lapply(split(r, r$seg_id), function(d) {
     data.frame(x = d$seg_id[1],
-               y = if (nrow(d) > 1) stats::sd(d$value, na.rm = TRUE) else NA,
+               y = if (sum(is.finite(d$resid)) > 1) {
+                 stats::sd(d$resid[is.finite(d$resid)])
+               } else NA_real_,
                segment = factor(d$seg_id[1], levels = levels(r$segment)),
                panel = lvl(panels[4]))
   }))
@@ -190,16 +205,17 @@ autoplot_diagnostics <- function(object, max_lag = 10) {
     ggplot2::geom_hline(data = data.frame(y = 0, panel = lvl(panels[1:2])),
                         ggplot2::aes(yintercept = y), colour = "grey60") +
     ggplot2::geom_line(data = res_d, ggplot2::aes(x = x, y = y),
-                       colour = "grey40") +
+                       colour = "grey40", na.rm = TRUE) +
     ggplot2::facet_wrap(~panel, scales = "free") +
+    axis$scale +
     ggplot2::labs(x = NULL, y = NULL,
                   title = paste0("Diagnostics (", scalar_chr(object$method),
                                  ")"),
-                  colour = "Segment") +
+                  subtitle = shown, colour = "Segment") +
     theme_ggcpt()
   if (length(cps)) {
     p <- p + ggplot2::geom_vline(
-      data = data.frame(x = cps, panel = lvl(panels[1])),
+      data = data.frame(x = axis$x[cps], panel = lvl(panels[1])),
       ggplot2::aes(xintercept = x), colour = "blue", linewidth = 0.4)
   }
   if (!is.null(band)) {
@@ -225,9 +241,9 @@ autoplot_diagnostics <- function(object, max_lag = 10) {
   p + ggplot2::geom_segment(data = sd_d, ggplot2::aes(x = x, xend = x,
                                                       y = 0, yend = y,
                                                       colour = segment),
-                            show.legend = FALSE) +
+                            show.legend = FALSE, na.rm = TRUE) +
     ggplot2::geom_point(data = sd_d, ggplot2::aes(x = x, y = y,
                                                   colour = segment),
-                        size = 2, show.legend = FALSE) +
+                        size = 2, show.legend = FALSE, na.rm = TRUE) +
     scale_colour_cpt()
 }

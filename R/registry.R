@@ -62,6 +62,13 @@
 #   scale_space   has a bandwidth/scale parameter worth sweeping
 #' @noRd
 builtin_registry_core <- function() {
+  cached("builtin_registry_core", build_registry_core())
+}
+
+# Internal: the table itself. Every fit looks its method up, so the table is
+# built once per session (it takes longer than most detectors do).
+#' @noRd
+build_registry_core <- function() {
   reg <- tibble::tribble(
     ~method,       ~change_in,                            ~engine,              ~supports,                 ~wrapper,               ~multivariate, ~univariate, ~online, ~ci,   ~fitted, ~posterior, ~statistic, ~path, ~scale_space,
     "pelt",        "mean, var, meanvar",                  "changepoint",        "mean,var,meanvar",       "cpt_wrapper",          FALSE, TRUE,  FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE,
@@ -75,7 +82,7 @@ builtin_registry_core <- function() {
     "wbs2",        "mean",                                "breakfast",          "mean",                   "wbs2_wrapper",         FALSE, TRUE,  FALSE, FALSE, FALSE, FALSE, FALSE, TRUE,  FALSE,
     "not",         "mean, var, meanvar, slope",           "not",                "mean,var,meanvar,slope", "not_wrapper",          FALSE, TRUE,  FALSE, FALSE, FALSE, FALSE, TRUE,  TRUE,  FALSE,
     "mosum",       "mean",                                "mosum",              "mean",                   "mosum_wrapper",        FALSE, TRUE,  FALSE, FALSE, FALSE, FALSE, TRUE,  FALSE, TRUE,
-    "idetect",     "mean",                                "IDetect",            "mean",                   "idetect_wrapper",      FALSE, TRUE,  FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE,
+    "idetect",     "mean, slope",                         "IDetect",            "mean,slope",             "idetect_wrapper",      FALSE, TRUE,  FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE,
     "tguh",        "mean",                                "breakfast",          "mean",                   "tguh_wrapper",         FALSE, TRUE,  FALSE, FALSE, FALSE, FALSE, FALSE, TRUE,  FALSE,
     "smuce",       "mean (with CIs)",                     "stepR",              "mean",                   "smuce_wrapper",        FALSE, TRUE,  FALSE, TRUE,  TRUE,  FALSE, FALSE, FALSE, FALSE,
     "hsmuce",      "mean (heteroskedastic, with CIs)",    "stepR",              "mean",                   "smuce_wrapper",        FALSE, TRUE,  FALSE, TRUE,  TRUE,  FALSE, FALSE, FALSE, FALSE,
@@ -121,8 +128,15 @@ builtin_registry_core <- function() {
     "capa",        "mean, meanvar (epidemic: anomalous windows)", "anomaly",    "mean,meanvar",           "capa_wrapper",         TRUE,  TRUE,  FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE,
 
     # ---- 0.8.0 -------------------------------------------------------------
-    "gfpop",       "mean (graph-constrained, robust)",    "gfpop",              "mean",                   "gfpop_wrapper",        FALSE, TRUE,  FALSE, FALSE, TRUE,  FALSE, FALSE, FALSE, FALSE,
-    "ga",          "mean (AR errors, genetic search)",    "changepointGA",      "mean",                   "ga_wrapper",           FALSE, TRUE,  FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE
+    "gfpop",       "mean, var (graph-constrained, robust)", "gfpop",            "mean,var",               "gfpop_wrapper",        FALSE, TRUE,  FALSE, FALSE, TRUE,  FALSE, FALSE, FALSE, FALSE,
+    "ga",          "mean (AR errors, genetic search)",    "changepointGA",      "mean",                   "ga_wrapper",           FALSE, TRUE,  FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE,
+
+    # ---- 0.9.0 -------------------------------------------------------------
+    # `kernel` is implemented here rather than wrapped, so its engine is this
+    # package.
+    "wcm",         "mean (AR noise, WBS2 candidates)",    "breakfast",          "mean",                   "wcm_wrapper",          FALSE, TRUE,  FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE,
+    "kernel",      "distribution (anything with a distance)", "ggchangepoint",  "distribution",           "kernel_wrapper",       TRUE,  TRUE,  FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE,
+    "sbs",         "mean, covariance (high-dimensional)", "hdbinseg",           "mean,covariance",        "sbs_wrapper",          TRUE,  FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE
   )
   # `supports` is stored as a comma-separated string so the table stays a
   # plain, printable, diffable tibble; a tribble list-column would deparse
@@ -180,8 +194,11 @@ builtin_registry <- function() {
 derived_args_for <- function(method, change_in, pen_val) {
   switch(method,
     fpop      = list(penalty = pen_val),
-    gfpop     = list(penalty = pen_val),
+    gfpop     = list(penalty = pen_val,
+                     family = if (identical(change_in, "var")) "variance"),
     not       = list(contrast = not_contrast_for(change_in)),
+    idetect   = list(contrast = if (identical(change_in, "slope")) "slope" else
+      "mean"),
     hsmuce    = list(family = "hsmuce"),
     cpop      = list(penalty = pen_val),
     cpm       = list(cpm_type = cpm_type_for(change_in)),
@@ -228,8 +245,65 @@ derived_args_for <- function(method, change_in, pen_val) {
                      } else {
                        "mean"
                      }),
+    sbs       = list(change_in = if (identical(change_in, "covariance")) {
+                       "covariance"
+                     } else {
+                       "mean"
+                     }),
     list()
   )
+}
+
+# Internal: the methods `penalty =` reaches. Every other one is tuned by
+# something else, and an explicit penalty used to vanish on the way to it:
+# `cpt_detect(x, "wbs", penalty = 50)` and `penalty = 1` were the same call.
+#' @noRd
+penalty_methods <- function() {
+  c("pelt", "binseg", "segneigh", "amoc", "np", "fpop", "gfpop", "cpop",
+    "decafs", "fastcpd", "geomcp", "kernel")
+}
+
+# Internal: for the rest, the argument that decides how readily the method
+# reports a changepoint, as it is written in a cpt_detect() call. A method
+# missing here has no such argument.
+#' @noRd
+tuning_args <- function() {
+  c(ecp = "sig.lvl", wbs = "threshold", mosum = "alpha",
+    idetect = "th.cons", smuce = "alpha", hsmuce = "alpha",
+    bcp = "prob_threshold", bocpd = "hazard", beast = "prob_threshold",
+    cpm = "arl0", kcp = "alpha", npmojo = "alpha", sn = "confidence",
+    inspect = "threshold", ocd = "patience", strucchange = "breaks",
+    segmented = "npsi", envcpt = "criterion", nsp = "alpha",
+    mcp = "n_changepoints", esac = "threshold_d",
+    pilliat = "threshold_d_const", hdcov = "alpha", network = "alpha",
+    var = "gamma_set", hdreg = "gamma_set", fmean = "alpha", fcov = "alpha",
+    fabisearch = "alpha", wbsts = "cstar", bfast = "h", pettitt = "alpha",
+    buishand = "alpha", snht = "alpha", taylor = "min_conf",
+    binsegrcpp = "n_segments", capa = "beta", wcm = "pen", sbs = "alpha")
+}
+
+# Internal: say so when `penalty =` was given and the method has no use for
+# it. "MBIC" is cpt_detect()'s own default, so spelling it out is no request.
+#' @noRd
+warn_penalty_ignored <- function(method, penalty) {
+  known <- builtin_registry()$method
+  hit <- pmatch(scalar_chr(method), known)
+  if (!is.null(registry_get(scalar_chr(method))) || is.na(hit) ||
+      identical(penalty, "MBIC") || known[hit] %in% penalty_methods()) {
+    return(invisible(FALSE))
+  }
+  method <- known[hit]
+  own <- unname(tuning_args()[method])
+  cpt_warn("`penalty` does not reach `", method, "`, so it is ignored. ",
+           if (is.na(own)) {
+             "This method has no setting that plays its part. "
+           } else {
+             paste0("Its own setting is `", own, "`. ")
+           }, "Methods that take a penalty: ",
+           paste(penalty_methods(), collapse = ", "), ".",
+           class = "penalty_ignored",
+           data = list(method = method, argument = own))
+  invisible(TRUE)
 }
 
 # ---------------------------------------------------------------------------

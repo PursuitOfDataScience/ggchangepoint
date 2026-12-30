@@ -14,6 +14,7 @@ cpt_batch(
   index = NULL,
   seed = NULL,
   keep_fit = TRUE,
+  on_error = c("stop", "record"),
   ...
 )
 
@@ -25,7 +26,9 @@ cpt_batch(
 }
 \arguments{
 \item{x}{For \code{cpt_batch()}, a numeric matrix or data frame (columns
-are series) or a list of numeric vectors; for the \code{print()} and
+are series) or a list of numeric vectors. Series that bring their own
+time stamps (\code{ts}, \code{xts}, \code{zoo}, \code{tsibble}) keep
+them, as in \code{\link{cpt_detect}()}. For the \code{print()} and
 \code{tidy()} methods, a \code{ggcpt_batch} object.}
 
 \item{method}{Detection method, passed to \code{\link{cpt_detect}()}.}
@@ -37,8 +40,9 @@ are series) or a list of numeric vectors; for the \code{print()} and
 vector of dates, say), or a named list of one index per series. A list
 has to cover every series, with indices of one type, because
 \code{tidy()} and \code{autoplot()} stack them into one table and one
-axis. Carried onto each result and used by \code{tidy()} and \code{autoplot()}, so a
-faceted plot of fifty series shows dates rather than positions.}
+axis. Carried onto each result and used by \code{tidy()} and
+\code{autoplot()}, so a faceted plot of fifty series shows dates rather
+than positions. Replaces the time stamps the series bring themselves.}
 
 \item{seed}{Optional seed for reproducible parallel execution (passed to
 \code{future.apply::future_lapply()} as \code{future.seed}; applied via
@@ -55,9 +59,18 @@ single 2000-point series costs about 135 MB, and \code{bfast} and
 \code{bocpd} are in the tens of MB, and a panel multiplies that by the
 number of series. Everything else on the object, including
 \code{tidy()} and \code{autoplot()}, is unaffected; only accessors
-that read \code{$fit} (\code{cpt_statistic()},
-\code{ggcpt_posterior()}, \code{cpt_confint(engine = \"native\")})
-need it.}
+that read \code{$fit} (\code{\link{cpt_statistic}()},
+\code{\link{ggcpt_posterior}()},
+\code{\link{cpt_confint}(type = "native")}) need it.}
+
+\item{on_error}{What to do about a series that cannot be segmented (too
+short for the method, missing values without \code{na_action}, an engine
+that fails on it): \code{"stop"} (the default) ends the run and names
+the series; \code{"record"} keeps its row, with \code{NA} for the
+number of changepoints and the message in an \code{error} column, and
+carries on. A member that is not a numeric series, and a request that
+could not work for any series (an unknown method, an engine that is not
+installed, a change type the method does not offer), stop either way.}
 
 \item{...}{Additional arguments passed to every \code{cpt_detect()} call.}
 
@@ -67,10 +80,14 @@ need it.}
 A \code{ggcpt_batch} object: a tibble with one row per series and
   columns \code{series}, \code{n_changepoints}, \code{changepoints} (a
   list-column of tidy tibbles), and \code{result} (a list-column of
-  \code{ggcpt} objects). Methods: \code{print()}, \code{tidy()} (one row
-  per changepoint across all series, with columns \code{series},
-  \code{cp} and \code{cp_value}), and \code{autoplot()} (faceted
-  small-multiples with each series' changepoints).
+  \code{ggcpt} objects), plus \code{error} under \code{on_error =
+  "record"} (\code{NA} for a series that was segmented; one that was not
+  has \code{NULL} for its \code{result}). Methods: \code{print()},
+  \code{tidy()} (one row per changepoint across all series, with columns
+  \code{series}, \code{cp} and \code{cp_value}, and \code{cp_index} when
+  the series carry a time index), and \code{autoplot()} (faceted
+  small-multiples with each series' changepoints; a series that was not
+  segmented is named in the caption instead of drawn).
 }
 \description{
 Runs one detector over every series in a collection: the panel-data loop
@@ -86,4 +103,7 @@ batch <- cpt_batch(X, method = "pelt")
 batch
 tidy(batch)
 ggplot2::autoplot(batch)
+
+# One bad series need not cost the other 99
+cpt_batch(list(a = X[, "a"], b = c(1, 2)), on_error = "record")
 }

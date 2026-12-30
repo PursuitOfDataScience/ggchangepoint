@@ -50,8 +50,9 @@
 #'     \item{\code{"none"}}{every series on its own, as
 #'       \code{\link{cpt_batch}()} does; changepoints of different series
 #'       within \code{tolerance} of each other are then reported together
-#'       as aligned events. Nothing is pooled and nothing is tested, and
-#'       series may differ in length.}
+#'       as aligned events, each with the probability that chance alone
+#'       lines up as many (see the section on aligned events). Nothing is
+#'       pooled, and series may differ in length.}
 #'   }
 #' @param alpha Error level of the support tests. Defaults to \code{0.05}.
 #' @param control How the support tests of one common changepoint are
@@ -72,16 +73,16 @@
 #'   still be one event. Under pooling \code{"partial"} and \code{"common"},
 #'   a series whose support test cannot be located by the other series is
 #'   located within this distance of the common changepoint (see the
-#'   section on support); under \code{"none"}, changepoints of different
-#'   series this close are one aligned event (a chain of them, each within
-#'   \code{tolerance} of the next, is one event). Defaults to 5, the margin
-#'   \code{\link{cpt_metrics}()} and \code{\link{cpt_consensus}()} use.
+#'   section on support); under \code{"none"}, it is the widest an aligned
+#'   event can be. Defaults to 5, the margin \code{\link{cpt_metrics}()} and
+#'   \code{\link{cpt_consensus}()} use.
 #' @param y,index,group For a long \code{x}: the value column, the time
 #'   column and the column(s) identifying each series, as bare names or
 #'   strings, as in \code{\link{cpt_detect}()}. For a wide \code{x},
 #'   \code{index} is a time index shared by every series (a vector of
 #'   dates, say), and \code{y} and \code{group} do not apply.
 #' @param seed Optional seed, scoped to the call, for the series' own fits
+#'   and for the random shifts
 #'   (passed to \pkg{future.apply} as \code{future.seed} under a parallel
 #'   \code{future::plan()}, as in \code{\link{cpt_batch}()}).
 #' @param keep_fit Keep each engine's raw fit on the series' results?
@@ -89,6 +90,9 @@
 #'   keeps by the number of series.
 #' @param ... Passed to every series' own \code{\link{cpt_detect}()} call
 #'   (\code{penalty}, \code{family}, ...).
+#' @param n_shift Under pooling \code{"none"}, how many times the series'
+#'   changepoints are shifted at random for the p-values of the aligned
+#'   events. Defaults to 999.
 #' @param object A \code{ggcpt_panel} object, for \code{autoplot()}.
 #' @param type For \code{autoplot()}: \code{"raster"} (default; every series
 #'   as a row of colour, the common changepoints ruled across the panel
@@ -147,6 +151,24 @@
 #' contradiction: it is the case pooling exists for, a shift the panel
 #' shows and no single member can certify.
 #'
+#' @section Aligned events:
+#' With enough series, some of their changepoints fall close together
+#' whether or not anything happened to all of them: of 40 series with one
+#' changepoint each, at a place of its own among 200, two or more usually
+#' lie within five observations of each other. So under pooling
+#' \code{"none"} every event carries a \code{p_value}: the probability that
+#' any stretch of \code{tolerance} observations would hold the
+#' changepoints of as many series if each series had changed at times
+#' unrelated to the others'. It is found by shifting every series'
+#' changepoints around the series by a random amount of its own, which
+#' keeps their number and spacing, and recording the most series any one
+#' stretch then holds. Because that maximum is over the whole panel, the
+#' p-values need no further adjustment for the number of events.
+#'
+#' Series that bring time stamps of their own are compared by date: an
+#' event's \code{cp} is then a position among all the time stamps in the
+#' panel, sorted, and \code{cp_index} is its date.
+#'
 #' @section Assumptions:
 #' The series are taken to be independent of each other given their
 #' changes. A shock that moves every series at once without being a change
@@ -163,7 +185,8 @@
 #'     series' names), \code{statistic} (the pooled gain of the split, on
 #'     the score scale) and \code{source} (\code{"pooled"}, or
 #'     \code{"aligned"} under pooling \code{"none"}, where \code{statistic}
-#'     is \code{NA}).}
+#'     is \code{NA} and \code{p_value} says how likely chance is to line up
+#'     as many series).}
 #'   \item{\code{support}}{one row per common changepoint and series:
 #'     \code{cp}, \code{series}, \code{location} (where that series was
 #'     tested), \code{statistic} (the Wilcoxon z), \code{p_value},
@@ -223,7 +246,7 @@ cpt_panel <- function(x, method = "pelt",
                       change_in = "mean", common_penalty = NULL,
                       min_segment = NULL, tolerance = 5,
                       y = NULL, index = NULL, group = NULL,
-                      seed = NULL, keep_fit = FALSE, ...) {
+                      seed = NULL, keep_fit = FALSE, ..., n_shift = 999) {
   user_call <- match.call()
   y_expr <- substitute(y)
   index_expr <- substitute(index)
@@ -234,6 +257,7 @@ cpt_panel <- function(x, method = "pelt",
   validate_scalar(alpha, "alpha", min = 0, max = 1, min_open = TRUE,
                   max_open = TRUE)
   validate_scalar(tolerance, "tolerance", min = 0)
+  validate_scalar(n_shift, "n_shift", min = 1)
   validate_flag(keep_fit, "keep_fit")
   if (!is.null(min_segment)) validate_scalar(min_segment, "min_segment", min = 1)
   if (!is.null(common_penalty)) {
@@ -269,12 +293,12 @@ cpt_panel <- function(x, method = "pelt",
                        index
                      })
   series <- inp$series
-  idx <- inp$index
+  idx <- same_stamps(inp$index)
   nms <- names(series)
   ns <- lengths(series)
   m <- as.integer(min_segment %||% 2L)
 
-  common <- panel_empty_common(!is.null(idx))
+  common <- panel_empty_common(idx)
   support <- NULL
   beta <- NA_real_
   n_common <- NA_integer_
@@ -309,7 +333,8 @@ cpt_panel <- function(x, method = "pelt",
         support$series[support$cp == cp & support$supported %in% TRUE]
       }),
       statistic = gains,
-      source = rep("pooled", length(cps))
+      source = rep("pooled", length(cps)),
+      p_value = rep(NA_real_, length(cps))
     )
     common$share <- common$n_support / length(series)
     if (!is.null(al$index)) {
@@ -336,25 +361,21 @@ cpt_panel <- function(x, method = "pelt",
 
   series_tab <- panel_series_table(pooling, fits, common, support, nms)
   if (pooling == "none") {
-    al <- panel_align_events(series_tab, tolerance, nms)
+    local_seed(seed)
+    al <- panel_align_events(series_tab, panel_grid(idx), ns, tolerance, nms,
+                             n_shift)
     common <- al$common
     series_tab <- al$series
-    if (!is.null(idx) && nrow(common)) {
-      # An aligned event sits at the median of its members, a position; it
-      # takes the time of that position in the first member's index.
-      first <- vapply(common$support, function(s) s[1], character(1))
-      common <- tibble::add_column(
-        common, cp_index = do.call(c, lapply(seq_len(nrow(common)), function(k) {
-          idx[[first[k]]][common$cp[k]]
-        })), .after = "cp")
-    }
   }
-  if (!is.null(idx) && nrow(series_tab)) {
-    series_tab <- tibble::add_column(
-      series_tab, cp_index = do.call(c, lapply(seq_len(nrow(series_tab)),
-                                               function(r) {
+  if (!is.null(idx)) {
+    at <- if (nrow(series_tab)) {
+      do.call(c, lapply(seq_len(nrow(series_tab)), function(r) {
         idx[[series_tab$series[r]]][series_tab$cp[r]]
-      })), .after = "cp")
+      }))
+    } else {
+      idx[[1L]][0L]
+    }
+    series_tab <- tibble::add_column(series_tab, cp_index = at, .after = "cp")
   }
 
   structure(list(
@@ -422,10 +443,40 @@ panel_input <- function(x, y_expr, index_expr, group_expr, caller,
     }
     idx <- stats::setNames(rep(list(index_value), length(series)),
                            names(series))
+  } else if (!is.null(source <- batch_sources(series))) {
+    # Series that bring their own time stamps (a list of `ts`) keep them.
+    idx <- stats::setNames(lapply(source, function(s) {
+      as_cpt_series(s, check_regular = FALSE)$index
+    }), names(series))
   }
+  attr(series, "source") <- NULL
   list(series = series, index = idx, keys = NULL,
        index_label = if (!is.null(index_expr)) deparse(index_expr) else
          "Index")
+}
+
+# Internal: the series' time indices with one value for one time. Two `ts`
+# put the same month a rounding error apart (2010 + 1/12 and 2000 + 121/12):
+# taken as two times, it stretched the axis the events are measured on by up
+# to a half, and pooling refused the series as differently dated. Stamps
+# closer than a millionth of the usual step are one.
+#' @noRd
+same_stamps <- function(idx) {
+  if (is.null(idx) || all(vapply(idx[-1L], identical, logical(1), idx[[1L]]))) {
+    return(idx)
+  }
+  stamps <- unique(do.call(c, unname(idx)))
+  if (is.character(stamps) || is.factor(stamps)) return(idx)
+  num <- lapply(idx, as.numeric)
+  steps <- unlist(lapply(num, function(v) stats::median(abs(diff(v)))))
+  steps <- steps[is.finite(steps)]
+  if (!length(steps)) return(idx)
+  same <- 1e-6 * min(steps)
+  stamps <- sort(stamps)
+  first <- c(TRUE, diff(as.numeric(stamps)) > same)
+  if (all(first)) return(idx)
+  stamps <- stamps[first]
+  lapply(num, function(v) stamps[findInterval(v + same, as.numeric(stamps))])
 }
 
 # Internal: pooling needs the series on one grid. Returns the shared index
@@ -771,48 +822,141 @@ panel_series_table <- function(pooling, fits, common, support, nms) {
   dplyr::bind_rows(empty, dplyr::bind_rows(rows))
 }
 
-# Internal: under pooling "none", chains of changepoints from different
-# series, each within `tolerance` of the next, become aligned events when
-# two or more series take part.
+# Internal: the time axis the series are compared on: `stamps`, every time
+# stamp in the panel in order, and `at`, where each series' observations
+# fall among them. NULL stamps when the series have none, and then position
+# is all there is. Two shops that opened five years apart did not change
+# together because both changed at their 60th observation.
 #' @noRd
-panel_align_events <- function(tab, tolerance, nms) {
-  common <- panel_empty_common(FALSE)
+panel_grid <- function(idx) {
+  if (is.null(idx)) return(list(stamps = NULL, at = NULL))
+  stamps <- sort(unique(do.call(c, unname(idx))))
+  list(stamps = stamps, at = lapply(idx, match, table = stamps))
+}
+
+# Internal: under pooling "none", the changepoints of two or more series
+# within `tolerance` of each other become aligned events, each with the
+# probability that chance lines up as many.
+#' @noRd
+panel_align_events <- function(tab, grid, ns, tolerance, nms, n_shift) {
+  common <- panel_empty_common(if (is.null(grid$stamps)) NULL else
+    list(grid$stamps))
+  tab$type <- rep("own", nrow(tab))
+  tab$common_id <- rep(NA_integer_, nrow(tab))
   if (!nrow(tab)) return(list(common = common, series = tab))
-  tab <- tab[order(tab$cp, tab$series), , drop = FALSE]
-  chain <- cumsum(c(TRUE, diff(tab$cp) > tolerance))
-  members <- split(seq_len(nrow(tab)), chain)
-  shared <- members[vapply(members, function(r) {
-    length(unique(tab$series[r])) >= 2L
-  }, logical(1))]
-  tab$type <- "own"
-  tab$common_id <- NA_integer_
-  if (length(shared)) {
+  who <- match(tab$series, nms)
+  on_grid <- function(who, cp) {
+    if (is.null(grid$at)) return(cp)
+    starts <- c(0L, cumsum(lengths(grid$at)))
+    unlist(grid$at, use.names = FALSE)[starts[who] + cp]
+  }
+  at <- on_grid(who, tab$cp)
+  events <- panel_events(at, who, tolerance)
+  if (length(events)) {
+    size <- vapply(events, function(r) length(unique(who[r])), integer(1))
+    chance <- panel_chance(tab$cp, who, ns, on_grid, tolerance, n_shift)
+    mid <- vapply(events, function(r) {
+      as.integer(round(stats::median(at[r])))
+    }, integer(1))
     common <- tibble::tibble(
-      cp = vapply(shared, function(r) {
-        as.integer(round(stats::median(tab$cp[r])))
-      }, integer(1), USE.NAMES = FALSE),
-      n_support = vapply(shared, function(r) length(unique(tab$series[r])),
-                         integer(1), USE.NAMES = FALSE),
-      share = NA_real_,
-      support = unname(lapply(shared, function(r) unique(tab$series[r]))),
-      statistic = NA_real_,
-      source = "aligned")
-    common$share <- common$n_support / length(nms)
-    for (k in seq_along(shared)) {
-      tab$type[shared[[k]]] <- "common"
-      tab$common_id[shared[[k]]] <- k
+      cp = mid, n_support = size, share = size / length(nms),
+      support = lapply(events, function(r) nms[sort(unique(who[r]))]),
+      statistic = NA_real_, source = "aligned",
+      p_value = vapply(size, function(k) {
+        (1 + sum(chance >= k)) / (n_shift + 1)
+      }, numeric(1)))
+    if (!is.null(grid$stamps)) {
+      common <- tibble::add_column(common, cp_index = grid$stamps[mid],
+                                   .after = "cp")
+    }
+    for (k in seq_along(events)) {
+      tab$type[events[[k]]] <- "common"
+      tab$common_id[events[[k]]] <- k
     }
   }
-  tab <- tab[order(match(tab$series, nms), tab$cp), , drop = FALSE]
+  tab <- tab[order(who, tab$cp), , drop = FALSE]
   list(common = common, series = tab)
 }
 
-# Internal: a zero-row common table.
+# Internal: the events among changepoints at positions `at` of series `who`:
+# a list of row numbers, in time order. The stretch of `tolerance` positions
+# that holds the most series is the first event, its changepoints are set
+# aside, and so on until no stretch holds two.
+#
+# They used to be chains, each changepoint within `tolerance` of the next,
+# and a chain has no limit: 40 unrelated changepoints among 200 positions
+# made events up to 20 wide, reported as being "within 5".
 #' @noRd
-panel_empty_common <- function(with_index) {
-  tibble::tibble(cp = integer(), n_support = integer(), share = numeric(),
-                 support = list(), statistic = numeric(),
-                 source = character())
+panel_events <- function(at, who, tolerance) {
+  ord <- order(at, who)
+  # Nothing reaches across a gap wider than `tolerance`, and nothing left
+  # over reaches across an event once it is taken out, so every piece is
+  # searched on its own.
+  todo <- unname(split(ord, cumsum(c(TRUE, diff(at[ord]) > tolerance))))
+  events <- list()
+  while (length(todo)) {
+    r <- todo[[length(todo)]]
+    todo[[length(todo)]] <- NULL
+    if (length(unique(who[r])) < 2L) next
+    p <- at[r]
+    last <- findInterval(p + tolerance, p)
+    size <- vapply(seq_along(r), function(i) {
+      length(unique(who[r[i:last[i]]]))
+    }, integer(1))
+    best <- order(-size, p[last] - p)[1L]
+    if (size[best] < 2L) next
+    inside <- best:last[best]
+    events[[length(events) + 1L]] <- r[inside]
+    todo <- c(todo, list(r[seq_len(best - 1L)], r[-seq_len(last[best])]))
+  }
+  events[order(vapply(events, function(r) min(at[r]), numeric(1)))]
+}
+
+# Internal: what chance lines up. For each of `n_shift` draws every series'
+# changepoints are moved around that series by one random shift of its own,
+# and the most series any stretch of `tolerance` positions holds is kept.
+#
+# A stretch starting at t holds series i when i has a changepoint in
+# [t, t + tolerance], so each changepoint covers a run of starts; a run is
+# cut at the series' previous changepoint, so that no series counts twice,
+# and the answer is the deepest overlap of the runs.
+#' @noRd
+panel_chance <- function(cp, who, ns, on_grid, tolerance, n_shift) {
+  ord <- order(who, cp)
+  cp <- cp[ord]
+  who <- who[ord]
+  room <- as.numeric(ns[who] - 1L)
+  tol <- floor(tolerance)
+  repeated <- anyDuplicated(who) > 0L
+  step <- rep(c(1, -1), each = length(cp))
+  vapply(seq_len(n_shift), function(b) {
+    shift <- floor(stats::runif(length(ns)) * (ns - 1L))
+    p <- on_grid(who, (cp - 1 + shift[who]) %% room + 1)
+    from <- p - tol
+    if (repeated) {
+      o <- order(who, p)
+      p <- p[o]
+      before <- c(-Inf, p[-length(p)])
+      before[!duplicated(who)] <- -Inf
+      from <- pmax(p - tol, before + 1)
+    }
+    # An end is taken off before a start at the same place is counted.
+    max(cumsum(step[order(c(2 * from + 1, 2 * (p + 1)))]))
+  }, numeric(1))
+}
+
+# Internal: a zero-row common table, with the time column a table with rows
+# would have.
+#' @noRd
+panel_empty_common <- function(idx) {
+  out <- tibble::tibble(cp = integer(), n_support = integer(),
+                        share = numeric(), support = list(),
+                        statistic = numeric(), source = character(),
+                        p_value = numeric())
+  if (!is.null(idx)) {
+    out <- tibble::add_column(out, cp_index = idx[[1L]][0L], .after = "cp")
+  }
+  out
 }
 
 # Internal: the panel in long form, with each value standardised by its
@@ -826,10 +970,13 @@ panel_long_data <- function(series, idx) {
     if (!is.finite(s) || s == 0) return(rep(0, length(v)))
     (v - stats::median(v, na.rm = TRUE)) / s
   }), use.names = FALSE)
+  # Taken out first: inside tibble() `series` is the column being made, and
+  # `value` used to come out as the series' names.
+  value <- as.numeric(unlist(series, use.names = FALSE))
   out <- tibble::tibble(
     series = factor(rep(nms, ns), levels = nms),
     position = unlist(lapply(ns, seq_len), use.names = FALSE),
-    value = unlist(series, use.names = FALSE),
+    value = value,
     std = std)
   out$index <- if (!is.null(idx)) {
     do.call(c, unname(idx[nms]))
@@ -855,9 +1002,13 @@ print.ggcpt_panel <- function(x, ...) {
     cat_field("Changepoints", paste0(nrow(x$series), " in ",
                                      length(unique(x$series$series)),
                                      " series (", x$method, ")"))
-    cat_field("Aligned events", paste0(nrow(x$common), " (changepoints of ",
-                                       "2 or more series within ",
-                                       format(x$tolerance), ")"))
+    beyond <- sum(panel_beyond_chance(x))
+    cat_field("Aligned events", paste0(
+      nrow(x$common), " (2 or more series within ", format(x$tolerance), ")",
+      if (nrow(x$common)) {
+        paste0(", ", if (beyond) beyond else "none", " beyond chance at ",
+               format(x$alpha))
+      }))
   } else {
     cat_field("Common changepoints",
               paste0(nrow(x$common), " (pooled search, penalty ",
@@ -873,7 +1024,9 @@ print.ggcpt_panel <- function(x, ...) {
   }
   if (nrow(x$common)) {
     cat("\n")
-    show <- x$common[, setdiff(names(x$common), "support"), drop = FALSE]
+    show <- x$common[, setdiff(names(x$common), c(
+      "support", if (x$pooling == "none") "statistic" else "p_value")),
+      drop = FALSE]
     show$n_support <- paste0(x$common$n_support, " of ", x$n_series)
     print(tibble::as_tibble(show), n = 10)
   }
@@ -884,7 +1037,7 @@ print.ggcpt_panel <- function(x, ...) {
 #' @export
 tidy.ggcpt_panel <- function(x, ...) {
   out <- x$series
-  if (!is.null(x$keys) && nrow(out)) {
+  if (!is.null(x$keys)) {
     keys <- x$keys[match(out$series, x$keys$series),
                    setdiff(names(x$keys), "series"), drop = FALSE]
     out <- dplyr::bind_cols(keys, out)
@@ -935,29 +1088,56 @@ panel_at <- function(tab) {
   if ("cp_index" %in% names(tab)) tab$cp_index else tab$cp
 }
 
+# Internal: which rows of `$common` are more than coincidence. Every pooled
+# changepoint is, by its penalty; an aligned event by its p-value.
+#' @noRd
+panel_beyond_chance <- function(object) {
+  cm <- object$common
+  if (object$pooling != "none" || is.null(cm$p_value)) {
+    return(rep(TRUE, nrow(cm)))
+  }
+  cm$p_value <= object$alpha
+}
+
+# Internal: the vertical rules of the common changepoints, dashed, and of
+# the events chance explains, dotted and paler.
+#' @noRd
+panel_rules <- function(object, colour, linewidth) {
+  cm <- object$common
+  if (!nrow(cm)) return(NULL)
+  cm$.at <- panel_at(cm)
+  beyond <- panel_beyond_chance(object)
+  rule <- function(d, colour, linetype) {
+    if (!nrow(d)) return(NULL)
+    ggplot2::geom_vline(data = d, ggplot2::aes(xintercept = .at),
+                        colour = colour, linewidth = linewidth,
+                        linetype = linetype)
+  }
+  list(rule(cm[!beyond, , drop = FALSE], "grey55", "dotted"),
+       rule(cm[beyond, , drop = FALSE], colour, "dashed"))
+}
+
+# Internal: what those rules say, for a subtitle.
+#' @noRd
+panel_rules_label <- function(object) {
+  beyond <- panel_beyond_chance(object)
+  parts <- c(if (any(beyond)) "dashed: events of more series than chance explains",
+             if (any(!beyond)) "dotted: events it does explain")
+  if (length(parts)) paste(parts, collapse = "; ") else
+    "no two series changed together"
+}
+
 #' @noRd
 panel_plot_raster <- function(object) {
   d <- object$data
   d$series <- factor(d$series, levels = rev(levels(d$series)))
   d$fill <- pmax(pmin(d$std, 3), -3)
-  regular <- length(unique(round(diff(as.numeric(
-    d$index[d$series == levels(d$series)[1]])), 8))) <= 1L
-  tiles <- if (regular) {
-    ggplot2::geom_raster(ggplot2::aes(x = index, y = series, fill = fill))
-  } else {
-    ggplot2::geom_tile(ggplot2::aes(x = index, y = series, fill = fill))
-  }
-  p <- ggplot2::ggplot(d) + tiles +
+  p <- ggplot2::ggplot(d, ggplot2::aes(x = index, y = series, fill = fill)) +
+    heat_cells(d$index) +
     ggplot2::scale_fill_distiller(palette = "RdBu", limits = c(-3, 3),
                                   name = "Standardised\nvalue") +
     ggplot2::scale_y_discrete(expand = c(0, 0))
-  if (nrow(object$common)) {
-    cm <- object$common
-    cm$.at <- panel_at(cm)
-    p <- p + ggplot2::geom_vline(data = cm, ggplot2::aes(xintercept = .at),
-                                 colour = "black", linewidth = 0.5,
-                                 linetype = "dashed")
-  }
+  p <- p + panel_rules(object, "black", 0.5)
   st <- object$series
   if (nrow(st)) {
     st$.at <- panel_at(st)
@@ -982,8 +1162,8 @@ panel_plot_raster <- function(object) {
     }
   }
   sub <- if (object$pooling == "none") {
-    paste0("Each series on its own (", object$method, "), triangles; ",
-           "dashed: aligned events")
+    paste0("Triangles: each series on its own (", object$method, "); ",
+           panel_rules_label(object))
   } else {
     paste0("Dashed: common changepoints, solid where a series supports ",
            "them; triangles: series' own")
@@ -1037,13 +1217,7 @@ panel_plot_series <- function(object) {
   p <- ggplot2::ggplot(d, ggplot2::aes(x = index, y = value)) +
     ggplot2::geom_line(colour = "grey40") +
     ggplot2::facet_wrap(~series, scales = "free_y")
-  if (nrow(object$common)) {
-    cm <- object$common
-    cm$.at <- panel_at(cm)
-    p <- p + ggplot2::geom_vline(data = cm, ggplot2::aes(xintercept = .at),
-                                 colour = "grey30", linetype = "dashed",
-                                 linewidth = 0.4)
-  }
+  p <- p + panel_rules(object, "grey30", 0.4)
   st <- object$series
   if (nrow(st)) {
     st$.at <- panel_at(st)
@@ -1054,6 +1228,11 @@ panel_plot_series <- function(object) {
   p + ggplot2::labs(x = object$index_label %||% "Index", y = "Value",
                     title = paste0("Changepoints across ", object$n_series,
                                    " series"),
-                    subtitle = "Dashed: common; solid: each series' own") +
+                    subtitle = if (object$pooling == "none") {
+                      paste0("Solid: each series on its own; ",
+                             panel_rules_label(object))
+                    } else {
+                      "Dashed: common; solid: each series' own"
+                    }) +
     theme_ggcpt()
 }

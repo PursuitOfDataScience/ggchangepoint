@@ -84,8 +84,9 @@ A \code{ggcpt_stability} object: a list with \code{frequency}
 Most engines report a point set of changepoints with no measure of how
 fragile it is. \code{cpt_stability()} fits the detector once, then
 resamples residuals \emph{within} the fitted segments (so the estimated
-regime structure is preserved), re-runs the detector on each replicate,
-and reports how often each location is re-detected. The resulting
+regime structure is preserved; a segment of counts or 0/1 outcomes is
+resampled as observed), re-runs the detector on each replicate, and
+reports how often each location is re-detected. The resulting
 detection-frequency profile is a cheap, model-agnostic confidence signal
 available for every wrapped engine, including the many that ship no
 confidence intervals.

@@ -35,8 +35,12 @@ with its defaults when omitted.}
 }
 \value{
 A tibble with \code{time} (when forecasting by horizon),
-  \code{.pred}, and \code{.lower}/\code{.upper} when the model supplies
-  a prediction interval.
+  \code{.pred}, and \code{.lower}/\code{.upper} when a prediction
+  interval exists: from the model for a Gaussian segment, from the
+  negative binomial predictive distribution for counts, and from the F
+  distribution for waiting times. Both of the latter carry the
+  uncertainty of the estimated rate. A binary outcome has a predicted
+  probability and no interval.
 }
 \description{
 The point of detecting a regime change is usually that the earlier

@@ -39,6 +39,14 @@ dependence answer differently:
 nrow(quiet(cpt_detect(ar, method = "decafs"))$changepoints)
 ```
 
+Or keep the method and give it a penalty that allows for the dependence,
+found by simulating series with this noise and no change:
+
+```{r ar-calibrate}
+cal <- cpt_calibrate(ar, method = "pelt", seed = 1)
+nrow(quiet(cpt_detect(ar, method = "pelt", penalty = cal))$changepoints)
+```
+
 `cpt_robustness(fit)` re-runs the detector under its other noise models and
 reports which changepoints survive, which is the check that touches the
 cause: resampling (`cpt_stability()`) and other algorithms
@@ -135,7 +143,7 @@ size of each.
 
 ## 7. The method chosen after seeing the answer
 
-With 53 methods behind one call it is easy to run ten and report the one
+With `r sum(cpt_methods()$status == "available")` methods behind one call it is easy to run ten and report the one
 that found a change. A method chosen for its answer carries no valid
 p-value, and agreement between methods is not a correction: they share
 engines, costs and assumptions.
@@ -201,7 +209,8 @@ o[140] <- -9
 cpt_detect(o, method = "pelt")$changepoints$cp
 ```
 
-**Avoid it:** a robust cost changes in the median, not the mean:
+**Avoid it:** a cost based on the median is not pulled by one value
+(`method = "gfpop"` with a `robust_k` is another):
 
 ```{r outliers-fix, eval = has("binsegRcpp")}
 cpt_detect(o, method = "binsegrcpp", family = "l1")$changepoints

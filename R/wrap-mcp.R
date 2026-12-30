@@ -179,7 +179,7 @@ mcp_wrapper <- function(x, change_in = c("mean", "slope", "var"),
   }, error = function(e) NULL)
   if (!is.null(fitted) && length(fitted) != n) fitted <- NULL
 
-  ggcpt_build(
+  with_ci_level(ggcpt_build(
     data_vec, cp[ord],
     method = "mcp",
     change_in = change_in,
@@ -191,5 +191,5 @@ mcp_wrapper <- function(x, change_in = c("mean", "slope", "var"),
       ci_upper = pmax(1L, pmin(hi[ord], n - 1L))
     ),
     fitted = fitted
-  )
+  ), 0.95)
 }

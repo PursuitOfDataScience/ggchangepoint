@@ -139,8 +139,10 @@ extract_statistic <- function(object) {
                                substring(method, 2), " statistic")))
   }
   if (method == "amoc") {
-    return(mk(amoc_lr_profile(object$data$value),
-              "AMOC standardised CUSUM profile"))
+    y <- object$data$value
+    prof <- amoc_profile(if (is.null(na_map)) y else y[na_map], fit)
+    if (is.null(prof)) return(NULL)
+    return(mk(prof$statistic, prof$label))
   }
   # np.mojo computes a per-location statistic and keeps it as `test.stat`
   # (and its cutoff as `threshold.val`); the registry did not claim it, so
@@ -176,27 +178,66 @@ extract_statistic <- function(object) {
   NULL
 }
 
-# Internal: the AMOC single-changepoint scan statistic for a change in mean
-# with common variance. AMOC *is* this statistic maximised, so drawing it is
-# drawing the method rather than inventing a diagnostic.
+# Internal: the statistic AMOC maximised, at every split, so that drawing it
+# is drawing the method rather than inventing a diagnostic. Which statistic
+# that is depends on the fit: the CUSUM of the mean was drawn for every
+# AMOC fit, and on a change in variance it peaked at 174 for a changepoint
+# at 100. Splits closer to an end than the fit's minimum segment length were
+# never candidates and are NA. NULL when the fit is not one of these.
 #
-# It is a standardised CUSUM divided by the WHOLE-SERIES sd, not a
-# log-likelihood ratio, and it used to be labelled as one. The argmax is
-# unaffected -- sd(y) is a constant in k -- so the peak location was always
-# honest; the y-axis values were not, because under a real change sd(y) is
-# inflated by the change itself and the profile is systematically
-# compressed. The label now says which quantity is drawn.
+# For the mean it is a standardised CUSUM divided by the WHOLE-SERIES sd,
+# not a log-likelihood ratio, and is labelled as such: sd(y) is constant in
+# k, so the peak is the method's, but under a real change sd(y) is inflated
+# by the change itself and the profile is compressed.
 #' @noRd
-amoc_lr_profile <- function(y) {
+amoc_profile <- function(y, fit) {
+  what <- if (inherits(fit, "cpt")) changepoint::cpttype(fit) else "mean"
+  test <- if (inherits(fit, "cpt")) fit@test.stat else "Normal"
+  margin <- if (inherits(fit, "cpt")) fit@minseglen else 1
   n <- length(y)
-  cs <- cumsum(y)
-  tot <- cs[n]
   k <- seq_len(n - 1L)
-  # Standardised CUSUM: |sqrt(n/(k(n-k))) * (S_k - k/n * S_n)|
-  stat <- abs(sqrt(n / (k * (n - k))) * (cs[k] - k * tot / n))
-  s <- stats::sd(y)
-  if (is.finite(s) && s > 0) stat <- stat / s
-  c(stat, NA_real_)
+  after <- n - k
+  S1 <- cumsum(y)
+  sums <- function(S, hi, lo) S[hi] - c(0, S)[lo + 1L]
+  # What a split saves: `cost(lo, hi)` is minus twice the maximised
+  # log-likelihood of observations lo + 1 to hi, up to a constant.
+  lr <- function(cost) {
+    pmax(cost(0L, n) - cost(0L, k) - cost(k, n), 0)
+  }
+  out <- if (what == "mean" && test %in% c("Normal", "CUSUM")) {
+    stat <- abs(sqrt(n / (k * after)) * (S1[k] - k * S1[n] / n))
+    s <- stats::sd(y)
+    list(statistic = if (is.finite(s) && s > 0) stat / s else stat,
+         label = "AMOC standardised CUSUM profile")
+  } else if (what == "variance" && test == "Normal") {
+    S2 <- cumsum((y - mean(y))^2)
+    list(statistic = lr(function(lo, hi) {
+      m <- hi - lo
+      m * log(pmax(sums(S2, hi, lo), 1e-300) / m)
+    }), label = "AMOC likelihood ratio (change in variance)")
+  } else if (test == "Normal") {
+    S2 <- cumsum(y^2)
+    list(statistic = lr(function(lo, hi) {
+      m <- hi - lo
+      m * log(pmax(sums(S2, hi, lo) - sums(S1, hi, lo)^2 / m, 1e-300) / m)
+    }), label = "AMOC likelihood ratio (change in mean and variance)")
+  } else if (test == "Poisson") {
+    list(statistic = lr(function(lo, hi) {
+      s <- sums(S1, hi, lo)
+      ifelse(s > 0, 2 * s * (log(hi - lo) - log(s)), 0)
+    }), label = "AMOC likelihood ratio (change in Poisson rate)")
+  } else if (test %in% c("Exponential", "Gamma")) {
+    # A Gamma model with a known shape has the exponential's profile times
+    # the shape, so the peak and the picture are the same.
+    list(statistic = lr(function(lo, hi) {
+      m <- hi - lo
+      2 * m * (log(sums(S1, hi, lo)) - log(m))
+    }), label = paste0("AMOC likelihood ratio (change in ", test, " mean)"))
+  }
+  if (is.null(out)) return(NULL)
+  out$statistic[k < margin | after < margin] <- NA_real_
+  out$statistic <- c(out$statistic, NA_real_)
+  out
 }
 
 #' @rdname cpt_statistic
@@ -216,10 +257,11 @@ ggcpt_statistic <- function(object) {
 
   p <- ggplot2::ggplot(both, ggplot2::aes(index, y)) +
     ggplot2::geom_line(data = both[both$panel == "Series", ],
-                       colour = "grey40") +
+                       colour = "grey40", na.rm = TRUE) +
     ggplot2::geom_line(data = both[both$panel == lab, ],
                        colour = "#0072B2", na.rm = TRUE) +
-    ggplot2::facet_grid(panel ~ ., scales = "free_y", switch = "y") +
+    ggplot2::facet_grid(panel ~ ., scales = "free_y", switch = "y",
+                        labeller = ggplot2::label_wrap_gen(24)) +
     ggplot2::labs(x = x_lab, y = NULL,
                   title = paste0("Detector statistic (", object$method, ")"))
 
@@ -429,12 +471,13 @@ extract_solution_path <- function(object) {
                "strong, not as the exact path behind this fit.",
                class = "warning")
     }
+    # On the observed values, as the fit was: handed the gaps, breakfast
+    # stopped, and the refusal then listed `tguh` among the engines that do
+    # have a path.
+    y <- object$data$value
+    if (!is.null(na_map)) y <- y[na_map]
     sol <- tryCatch(
-      if (method == "wbs2") {
-        breakfast::sol.wbs2(object$data$value)
-      } else {
-        breakfast::sol.tguh(object$data$value)
-      },
+      if (method == "wbs2") breakfast::sol.wbs2(y) else breakfast::sol.tguh(y),
       error = function(e) NULL
     )
     if (!is.null(sol) && !is.null(sol$cands)) {
@@ -760,7 +803,7 @@ ggcpt_scale_space <- function(x, bandwidths = NULL,
 
   p <- ggplot2::ggplot(ss, ggplot2::aes(index_x, factor(bandwidth),
                                         fill = statistic)) +
-    ggplot2::geom_raster(na.rm = TRUE) +
+    heat_cells(ss$index_x) +
     ggplot2::scale_fill_viridis_c(option = "D", na.value = "grey95",
                                   name = "Statistic") +
     ggplot2::labs(x = x_lab, y = "Bandwidth (G)",

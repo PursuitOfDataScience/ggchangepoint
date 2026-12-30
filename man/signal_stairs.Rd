@@ -4,7 +4,7 @@
 \alias{signal_stairs}
 \title{Stairs test signal}
 \usage{
-signal_stairs(n = 2000, seed = NULL)
+signal_stairs(n = 2000, seed = NULL, version = c("package", "published"))
 }
 \arguments{
 \item{n}{Length of the signal. Defaults to 2000.}
@@ -12,17 +12,29 @@ signal_stairs(n = 2000, seed = NULL)
 \item{seed}{Optional seed. The seed is scoped to this call:
 \code{.Random.seed} is saved and restored, so a seeded call inside a
 simulation loop does not pin the loop's own stream.}
+
+\item{version}{\code{"package"} (the default) for this package's own
+signal of any length, or \code{"published"} for the one in Appendix B of
+Fryzlewicz (2014) (\code{stairs10}), whose length is
+fixed at 150 and whose noise has standard deviation 0.3. Use the published
+one to compare with numbers in the literature.}
 }
 \value{
 A tibble with columns \code{index} and \code{value}.
 }
 \description{
-A monotonically stepping signal (staircase).
+A monotonically stepping signal (staircase): ten steps here, fifteen in the
+published \code{stairs10}.
 }
 \examples{
 x <- signal_stairs(n = 500, seed = 2026)
 attr(x, "true_changepoints")   # ten steps, so nine changes
 cpt_detect(x$value, method = "pelt")$changepoints$cp
+}
+\references{
+Fryzlewicz, P. (2014). Wild binary segmentation for multiple
+  change-point detection. \emph{Annals of Statistics}, 42(6), 2243-2281.
+  \doi{10.1214/14-AOS1245}
 }
 \seealso{
 Other test signals: 

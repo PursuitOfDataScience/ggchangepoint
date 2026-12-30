@@ -186,7 +186,9 @@ GeomCptCi <- ggplot2::ggproto("GeomCptCi", ggplot2::GeomErrorbar,
 #'   re-detects on the plot's own data, so the panel's \code{x}/\code{y}
 #'   mapping is what it reads.
 #' @param position Position adjustment.
-#' @param ... Other arguments passed to the geom.
+#' @param ... Further arguments. Those the detector takes
+#'   (\code{\link{cpt_detect}()}'s own, such as \code{penalty} and
+#'   \code{min_segment}, and the engine's) go to it, the rest to the geom.
 #' @param method Detection method (passed to \code{cpt_detect}).
 #' @param change_in What to detect change in (passed to \code{cpt_detect}).
 #' @param na.rm If \code{FALSE}, missing values are removed.
@@ -201,6 +203,9 @@ GeomCptCi <- ggplot2::ggproto("GeomCptCi", ggplot2::GeomErrorbar,
 #' d <- data.frame(t = 1:100, y = c(rnorm(50), rnorm(50, 4)))
 #' ggplot(d, aes(t, y)) + geom_line() +
 #'   stat_changepoint(method = "pelt", colour = "blue")
+#' # the detector's own arguments work here too
+#' ggplot(d, aes(t, y)) + geom_line() +
+#'   stat_changepoint(penalty = "BIC", min_segment = 10, colour = "blue")
 stat_changepoint <- function(mapping = NULL, data = NULL,
                              geom = "vline", position = "identity",
                              ...,
@@ -208,6 +213,13 @@ stat_changepoint <- function(mapping = NULL, data = NULL,
                              change_in = "mean",
                              na.rm = FALSE,
                              show.legend = NA) {
+  # `penalty` and `min_segment` used to go to the geom, which dropped them
+  # as unknown parameters. Sorted as in stat_cpt_region().
+  dots <- list(...)
+  visual <- c("alpha", "colour", "color", "linewidth", "linetype", "size",
+              "xintercept", "key_glyph")
+  to_detector <- names(dots) %in% detector_arg_names(method) &
+    !names(dots) %in% visual
   ggplot2::layer(
     stat = StatChangepoint,
     data = data,
@@ -216,12 +228,12 @@ stat_changepoint <- function(mapping = NULL, data = NULL,
     position = position,
     show.legend = show.legend,
     inherit.aes = TRUE,
-    params = list(
+    params = c(list(
       method = method,
       change_in = change_in,
-      na.rm = na.rm,
-      ...
-    )
+      detect_args = dots[to_detector],
+      na.rm = na.rm
+    ), dots[!to_detector])
   )
 }
 
@@ -229,14 +241,17 @@ stat_changepoint <- function(mapping = NULL, data = NULL,
 StatChangepoint <- ggplot2::ggproto("StatChangepoint", ggplot2::Stat,
   required_aes = c("x", "y"),
   dropped_aes = c("x", "y"),
-  compute_group = function(data, scales, method = "pelt", change_in = "mean") {
+  compute_group = function(data, scales, method = "pelt", change_in = "mean",
+                           detect_args = list()) {
     # Detection assumes a series ordered in x; layer data arrives in row
     # order, which need not be x order.
     ord <- order(data$x)
     y_sorted <- data$y[ord]
     x_sorted <- data$x[ord]
 
-    result <- cpt_detect(y_sorted, method = method, change_in = change_in)
+    result <- do.call(cpt_detect, c(list(y_sorted, method = method,
+                                         change_in = change_in),
+                                    detect_args))
     cp <- result$changepoints
     if (nrow(cp) == 0) {
       return(data.frame())

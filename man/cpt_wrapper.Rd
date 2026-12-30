@@ -51,10 +51,11 @@ their documentation.
 With \code{change_in = "mean"} the upstream Normal cost assumes a noise
 standard deviation of 1 and the penalty is compared against the raw
 residual sum of squares, so a series with wider noise is under-penalised
-and over-segmented: about 39 changepoints instead of 1 at
-\eqn{\sigma = 3} on 200 observations (mean over 20 draws). Standardise the series first, or use
-\code{change_in = "mean_var"}, which estimates a variance per segment and
-is unaffected. See the scale-sensitivity section of
+and over-segmented: about 26 changepoints instead of 1 at
+\eqn{\sigma = 3} on 200 observations with one shift of five noise
+standard deviations (mean over 200 draws). Standardise the series first,
+or use \code{change_in = "mean_var"}, which estimates a variance per
+segment and is unaffected (1.04). See the scale-sensitivity section of
 \code{\link{cpt_detect}}.
 }
 
@@ -94,6 +95,7 @@ Other changepoint engines:
 \code{\link{idetect_wrapper}()},
 \code{\link{inspect_wrapper}()},
 \code{\link{kcp_wrapper}()},
+\code{\link{kernel_wrapper}()},
 \code{\link{kwc_wrapper}()},
 \code{\link{mcp_wrapper}()},
 \code{\link{mosum_wrapper}()},
@@ -103,6 +105,7 @@ Other changepoint engines:
 \code{\link{nsp_wrapper}()},
 \code{\link{ocd_wrapper}()},
 \code{\link{pilliat_wrapper}()},
+\code{\link{sbs_wrapper}()},
 \code{\link{segmented_wrapper}()},
 \code{\link{smuce_wrapper}()},
 \code{\link{sn_wrapper}()},
@@ -113,6 +116,7 @@ Other changepoint engines:
 \code{\link{var_wrapper}()},
 \code{\link{wbs2_wrapper}()},
 \code{\link{wbs_wrapper}()},
-\code{\link{wbsts_wrapper}()}
+\code{\link{wbsts_wrapper}()},
+\code{\link{wcm_wrapper}()}
 }
 \concept{changepoint engines}

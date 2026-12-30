@@ -41,10 +41,18 @@ A \code{ggcpt_null_power} list with \code{n}, \code{sigma} (the
 \description{
 When a detection comes back empty, the useful question is whether a
 change of the size you care about would have been found. This runs
-\code{\link{cpt_min_detectable}()} at the fit's own length, method and
-penalty, with the noise level estimated from the series, and reports the
-smallest shift detected with the requested power: changes smaller than
-that could well be there and missed.
+\code{\link{cpt_min_detectable}()} at the fit's own length, method,
+penalty, engine arguments and constraints, with the noise level estimated
+from the series, and reports the smallest shift detected with the
+requested power: changes smaller than that could well be there and
+missed. A fit made with \code{min_effect} drops small changes whatever
+the evidence for them, so it is asked the same way.
+}
+\details{
+The simulated change is half way along the series, or half way along the
+widest window of a fit made with \code{within}. Changepoints held
+\code{fixed} are not simulated. A series with gaps is simulated at its
+number of observed values.
 }
 \examples{
 \donttest{
@@ -60,6 +68,7 @@ Other inference:
 \code{\link{cpt_attribute}()},
 \code{\link{cpt_attribute_event}()},
 \code{\link{cpt_confint_coverage}()},
+\code{\link{cpt_count_bound}()},
 \code{\link{cpt_effect}()},
 \code{\link{cpt_gof}()},
 \code{\link{cpt_k_weights}()},

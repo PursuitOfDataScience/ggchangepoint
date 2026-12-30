@@ -6,16 +6,18 @@ author: "Youzhi Yu<br><span style='font-size:85%;'>University of Chicago</span>"
 ```{r, include = FALSE}
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 library(ggchangepoint)
+library(ggplot2)
 ```
 
-All 53 methods share one interface in this package, which makes it easy to
+All `r sum(cpt_methods()$status == "available")` methods share one interface in this package, which makes it easy to
 swap one for another and easy to forget that they do not cost the same
 thing. This article answers three questions a reader choosing a method
 has, from the measurements that ship with the package:
 
 1. **How long does it take**, and at what series length does it stop being
    usable at all?
-2. **How often does it fire when there is nothing there?**
+2. **How often does it fire when there is nothing there?** And when the
+   noise is not independent?
 3. **Do the intervals cover?**
 
 ## How these numbers were produced, and what they are not
@@ -52,6 +54,11 @@ knitr::kable(wide, row.names = FALSE,
              caption = "Seconds per fit (blank: not attempted)")
 ```
 
+`error` marks a length the engine fails at: `binseg` runs out of stack
+memory at a million, `inspect` overflows an integer beyond 92,681, `kernel`
+holds the distance between every pair and takes 5,000 objects at most, and
+`hdreg` needs a `response`, which these series do not have.
+
 `r nrow(fastest)` methods fit a million points inside the cap. The pruned
 optimal-partitioning family and the single-change test are fast enough that
 length is not a consideration; the random-interval searches cost more
@@ -70,18 +77,22 @@ the ones that did not finish at the length you give it.
 
 Independent Gaussian noise with no changepoint anywhere, for the univariate
 engines the runtime table shows finishing each length quickly: 50
-replicates at 1,000, 10 at 10,000 and 6 at 100,000. Every changepoint
-reported is a false alarm.
+replicates at 300 and 1,000, 20 at 5,000, 10 at 10,000 and 6 at 100,000.
+Every changepoint reported is a false alarm.
 
 ```{r null}
-ns <- cpt_null_sizes
-ns$cell <- paste0(format(ns$mean_fp, nsmall = 2), " (", ns$reps, ")")
-wide_ns <- reshape(as.data.frame(ns[, c("method", "n", "cell")]),
-                   idvar = "method", timevar = "n", direction = "wide")
-names(wide_ns) <- c("method", "1e3", "1e4", "1e5")[seq_along(wide_ns)]
-wide_ns[is.na(wide_ns)] <- ""
-knitr::kable(wide_ns[order(wide_ns$method), ], row.names = FALSE,
-             caption = "Mean false changepoints per series (replicates)")
+ns <- cpt_null_sizes[cpt_null_sizes$setting == "default", ]
+false_alarms <- function(d, by) {
+  d$cell <- format(round(d$mean_fp, 2), nsmall = 2)
+  wide <- reshape(as.data.frame(d[, c("method", by, "cell")]),
+                  idvar = "method", timevar = by, direction = "wide")
+  names(wide) <- sub("^cell[.]", "", names(wide))
+  wide[is.na(wide)] <- ""
+  wide[order(wide$method), ]
+}
+iid <- ns[ns$noise == "iid", ]
+knitr::kable(false_alarms(iid[order(iid$n), ], "n"), row.names = FALSE,
+             caption = "Mean false changepoints per series, independent noise")
 ```
 
 Most engines raise none at their defaults. The rows that do are worth
@@ -103,9 +114,36 @@ reading correctly:
 
 Zero false alarms in a handful of replicates is consistent with a true rate
 anywhere below a few tenths per series, so a zero here means "not obviously
-anti-conservative" rather than "exact". And it is measured on independent
-noise: under autocorrelation almost every one of those zeros becomes a
-positive count (`cpt_noise_benchmark`, and the pitfalls article).
+anti-conservative" rather than "exact".
+
+### When the noise is not independent Gaussian
+
+The same experiment at 1,000 observations with AR(1) noise at 0.6 (`ar1`),
+with heavy tails (`heavy`, t with three degrees of freedom), and with a
+spread that doubles halfway (`hetero`), still without any change in mean:
+
+```{r null-noise}
+hard <- ns[ns$n == 1000, ]
+hard <- false_alarms(hard, "noise")
+knitr::kable(hard[, c("method", "iid", "ar1", "heavy", "hetero")],
+             row.names = FALSE,
+             caption = "Mean false changepoints per series of 1,000")
+```
+
+Almost every zero in the first column becomes a count in the second. The
+methods that model or absorb the dependence are the exceptions, and
+`cpt_calibrate()` finds a penalty that does the same for the ones that take
+a penalty. The `setting` column of `cpt_null_sizes` holds the variants
+built for these cases, such as `robust_k = 3` for `gfpop`:
+
+```{r null-variants}
+variants <- cpt_null_sizes[cpt_null_sizes$setting != "default" &
+                             cpt_null_sizes$n == 1000, ]
+knitr::kable(reshape(
+  as.data.frame(variants[, c("method", "setting", "noise", "mean_fp")]),
+  idvar = c("method", "setting"), timevar = "noise", direction = "wide",
+  varying = list(unique(variants$noise))), row.names = FALSE)
+```
 
 ## 3. Interval coverage
 
@@ -117,7 +155,7 @@ subset(cpt_calibration, kind == "coverage")[, c("call", "nominal",
                                                  "realised", "mcse")]
 ```
 
-Two provenances are not in it yet. **NSP's regions** hold a *global*
+Two provenances are not in it. **NSP's regions** hold a *global*
 guarantee across all intervals and survive selection, so they are
 conservative by design. **Posterior intervals** from `bcp` can be close to
 vacuous at 95%: its posterior probability of a change is sharply peaked

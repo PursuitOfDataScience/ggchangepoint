@@ -138,8 +138,7 @@ test_that("cpt_statistic returns a per-location statistic where one exists", {
 test_that("the AMOC statistic peaks at the changepoint", {
   fit <- cpt_detect(x_step, method = "amoc")
   st <- cpt_statistic(fit)
-  expect_equal(which.max(st$statistic[!is.na(st$statistic)]),
-               fit$changepoints$cp[1])
+  expect_equal(st$index[which.max(st$statistic)], fit$changepoints$cp[1])
 })
 
 test_that("an engine without internals says which ones have them", {

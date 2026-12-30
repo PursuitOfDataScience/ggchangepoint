@@ -99,7 +99,7 @@ test_that("network detects a change in edge probability", {
   expect_message(
     suppressWarnings(fit <- network_wrapper(X, n_intervals = 20, n_perm = 3,
                                             seed = 1)),
-    "splitting each edge at random"
+    "split at random between two copies"
   )
   expect_ggcpt_contract(fit, "network", "network")
   expect_true(any(abs(fit$changepoints$cp - 40) <= 6))
@@ -297,6 +297,7 @@ test_that("every new method appears in cpt_methods with a citation", {
 })
 
 test_that("hdcov and network survive a threshold nothing clears", {
+  skip_on_cran()
   skip_if_not_installed("changepoints")
   set.seed(29)
   # An impossibly high threshold makes thresholdBS() return cpt_hat = NULL
@@ -323,7 +324,7 @@ test_that("continuous-weight networks use the noise split, not thinning", {
   expect_message(
     suppressWarnings(fit <- network_wrapper(W, n_intervals = 10, n_perm = 2,
                                             seed = 1)),
-    "splitting each edge"
+    "noise is added to one half"
   )
   expect_s3_class(fit, "ggcpt")
 })
@@ -480,6 +481,7 @@ test_that("the accessibility scales build", {
 })
 
 test_that("fabisearch names an all-zero time point before NMF does", {
+  skip_on_cran()
   skip_if_not_installed("fabisearch")
   X <- matrix(stats::runif(60, 0.1, 1), nrow = 20)
   X[7, ] <- 0

@@ -9,7 +9,7 @@
 #' (\code{geom_changepoint()}, \code{geom_cpt_segment()},
 #' \code{geom_cpt_ci()}, \code{geom_cpt_region()}, \code{geom_cpt_label()},
 #' \code{geom_cpt_event()}, \code{stat_changepoint()}), and a unified
-#' dispatcher \code{cpt_detect()} that reaches 53 methods.
+#' dispatcher \code{cpt_detect()} that reaches 56 methods.
 #'
 #' \strong{Detection engines.} \code{cpt_detect()} dispatches to the methods in
 #' \code{cpt_methods()}, across ten families:
@@ -25,21 +25,24 @@
 #'     (\pkg{mosum}), Isolate-Detect (\pkg{IDetect}), SMUCE/HSMUCE with
 #'     confidence intervals (\pkg{stepR}), WBS for nonstationary series
 #'     (\pkg{wbsts}), genetic search under AR or ARMA errors
-#'     (\pkg{changepointGA}).
+#'     (\pkg{changepointGA}), wild contrast maximisation under
+#'     autocorrelation (\code{wcm}, \pkg{breakfast}).
 #'   \item \strong{Inference:} Narrowest Significance Pursuit (\pkg{nsp}),
 #'     which returns intervals rather than points.
 #'   \item \strong{Nonparametric/kernel:} NP (\pkg{changepoint.np}),
 #'     E-Divisive/E-Agglo (\pkg{ecp}), kernel running statistics
 #'     (\pkg{kcpRS}), NP-MOJO (\pkg{CptNonPar}), sequential CPM (\pkg{cpm}),
 #'     self-normalisation (\pkg{SNSeg}), depth ranks
-#'     (\pkg{KWCChangepoint}).
+#'     (\pkg{KWCChangepoint}), and kernel or energy segmentation of anything
+#'     with a distance (\code{kernel}, implemented here).
 #'   \item \strong{Bayesian:} Barry-Hartigan posterior (\pkg{bcp}), online
 #'     BOCPD (\pkg{ocp}), BEAST model averaging (\pkg{Rbeast}),
 #'     formula-based regression with changepoints (\pkg{mcp}).
 #'   \item \strong{High-dimensional:} sparse projection
 #'     (\pkg{InspectChangepoint}), online ocd (\pkg{ocd}), geometric mapping
 #'     (\pkg{changepoint.geo}), sparsity-adaptive ESAC and Pilliat
-#'     (\pkg{HDCD}), and covariance, network, VAR and
+#'     (\pkg{HDCD}), sparsified binary segmentation for the mean and the
+#'     covariance (\pkg{hdbinseg}), and covariance, network, VAR and
 #'     high-dimensional-regression changes (\pkg{changepoints}).
 #'   \item \strong{Functional and network:} functional mean and covariance
 #'     (\pkg{fChange}), NMF-based network structure (\pkg{fabisearch}).
@@ -82,7 +85,9 @@
 #'     states as a result).
 #'   \item \strong{What would have happened, and how:}
 #'     \code{cpt_counterfactual()}, \code{cpt_abruptness()}.
-#'   \item \strong{Choosing K:} \code{cpt_select()} (BIC, Zhang-Siegmund
+#'   \item \strong{Choosing K:} \code{cpt_calibrate()} (a penalty for the
+#'     noise in this series), \code{cpt_count_bound()} (how many changes are
+#'     certain), \code{cpt_select()} (BIC, Zhang-Siegmund
 #'     mBIC, AIC, CROPS elbow, cross-validation, stability),
 #'     \code{cpt_k_weights()}, \code{cpt_crops()}, \code{cpt_penalty()}.
 #'   \item \strong{Diagnostics:} \code{cpt_influence()}, \code{cpt_leverage()},
@@ -98,8 +103,10 @@
 #'     \code{cpt_metrics_annotated()}, \code{cpt_benchmark()},
 #'     \code{cpt_datasets()}, \code{cpt_load_tcpd()}.
 #'   \item \strong{Streaming:} \code{cpt_monitor()} (e-detector, CUSUM and
-#'     EWMA control charts, \pkg{cpm}, \pkg{ocd}), \code{cpt_update()},
-#'     \code{alarms()}, \code{cpt_replay()}, \code{cpt_delay()}.
+#'     EWMA control charts, FOCuS for shifts of any size, \pkg{cpm},
+#'     \pkg{ocd}; with or without a baseline), \code{cpt_update()},
+#'     \code{alarms()}, \code{cpt_replay()}, \code{cpt_delay()}, and
+#'     \code{cpt_confint()} for when the change behind an alarm began.
 #'   \item \strong{Study design:} \code{cpt_simulate()}, \code{cpt_power()},
 #'     \code{cpt_min_detectable()}, \code{cpt_scenarios()}.
 #'   \item \strong{Communication:} \code{cpt_annotate_events()},
@@ -132,6 +139,7 @@
 #'     \item \strong{Inference and selection:} \code{\link{cpt_confint}()},
 #'       \code{\link{cpt_test}()}, \code{\link{cpt_attribute}()},
 #'       \code{\link{cpt_screen}()}, \code{\link{cpt_select}()},
+#'       \code{\link{cpt_calibrate}()}, \code{\link{cpt_count_bound}()},
 #'       \code{\link{cpt_k_weights}()}.
 #'     \item \strong{What if:} \code{\link{cpt_counterfactual}()},
 #'       \code{\link{cpt_abruptness}()}.
@@ -191,7 +199,11 @@ if (getRversion() >= "2.15.1") {
     "evidence", "counterfactual", ".change", "route", "coverage", "p_value",
     "line", "probability", "weight",
     # 0.8.0: panels and regimes
-    "fill", "criterion", "regime", "level"
+    "fill", "criterion", "regime", "level",
+    # 0.9.0: the distance plot, votes as line widths, calibration and the
+    # bound on the number of changes
+    "distance", "lo", "hi", "ymin", "ymax", "votes", "at", "rate",
+    "n_changes", "ruled_out"
   ))
 }
 
@@ -234,11 +246,12 @@ ggcptplot_internal <- function(data, result,
 
   p <- ggplot2::ggplot(data = plot_data, ggplot2::aes(x = x, y = raw_value))
 
+  # A gap in the series is a gap in the line: nothing to warn about.
   if (isTRUE(show_line)) {
-    p <- p + ggplot2::geom_line()
+    p <- p + ggplot2::geom_line(na.rm = TRUE)
   }
   if (isTRUE(show_points)) {
-    p <- p + ggplot2::geom_point()
+    p <- p + ggplot2::geom_point(na.rm = TRUE)
   }
 
   if (nrow(result) > 0) {
@@ -596,6 +609,10 @@ check_finite <- function(x) {
 validate_data <- function(x) {
   refuse_special_values(x)
   if (is.data.frame(x) || is.matrix(x)) {
+    if (ncol(x) == 0L) {
+      cpt_abort("`x` is empty: it has no columns to detect on.",
+                class = "wrong_dimension")
+    }
     x_num <- as.matrix(x)
     if (!is.numeric(x_num)) {
       cpt_abort("`x` must be numeric.", nonnumeric_columns_note(x),
@@ -631,13 +648,15 @@ validate_data <- function(x) {
 # the caller's `...`. When those ask for `na_action = "omit"` or
 # `"engine"`, the gaps are cpt_detect()'s to handle, and refusing them up
 # front made the argument unreachable through cpt_consensus(),
-# ggcpt_compare() and the other tools that run several fits.
+# ggcpt_compare() and the other tools that run several fits. A tool that
+# drops the gaps itself has no engine to leave them to, and leaves
+# `"engine"` out of `allowed`.
 #' @noRd
-validate_for_detect <- function(x, dots) {
-  na <- dots[["na_action", exact = TRUE]]
-  gaps_ok <- is.character(na) && length(na) == 1L && !is.na(na) &&
-    !is.na(pmatch(na, c("omit", "engine")))
-  if (gaps_ok) with_na_allowed(validate_data(x)) else validate_data(x)
+validate_for_detect <- function(x, dots,
+                                allowed = c("error", "omit", "engine")) {
+  na <- cpt_match_arg(dots[["na_action", exact = TRUE]], allowed,
+                      name = "na_action")
+  if (na == "error") validate_data(x) else with_na_allowed(validate_data(x))
 }
 
 # Internal: user-supplied changepoint LOCATIONS, wherever they arrive --
@@ -730,7 +749,7 @@ coerce_series_values <- function(x, arg = "x") {
     cpt_abort("`", arg, "` must be a numeric vector, matrix, or data.frame, ",
                "not ", class(x)[1], ".",
               # A fit where a series belongs is the likely mistake here
-              # (cpt_consensus(fit), cpt_replay(fit)): name the fix.
+              # (cpt_batch(fit), cpt_replay(fit)): name the fix.
               if (is_ggcpt(x)) {
                 paste0(" This function takes the series itself: pass `",
                        arg, "$data$value` (and `index = ", arg,

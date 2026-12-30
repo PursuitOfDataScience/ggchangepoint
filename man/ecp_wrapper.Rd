@@ -14,8 +14,9 @@ multivariate).}
 the default.}
 
 \item{min_size}{Minimum number of observations between change points. By
-default is 2. This argument is only applied when \code{algorithm =
-"divisive"}.}
+default is 2. Only \code{algorithm = "divisive"} has one, so naming it
+(or \code{min_segment} in \code{\link{cpt_detect}()}) together with
+\code{"agglo"} is an error.}
 
 \item{seed}{Optional. A seed for reproducibility of the stochastic
 permutation test. The seed is scoped to this call: \code{.Random.seed}
@@ -80,6 +81,7 @@ Other changepoint engines:
 \code{\link{idetect_wrapper}()},
 \code{\link{inspect_wrapper}()},
 \code{\link{kcp_wrapper}()},
+\code{\link{kernel_wrapper}()},
 \code{\link{kwc_wrapper}()},
 \code{\link{mcp_wrapper}()},
 \code{\link{mosum_wrapper}()},
@@ -89,6 +91,7 @@ Other changepoint engines:
 \code{\link{nsp_wrapper}()},
 \code{\link{ocd_wrapper}()},
 \code{\link{pilliat_wrapper}()},
+\code{\link{sbs_wrapper}()},
 \code{\link{segmented_wrapper}()},
 \code{\link{smuce_wrapper}()},
 \code{\link{sn_wrapper}()},
@@ -99,6 +102,7 @@ Other changepoint engines:
 \code{\link{var_wrapper}()},
 \code{\link{wbs2_wrapper}()},
 \code{\link{wbs_wrapper}()},
-\code{\link{wbsts_wrapper}()}
+\code{\link{wbsts_wrapper}()},
+\code{\link{wcm_wrapper}()}
 }
 \concept{changepoint engines}

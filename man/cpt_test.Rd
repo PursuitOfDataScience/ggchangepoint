@@ -8,7 +8,8 @@ cpt_test(
   object,
   type = c("jump", "segment"),
   correction = "none",
-  relevance = NULL
+  relevance = NULL,
+  variance = c("segment", "longrun", "selfnorm")
 )
 }
 \arguments{
@@ -30,6 +31,13 @@ statistically detectable but practically negligible shift is not
 significant. Applies to the Welch route (the changepoints of a series
 fit); the \code{p_value} column is then the relevance test's, and a
 \code{relevance} column records the threshold in the data's units.}
+
+\item{variance}{How the noise around the segment means is measured.
+\code{"segment"} (the default) is for independent observations.
+\code{"longrun"} corrects the Welch test for autocorrelation around
+the fit's segments, and \code{"selfnorm"} divides by the variability of
+the cumulative sums instead, as in \code{\link{cpt_test_at}()}. Either
+replaces an engine's own test, which assumes independence.}
 }
 \value{
 A tibble with columns \code{cp} (or \code{seg_id}),

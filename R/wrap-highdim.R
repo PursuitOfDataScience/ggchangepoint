@@ -41,6 +41,16 @@ inspect_wrapper <- function(x, lambda = NULL, threshold = NULL, ...) {
   X <- as_mv_matrix(x)
   data_vec <- as.numeric(X[, 1])
 
+  # The engine computes t * (n - t) in integers, which overflows from here
+  # on and fails with "missing value where TRUE/FALSE needed".
+  if (nrow(X) > 92681L) {
+    cpt_abort("`inspect` takes at most 92,681 observations (its engine ",
+              "multiplies positions as integers, which overflow beyond ",
+              "that); got ", format(nrow(X), big.mark = ","), ". Average ",
+              "blocks of neighbours first, or use `esac` or `pilliat`.",
+              class = "unsupported")
+  }
+
   # A flat coordinate makes the engine's variance rescaling divide by zero,
   # which fails with "missing value where TRUE/FALSE needed" even when the
   # other coordinates carry a real change.
@@ -194,11 +204,8 @@ inspect_wrapper <- function(x, lambda = NULL, threshold = NULL, ...) {
 #' \donttest{
 #' set.seed(2026)
 #' X <- rbind(matrix(rnorm(60 * 3), 60), matrix(rnorm(40 * 3, 3), 40))
-#' # `mc_reps = 2`, not the default 100 and not the 5 this example used to
-#' # pass: the calibration is linear in `mc_reps` and is nearly all of the
-#' # cost, so 5 measured 9.7 s here against CRAN's 5 s budget and 2
-#' # measures 3.8 s for the same answer. Neither is a calibration you
-#' # would trust (see the timing section above).
+#' # Two Monte Carlo runs keep the example short. Leave `mc_reps` at its
+#' # default for thresholds to rely on (see the timing section above).
 #' res <- ocd_wrapper(X, mc_reps = 2)
 #' res$changepoints
 #' }
@@ -344,7 +351,24 @@ ocd_wrapper <- function(x, train = NULL, thresh = "MC", patience = 5000,
 geomcp_wrapper <- function(x, penalty = "MBIC",
                            mapping = c("both", "distance", "angle"), ...) {
   need_pkg("changepoint.geo")
+  reject_renamed_args(list(...), "geomcp")
   mapping <- cpt_match_arg(mapping)
+  # The engine takes a number as `penalty = "Manual"` plus `pen.value`, and
+  # answered a number given as `penalty` with "'length = 2' in coercion" or
+  # a complaint about a univariate penalty choice.
+  known <- c("MBIC", "BIC", "SIC", "Hannan-Quinn", "Manual")
+  if (is.numeric(penalty)) {
+    validate_scalar(penalty, "penalty", min = 0)
+    engine_pen <- list(penalty = "Manual", pen.value = as.numeric(penalty))
+  } else if (is.character(penalty) && length(penalty) == 1L &&
+             tolower(penalty) %in% tolower(known)) {
+    engine_pen <- list(penalty = known[match(tolower(penalty),
+                                             tolower(known))])
+  } else {
+    cpt_abort("`penalty` for `geomcp` must be ",
+              paste0("\"", known[1:4], "\"", collapse = ", "),
+              ", or one non-negative number.", class = "bad_argument")
+  }
 
   validate_data(x)
   X <- as_mv_matrix(x)
@@ -360,7 +384,7 @@ geomcp_wrapper <- function(x, penalty = "MBIC",
   }
   data_vec <- as.numeric(X[, 1])
 
-  fit <- changepoint.geo::geomcp(X, penalty = penalty, ...)
+  fit <- do.call(changepoint.geo::geomcp, c(list(X), engine_pen, list(...)))
 
   dist_cp <- as.integer(fit@dist.cpts)
   ang_cp <- as.integer(fit@ang.cpts)
@@ -381,7 +405,9 @@ geomcp_wrapper <- function(x, penalty = "MBIC",
     data_vec, cp_indices,
     method = "geomcp",
     change_in = "distribution",
-    penalty = list(type = penalty, value = NA_real_),
+    penalty = list(type = engine_pen$penalty,
+                   value = engine_pen$pen.value %||%
+                     list(...)[["pen.value", exact = TRUE]] %||% NA_real_),
     fit = fit,
     call = match.call(),
     extra_cp_cols = if (length(cp_indices) > 0) list(mapping = map_lab),

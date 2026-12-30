@@ -32,6 +32,10 @@ cpt_detect(
   \code{tidy()} and \code{autoplot()}; so is a data frame together with
   \code{y} (and optionally \code{index}).
 
+  Also a \code{\link[stats]{dist}} object, for observations that are not
+  numbers but can be compared: texts, networks, images. It is segmented by
+  \code{\link{kernel_wrapper}()}, the default (and only) method for one.
+
   Also a \strong{formula} with \code{data}: \code{y ~ x1 + x2} fits
   breakpoints in a regression (methods \code{"strucchange"},
   \code{"segmented"} and \code{"fastcpd"}; see \code{cpt_methods()}'s
@@ -81,9 +85,13 @@ not wrap.}
 (\code{"MBIC"}, \code{"BIC"}, \code{"SIC"}, \code{"AIC"},
 \code{"Hannan-Quinn"}, \code{"None"}) or a numeric penalty value.
 Defaults to \code{"MBIC"}. See the penalty-semantics section of
-\code{\link{cpt_penalty}} for how each engine interprets it; methods
+\code{\link{cpt_penalty}} for how each engine interprets it. Methods
 that use thresholds, significance levels, or posteriors instead of
-penalties ignore this argument, and \code{"segneigh"} falls back to
+penalties have no use for it: giving them one warns (class
+\code{ggchangepoint_penalty_ignored}) and names the argument that does
+the job. For \code{"kernel"} the default is a penalty calibrated by
+permutation, and only a number replaces it. \code{"segneigh"} falls
+back to
 \code{"SIC"} because \pkg{changepoint} does not implement MBIC for
 Segment Neighbourhood. Note also that the default \code{"MBIC"} is
 resolved to a \emph{numeric} value for the numeric-penalty engines

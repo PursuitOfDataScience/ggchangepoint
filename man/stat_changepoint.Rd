@@ -32,7 +32,9 @@ mapping is what it reads.}
 
 \item{position}{Position adjustment.}
 
-\item{...}{Other arguments passed to the geom.}
+\item{...}{Further arguments. Those the detector takes
+(\code{\link{cpt_detect}()}'s own, such as \code{penalty} and
+\code{min_segment}, and the engine's) go to it, the rest to the geom.}
 
 \item{method}{Detection method (passed to \code{cpt_detect}).}
 
@@ -57,6 +59,9 @@ set.seed(2026)
 d <- data.frame(t = 1:100, y = c(rnorm(50), rnorm(50, 4)))
 ggplot(d, aes(t, y)) + geom_line() +
   stat_changepoint(method = "pelt", colour = "blue")
+# the detector's own arguments work here too
+ggplot(d, aes(t, y)) + geom_line() +
+  stat_changepoint(penalty = "BIC", min_segment = 10, colour = "blue")
 }
 \seealso{
 Other ggplot2 layers: 

@@ -379,6 +379,11 @@ autoplot.ggcpt_power <- function(object, ...) {
 #' power curve, and the number that belongs in a pre-registration.
 #'
 #' @inheritParams cpt_power
+#' @param n Series length. A vector is answered length by length, which is
+#'   the question "how much longer would I have to measure?".
+#' @param location Changepoint position, as a fraction of \code{n} in
+#'   \eqn{(0, 1)} or an integer position. Defaults to \code{0.5}. A vector
+#'   is answered value by value, at every \code{n}.
 #' @param power Target detection probability. Defaults to \code{0.8}.
 #' @param range Search range for the change size, in standard deviations.
 #'   Defaults to \code{c(0.1, 5)}. With a non-Gaussian \code{family} passed
@@ -394,16 +399,19 @@ autoplot.ggcpt_power <- function(object, ...) {
 #'   \code{0.05}.
 #' @param max_iter Maximum bisection steps. Defaults to \code{12}.
 #' @return A list with \code{jump} (the smallest change reaching
-#'   \code{power}), \code{achieved_power}, \code{mc_se}, and the
-#'   \code{trace} of evaluations, with \code{print()} and \code{tidy()}
-#'   (one row) methods.
+#'   \code{power}), \code{achieved_power}, \code{mc_se}, \code{n},
+#'   \code{location}, \code{note} (why there is no answer inside
+#'   \code{range}, or \code{NULL}) and the \code{trace} of evaluations. With
+#'   several values of \code{n} or \code{location} each of these has one
+#'   element per scenario, and \code{trace} says which scenario each
+#'   evaluation belongs to. With \code{print()} and \code{tidy()} (one row
+#'   per scenario) methods.
 #' @seealso \code{\link{cpt_power}()}.
 #' @export
 #' @examples
 #' \donttest{
-#' # n_sim = 10, max_iter = 3: the search is n_sim detector fits per
-#' # iteration, and n_sim = 30 with max_iter = 4 measured 5.4 s against
-#' # CRAN's 5 s example budget. Raise both for a usable answer.
+#' # The search makes n_sim fits per iteration. These settings keep the
+#' # example short; leave both at their defaults for a usable answer.
 #' cpt_min_detectable(n = 200, n_sim = 10, max_iter = 3, seed = 1)
 #' }
 cpt_min_detectable <- function(n, sigma = 1, method = "pelt", power = 0.8,
@@ -443,20 +451,51 @@ cpt_min_detectable <- function(n, sigma = 1, method = "pelt", power = 0.8,
     cpt_abort("`range` must be two increasing positive numbers.",
               class = "bad_argument")
   }
+  validate_grid(n, "n", min = 3)
+  validate_location(location, n)
   local_seed(seed)
-  md_result <- function(...) {
-    structure(list(..., family = family, baseline = baseline),
-              class = "ggcpt_min_detectable")
-  }
-
+  # One search per scenario. Every value of a vector used to be simulated
+  # and the first one's power read: n = c(50, 500) was answered for 50.
+  scen <- expand.grid(n = as.integer(n), location = as.numeric(location),
+                      KEEP.OUT.ATTRS = FALSE)
   seen <- new.env(parent = emptyenv())
+  found <- lapply(seq_len(nrow(scen)), function(i) {
+    search_detectable(
+      function(j) {
+        once_per_kind(
+          cpt_power(n = scen$n[i], jump = j, sigma = sigma, method = method,
+                    location = scen$location[i], n_sim = n_sim,
+                    tolerance = tolerance, change_in = change_in,
+                    noise = noise, rho = rho, df = df, parallel = FALSE, ...),
+          seen)
+      }, range, power, tol, max_iter, unit = if (family == "gaussian") " sd")
+  })
+  each <- function(what) vapply(found, `[[`, numeric(1), what)
+  trace <- lapply(found, `[[`, "trace")
+  note <- lapply(found, `[[`, "note")
+  if (nrow(scen) > 1L) {
+    trace <- lapply(seq_along(trace), function(i) {
+      tibble::add_column(trace[[i]], n = scen$n[i],
+                         location = scen$location[i], .before = 1)
+    })
+    note <- vapply(note, function(v) v %||% NA_character_, character(1))
+  }
+  structure(
+    list(jump = each("jump"), achieved_power = each("achieved_power"),
+         mc_se = each("mc_se"), target = power,
+         trace = do.call(rbind, trace),
+         note = if (nrow(scen) == 1L) note[[1L]] else note,
+         n = scen$n, location = scen$location, family = family,
+         baseline = baseline),
+    class = "ggcpt_min_detectable")
+}
+
+# Internal: bisect for the smallest change whose power reaches `power`.
+# `run(j)` is cpt_power() at change size j.
+#' @noRd
+search_detectable <- function(run, range, power, tol, max_iter, unit) {
   eval_at <- function(j) {
-    r <- once_per_kind(
-      cpt_power(n = n, jump = j, sigma = sigma, method = method,
-                location = location, n_sim = n_sim,
-                tolerance = tolerance, change_in = change_in,
-                noise = noise, rho = rho, df = df, parallel = FALSE, ...),
-      seen)
+    r <- run(j)
     p <- r$power[1]
     # Without this the NaN from an all-failed scenario reaches
     # `if (trace[[2]]["power"] < power)` and R reports "missing value where
@@ -472,29 +511,22 @@ cpt_min_detectable <- function(n, sigma = 1, method = "pelt", power = 0.8,
     c(jump = j, power = p, mc_se = r$mc_se[1])
   }
 
+  answer <- function(jump, row, trace, note = NULL) {
+    list(jump = jump, achieved_power = row[["power"]], mc_se = row[["mc_se"]],
+         trace = tibble::as_tibble(do.call(rbind, trace)), note = note)
+  }
   lo <- range[1]; hi <- range[2]
   trace <- list(eval_at(lo), eval_at(hi))
   if (trace[[2]]["power"] < power) {
-    out <- md_result(
-      jump = NA_real_, achieved_power = trace[[2]][["power"]],
-      mc_se = trace[[2]][["mc_se"]], target = power,
-      trace = tibble::as_tibble(do.call(rbind, trace)),
-      note = paste0("Even the largest change tried (", format(signif(hi, 3)),
-                    if (family == "gaussian") " sd", ") reached only ",
-                    format(trace[[2]][["power"]], digits = 3),
-                    " power. Widen `range`, lengthen the series, or ",
-                    "loosen `tolerance`."))
-    return(out)
+    return(answer(NA_real_, trace[[2]], trace, paste0(
+      "Even the largest change tried (", format(signif(hi, 3)), unit,
+      ") reached only ", format(trace[[2]][["power"]], digits = 3),
+      " power. Widen `range`, lengthen the series, or loosen `tolerance`.")))
   }
   if (trace[[1]]["power"] >= power) {
-    out <- md_result(
-      jump = lo, achieved_power = trace[[1]][["power"]],
-      mc_se = trace[[1]][["mc_se"]], target = power,
-      trace = tibble::as_tibble(do.call(rbind, trace)),
-      note = paste0("The smallest change tried (", format(signif(lo, 3)),
-                    if (family == "gaussian") " sd", ") already reaches ",
-                    "the target; the answer is at or below it."))
-    return(out)
+    return(answer(lo, trace[[1]], trace, paste0(
+      "The smallest change tried (", format(signif(lo, 3)), unit,
+      ") already reaches the target; the answer is at or below it.")))
   }
 
   best <- hi
@@ -511,15 +543,15 @@ cpt_min_detectable <- function(n, sigma = 1, method = "pelt", power = 0.8,
     }
   }
 
-  md_result(jump = best, achieved_power = best_row[["power"]],
-            mc_se = best_row[["mc_se"]], target = power,
-            trace = tibble::as_tibble(do.call(rbind, trace)), note = NULL)
+  answer(best, best_row, trace)
 }
 
 #' @rdname cpt_min_detectable
 #' @export
 tidy.ggcpt_min_detectable <- function(x, ...) {
-  tibble::tibble(target = x$target, jump = x$jump,
+  tibble::tibble(n = x$n %||% NA_integer_,
+                 location = x$location %||% NA_real_,
+                 target = x$target, jump = x$jump,
                  achieved_power = x$achieved_power, mc_se = x$mc_se,
                  family = x$family %||% "gaussian",
                  baseline = x$baseline %||% NA_real_)
@@ -538,6 +570,22 @@ print.ggcpt_min_detectable <- function(x, ...) {
                               binomial = "probability",
                               exponential = "mean waiting time"),
            " (from a baseline of ", format(signif(x$baseline, 3)), ")")
+  }
+  if (length(x$jump) > 1L) {
+    cat("  Change size:       below, in", if (fam == "gaussian") {
+      unit
+    } else {
+      sub("^ in", "", unit)
+    }, "\n\n", sep = "")
+    tab <- tidy.ggcpt_min_detectable(x)
+    tab <- tab[, c("n", if (length(unique(x$location)) > 1L) "location",
+                   "jump", "achieved_power", "mc_se")]
+    print(tab, n = 20)
+    for (i in which(!is.na(x$note))) {
+      cat("\n  n = ", x$n[i], ": ", x$note[i], sep = "")
+    }
+    if (any(!is.na(x$note))) cat("\n")
+    return(invisible(x))
   }
   cat("  Change size:       ",
       if (is.na(x$jump)) "not reached" else paste0(format(x$jump, digits = 3),

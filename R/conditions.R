@@ -67,8 +67,13 @@ cpt_warning_classes <- function() {
     implausible_count  = "ggchangepoint_implausible_count",
     change_in_routed   = "ggchangepoint_change_in_routed",
     argument_ignored   = "ggchangepoint_argument_ignored",
+    penalty_ignored    = c("ggchangepoint_penalty_ignored",
+                           "ggchangepoint_argument_ignored"),
     level_not_applied  = "ggchangepoint_level_not_applied",
     selection          = "ggchangepoint_selection_unadjusted",
+    selected_when      = c("ggchangepoint_selected_when",
+                           "ggchangepoint_selection_unadjusted"),
+    calibration        = "ggchangepoint_calibration",
     collapsed_ladder   = "ggchangepoint_collapsed_ladder",
     replicates_failed  = "ggchangepoint_replicates_failed",
     irregular_index    = "ggchangepoint_irregular_index",
@@ -207,10 +212,11 @@ compact_call <- function(call, engine = NA_character_) {
 # records and moves past, or something the caller would hit whichever method
 # ran? An engine that failed, is not installed, does not offer what was
 # asked, carries a guarded upstream bug, or cannot take a series of this
-# shape or length is a finding about that method. Bad data or a bad
-# argument is the caller's to fix, and an unclassed error can only be a bug
-# in this package; a benchmark that filed either in its `error` column
-# would report them as facts about an engine.
+# shape, length or range (`input_error` itself: a factorisation of negative
+# values, a scale that is zero) is a finding about that method. Bad data or
+# a bad argument is the caller's to fix, and an unclassed error can only be
+# a bug in this package; a benchmark that filed either in its `error`
+# column would report them as facts about an engine.
 #' @noRd
 is_method_failure <- function(e) {
   # A misspelt or unwired method name is the caller's mistake, not a result
@@ -219,6 +225,7 @@ is_method_failure <- function(e) {
                     "ggchangepoint_planned_method"))) {
     return(FALSE)
   }
+  if (identical(class(e)[1], "ggchangepoint_input_error")) return(TRUE)
   inherits(e, c("ggchangepoint_engine_error", "ggchangepoint_engine_missing",
                 "ggchangepoint_unsupported", "ggchangepoint_upstream_bug",
                 "ggchangepoint_wrong_dimension",
@@ -341,9 +348,14 @@ cpt_inform <- function(..., class = "message", data = list(),
 #' changepoint after every observation); \code{ggchangepoint_implausible_count}
 #' (more changepoints than the series can plausibly hold);
 #' \code{ggchangepoint_change_in_routed} (the request was answered with the
-#' method's native change type); \code{ggchangepoint_argument_ignored};
+#' method's native change type); \code{ggchangepoint_argument_ignored} and
+#' its subclass \code{ggchangepoint_penalty_ignored} (the method takes no
+#' penalty, and the message names what it takes instead);
 #' \code{ggchangepoint_level_not_applied}; \code{ggchangepoint_selection_unadjusted}
-#' (p-values computed at data-chosen locations);
+#' (p-values computed at data-chosen locations) and its subclass
+#' \code{ggchangepoint_selected_when} (a date tested as fixed in advance is
+#' one of the fit's own changepoints); \code{ggchangepoint_calibration} (a
+#' penalty or a monitor used outside what it was calibrated for);
 #' \code{ggchangepoint_collapsed_ladder}; \code{ggchangepoint_replicates_failed};
 #' \code{ggchangepoint_cp_dropped} (locations normalised away by
 #' \code{\link{as_ggcpt}()}); \code{ggchangepoint_irregular_index};

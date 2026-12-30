@@ -2790,7 +2790,7 @@ test_that("cpt_leverage() on a real fit is ordered and complete", {
 # than `n_annotators` reports.
 # ---------------------------------------------------------------------------
 
-test_that("cpt_metrics_annotated() averages exactly four metrics", {
+test_that("cpt_metrics_annotated() reports exactly four metrics", {
   full <- names(cpt_metrics(c(100, 200), c(100, 200), n = 300))
   ann <- names(cpt_metrics_annotated(c(100, 200), list(c(98, 200), c(100, 203)),
                                      n = 300))
@@ -2804,15 +2804,21 @@ test_that("cpt_metrics_annotated() averages exactly four metrics", {
                     # truth, so it is per annotator and not averaged
                     "covering_floor", "covering_scaled"))
 
-  # each averaged value is the plain unweighted mean of the per-annotator one
+  # what each is made of
   anns <- list(c(98, 200), c(100, 203), c(150))
   per <- do.call(rbind, lapply(anns, function(t) {
     cpt_metrics(c(100, 200), t, n = 300, margin = 5)
   }))
   got <- cpt_metrics_annotated(c(100, 200), anns, n = 300, margin = 5)
-  for (m in c("precision", "recall", "f1", "covering")) {
-    expect_equal(got[[m]], mean(per[[m]]), info = m)
-  }
+  # Covering is that mean. Precision, recall and F1 are the ones of the
+  # Turing benchmark since 0.9.0: a prediction any annotator marked is right,
+  # recall is averaged over the annotators, and the first observation counts
+  # as marked by everyone.
+  expect_equal(got$covering, mean(per$covering))
+  expect_equal(got$precision, 1)
+  expect_equal(got$recall, mean(c(3 / 3, 3 / 3, 1 / 2)))
+  expect_equal(got$f1, 2 * got$precision * got$recall /
+                 (got$precision + got$recall))
   expect_equal(got$n_annotators, 3L)
   expect_equal(got$n_pred, 2L)
 
@@ -2846,7 +2852,7 @@ test_that("the distance metrics could not have been averaged safely", {
   # ...and the reported table averages over all three regardless
   got <- cpt_metrics_annotated(c(100, 200), anns, n = 300, margin = 5)
   expect_equal(got$n_annotators, 3L)
-  expect_equal(got$f1, mean(per$f1))
+  expect_equal(got$recall, mean(c(3 / 3, 1 / 1, 1 / 2)))
   expect_equal(got$covering, mean(per$covering))
 })
 
@@ -3545,12 +3551,12 @@ test_that("B31: fastcpd's penalty reaches the engine and is reported", {
   # The default is fastcpd's own MBIC, and is still reported as such.
   expect_equal(cpt_detect(y, method = "fastcpd")$penalty$type, "MBIC")
   expect_equal(fastcpd_wrapper(y)$penalty$type, "MBIC")
-  # A name the two packages share is translated; one they do not is left to
-  # the engine rather than silently approximated.
+  # A name the two packages share is translated; one they do not is refused
+  # since 0.9.0. "AIC" used to become the engine's default, MBIC.
   expect_equal(cpt_detect(y, method = "fastcpd", penalty = "BIC")$penalty$type,
                "BIC")
-  expect_equal(cpt_detect(y, method = "fastcpd", penalty = "AIC")$penalty$type,
-               "MBIC")
+  expect_error(cpt_detect(y, method = "fastcpd", penalty = "AIC"),
+               "has no penalty called", class = "ggchangepoint_bad_argument")
 })
 
 test_that("B33: the label-error target band survives both edge cases", {
@@ -3835,15 +3841,18 @@ test_that("D30: a wide multivariate plot warns before it draws", {
   skip_if_not(engine_usable("InspectChangepoint"))
   # Measured: no wrapper actually produces p^2 coordinates (network_wrapper()
   # deliberately carries no data_wide, and hdcov takes an n x p matrix), and
-  # 30 panels build in half a second -- so the cost is readability, not
-  # time. Say so rather than drawing 30 unreadable slivers silently.
+  # 30 panels build in half a second, so the cost is readability, not time.
+  # Since 0.9.0 more than 24 coordinates are drawn as one heatmap; the
+  # panels are there on request, with the advice.
   set.seed(4)
   X <- matrix(stats::rnorm(80 * 30), nrow = 80)
   f <- suppressWarnings(cpt_detect(X, method = "inspect"))
   # A message, not a warning: "this will be hard to read" is advice about a
   # correct plot, and a 30-coordinate functional result is an ordinary
   # thing for fmean/fcov to produce.
-  expect_message(ggplot2::ggplot_build(ggplot2::autoplot(f)), "coordinates")
+  expect_no_message(ggplot2::ggplot_build(ggplot2::autoplot(f)))
+  expect_message(ggplot2::ggplot_build(ggplot2::autoplot(f, type = "series")),
+                 "30 stacked panels")
   small <- matrix(stats::rnorm(80 * 4), nrow = 80)
   fs <- suppressWarnings(cpt_detect(small, method = "inspect"))
   expect_s3_class(ggplot2::ggplot_build(ggplot2::autoplot(fs)),
@@ -3906,7 +3915,7 @@ test_that("B16: the bootstrap refuses a result it cannot reproduce", {
   skip_if(is.null(f))
   skip_if(!identical(f$change_in, "regression"))
   expect_error(suppressWarnings(cpt_confint(f, method = "bootstrap", B = 5)),
-               "re-run a different model")
+               "report the spread of another search")
   # The engine's own intervals are still available, and that is what `auto`
   # picks for this engine.
   expect_s3_class(cpt_confint(f, method = "native"), "tbl_df")
@@ -5187,8 +5196,13 @@ test_that("cpt_confint() says when a native interval cannot honour `level`", {
   set.seed(1)
   fit <- cpt_detect(c(stats::rnorm(100), stats::rnorm(100, 3)),
                     method = "smuce")
-  expect_warning(cpt_confint(fit, level = 0.8), "does not record the level")
+  # SMUCE's intervals have the level its `alpha` gives them, 0.5 by default
+  expect_warning(ci <- cpt_confint(fit, level = 0.8), "at level 0.5")
+  expect_equal(ci$level, 0.5)
   expect_no_warning(cpt_confint(fit))
+  # an interval someone else computed has no recorded level
+  own <- as_ggcpt(100, stats::rnorm(200), ci = cbind(95, 105))
+  expect_warning(cpt_confint(own, level = 0.8), "does not record the level")
 })
 
 test_that("monitor bookkeeping matches its documentation", {
@@ -5333,9 +5347,13 @@ test_that("the many-panel message names a route that actually draws one panel", 
   set.seed(1)
   X <- matrix(stats::rnorm(40 * 30), 40)
   fit <- cpt_detect(X, method = "ecp")
-  expect_message(p <- ggplot2::autoplot(fit), "drop the wide frame")
+  expect_message(p <- ggplot2::autoplot(fit, type = "series"),
+                 "type = \"heatmap\"", fixed = TRUE)
   expect_equal(length(unique(ggplot2::ggplot_build(p)$layout$layout$PANEL)),
                30L)
+  heat <- ggplot2::autoplot(fit)
+  expect_equal(length(unique(ggplot2::ggplot_build(heat)$layout$layout$PANEL)),
+               1L)
   fit$data_wide <- NULL
   one <- ggplot2::autoplot(fit)
   expect_equal(length(unique(ggplot2::ggplot_build(one)$layout$layout$PANEL)),
@@ -5374,6 +5392,7 @@ test_that("the posterior, run-length and ladder plots honour a time index", {
 })
 
 test_that("esac and pilliat describe every input column, flat ones included", {
+  skip_on_cran()
   skip_if_not(engine_usable("HDCD"))
   # The engine sees the matrix with its constant columns dropped, but the
   # result used to be built from that reduced matrix too: the flat column
@@ -5393,7 +5412,7 @@ test_that("esac and pilliat describe every input column, flat ones included", {
   }
 })
 
-test_that("hdcov measures its minimum spacing from the last kept changepoint", {
+test_that("hdcov keeps the strongest changepoint of a close group", {
   skip_if_not(engine_usable("changepoints"))
   # Each candidate used to be compared with its predecessor, kept or not:
   # 10, 14, 18 at `delta = 5` kept only 10, although 18 is 8 from it.
@@ -5405,7 +5424,9 @@ test_that("hdcov measures its minimum spacing from the last kept changepoint", {
   r <- hdcov_wrapper(X, threshold = 1, delta = 5)
   expect_equal(r$changepoints$cp, c(10L, 18L))
   expect_equal(r$changepoints$cusum, c(1, 3))
-  expect_equal(hdcov_wrapper(X, threshold = 1, delta = 9)$changepoints$cp, 10L)
+  # Within 9 of each other only the strongest stays: 18, with a CUSUM of 3.
+  # Until 0.9.0 it was whichever came first.
+  expect_equal(hdcov_wrapper(X, threshold = 1, delta = 9)$changepoints$cp, 18L)
 })
 
 test_that("var converts the engine's location to the last observation before it", {
@@ -5437,6 +5458,7 @@ test_that("var converts the engine's location to the last observation before it"
 })
 
 test_that("fabisearch does not claim a t-test p-value has a 1 / n_reps floor", {
+  skip_on_cran()
   skip_if_not(engine_usable("fabisearch"))
   # Each split is scored by a t-test of n_reps refitted losses against
   # n_reps permuted ones, not by a permutation p-value; the old warning fired
@@ -5533,11 +5555,10 @@ test_that("a malformed penalty is refused by name rather than replaced", {
   }
   if (engine_usable("fastcpd")) {
     expect_error(cpt_detect(x, method = "fastcpd", penalty = "nope"),
-                 "does not recognise the penalty")
-    # The documented names still run: shared ones translate, the others are
-    # left to the engine's default.
-    expect_equal(cpt_detect(x, method = "fastcpd", penalty = "AIC")$penalty$type,
-                 "MBIC")
+                 "has no penalty called \"nope\"")
+    # The names the engine shares translate; it calls Schwarz's BIC.
+    expect_equal(cpt_detect(x, method = "fastcpd", penalty = "SIC")$penalty$type,
+                 "BIC")
   }
   # Zero is a penalty ("None" resolves to it), not a malformed one.
   if (engine_usable("fpop")) {
@@ -5624,8 +5645,8 @@ test_that("segmented refuses more breakpoints than the series can hold", {
   skip_if_not(engine_usable("segmented"))
   # npsi = 1e6 on 120 observations ran without returning.
   x <- c(stats::rnorm(60), stats::rnorm(60, 3))
-  expect_error(segmented_wrapper(x, npsi = 1e6), "at most 59")
-  expect_error(segmented_wrapper(x, npsi = 60), "at most 59")
+  expect_error(segmented_wrapper(x, npsi = 1e6), "at most 58")
+  expect_error(segmented_wrapper(x, npsi = 60), "at most 58")
 })
 
 test_that("degenerate inputs are refused by name, or answered, not crashed into", {

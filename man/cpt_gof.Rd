@@ -24,8 +24,9 @@ cpt_gof(fit, lag = NULL)
 \value{
 A \code{ggcpt_gof} tibble with one row per segment (per segment
   and coordinate for a multivariate fit): \code{seg_id}, \code{start},
-  \code{end}, \code{n}, \code{mean}, \code{sd}, \code{acf1} (lag-1
-  autocorrelation of the residuals), \code{ljung_box_p},
+  \code{end}, \code{n}, \code{mean}, \code{sd} (of the residuals, so
+  that a segment's own slope is not counted as spread), \code{acf1}
+  (lag-1 autocorrelation of the residuals), \code{ljung_box_p},
   \code{shapiro_p}, and \code{too_short} (fewer than 12 observations,
   where the tests are left \code{NA}). The whole-series Ljung-Box result
   is attached as the \code{"overall"} attribute, and \code{print()}
@@ -53,6 +54,7 @@ Other inference:
 \code{\link{cpt_attribute}()},
 \code{\link{cpt_attribute_event}()},
 \code{\link{cpt_confint_coverage}()},
+\code{\link{cpt_count_bound}()},
 \code{\link{cpt_effect}()},
 \code{\link{cpt_k_weights}()},
 \code{\link{cpt_null_power}()},

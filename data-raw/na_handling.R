@@ -18,8 +18,13 @@
 #   silent_loss  anything else that returned without an error: an empty
 #                answer, or changepoints unrelated to the clean fit's
 #
-# A method whose clean fit finds nothing cannot be classified and is
-# reported as such; the table then records it as "reject", the safe value.
+# Two methods look for something this series does not have, so they get one
+# of their own: a regression whose coefficients change (hdreg), and a change
+# in the autocorrelation (wbsts). A method whose clean fit finds nothing
+# cannot be classified and is reported as such; the table then records it as
+# "reject", the safe value.
+#
+# Name methods on the command line to probe those only and replace their rows.
 suppressMessages(pkgload::load_all(".", quiet = TRUE))
 options(rgl.useNULL = TRUE, warn = 1)
 set.seed(171)
@@ -48,9 +53,27 @@ classify <- function(cp_clean, cp_na) {
   if (match_all(shifted, cp_na)) return("compacts")
   "silent_loss"
 }
-run <- function(x, m) {
+# The methods with a series of their own: `x` without gaps, and the arguments
+# that go with it, given which observations are missing.
+own <- list(
+  hdreg = local({
+    set.seed(172)
+    X <- matrix(stats::rnorm(300 * 8), 300)
+    slope <- c(rep(2, 150), rep(-2, 150))
+    y <- X[, 1] * slope + stats::rnorm(300, sd = 0.3)
+    list(x = X, args = function(gone) {
+      list(response = if (length(gone)) replace(y, gone, NA) else y)
+    })
+  }),
+  wbsts = local({
+    set.seed(173)
+    x <- c(stats::arima.sim(list(ar = -0.7), 500),
+           stats::arima.sim(list(ar = 0.8), 500))
+    list(x = x, args = function(gone) list())
+  }))
+run <- function(x, m, more = list()) {
   wrapper <- get(reg$wrapper[reg$method == m], asNamespace("ggchangepoint"))
-  args <- list(x, method = m)
+  args <- c(list(x, method = m), more)
   if ("seed" %in% names(formals(wrapper))) args$seed <- 1
   tryCatch({
     res <- suppressWarnings(suppressMessages(ggchangepoint:::with_na_allowed(
@@ -59,15 +82,23 @@ run <- function(x, m) {
   }, error = function(e) e)
 }
 out <- list()
+asked <- commandArgs(TRUE)
 for (i in seq_len(nrow(reg))) {
   m <- reg$method[i]
+  if (length(asked) && !m %in% asked) next
   if (m %in% skip || !ggchangepoint:::engine_installed(reg$engine[i])) next
   mv_only <- !reg$univariate[i]
   xc <- if (mv_only) Xclean else clean
   xn <- if (mv_only) Xna else with_na
+  more <- function(gone) list()
+  if (!is.null(own[[m]])) {
+    xc <- xn <- own[[m]]$x
+    more <- own[[m]]$args
+    if (is.matrix(xn)) xn[gaps, ] <- NA else xn[gaps] <- NA
+  }
   t0 <- proc.time()[["elapsed"]]
-  cp_clean <- run(xc, m)
-  cp_na <- run(xn, m)
+  cp_clean <- run(xc, m, more(integer()))
+  cp_na <- run(xn, m, more(gaps))
   cls <- if (inherits(cp_clean, "error")) "clean_fit_failed" else
     classify(cp_clean, cp_na)
   msg <- if (inherits(cp_na, "error")) conditionMessage(cp_na) else ""
@@ -85,5 +116,12 @@ for (i in seq_len(nrow(reg))) {
 tab <- do.call(rbind, out)
 rownames(tab) <- NULL
 print(tab, right = FALSE)
+if (length(asked)) {
+  old <- utils::read.csv(file.path("data-raw", "na_handling.csv"))
+  old[is.na(old)] <- ""
+  old <- old[!old$method %in% tab$method, ]
+  tab <- rbind(old, tab)
+  tab <- tab[order(match(tab$method, reg$method)), ]
+}
 utils::write.csv(tab, file.path("data-raw", "na_handling.csv"),
                  row.names = FALSE)

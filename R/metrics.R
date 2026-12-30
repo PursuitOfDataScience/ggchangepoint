@@ -17,9 +17,10 @@
 #' @param margin Tolerance margin for matching (default 5).
 #'
 #' @details Precision/recall use a one-to-one matching: each truth may be
-#' claimed by at most one prediction (predictions are scanned in order and
-#' take the earliest unmatched truth within \code{margin}, which yields a
-#' maximum matching for interval-structured problems). The covering metric
+#' claimed by at most one prediction. As many pairs as possible within
+#' \code{margin} are matched, and among the matchings of that size the one
+#' with the smallest total distance is used, so a prediction that is exactly
+#' right is never passed over for one that is merely close. The covering metric
 #' follows van den Burg and Williams (2020): the prediction-side partition is
 #' always well defined, so an empty \code{pred} scores the covering of the
 #' trivial single-segment partition rather than 0.
@@ -199,8 +200,10 @@ cpt_metrics <- function(pred, truth, n = NULL, margin = 5) {
 
 #' Multi-annotator evaluation
 #'
-#' Computes averaged covering and F1 scores against multiple annotation sets,
-#' as used in the Turing Change Point Dataset benchmark.
+#' The covering and F1 scores of the Turing Change Point Dataset benchmark
+#' (van den Burg and Williams 2020), for one prediction against several
+#' annotators, so a number computed here can be set beside the ones in that
+#' paper.
 #'
 #' @param pred Predicted changepoint indices, or a \code{ggcpt} fit (see
 #'   \code{\link{cpt_metrics}()}).
@@ -208,11 +211,30 @@ cpt_metrics <- function(pred, truth, n = NULL, margin = 5) {
 #' @param n Length of the series; taken from \code{pred} when it is a fit.
 #' @param margin Tolerance margin (default 5).
 #'
+#' @section How the scores are defined:
+#' These are the definitions of the benchmark's own \code{metrics.py}, and
+#' they are not averages of \code{\link{cpt_metrics}()} over annotators:
+#' \itemize{
+#'   \item \strong{Precision} is the share of predictions matched by a
+#'     changepoint that \emph{any} annotator marked, so disagreeing with one
+#'     annotator while agreeing with another is not a false positive.
+#'   \item \strong{Recall} is computed for each annotator and averaged, so
+#'     finding what only one annotator marked is rewarded in proportion.
+#'   \item \strong{F1} is the harmonic mean of those two.
+#'   \item The start of the series, position 0, is added to the prediction
+#'     and to every annotator, which keeps all of it defined when somebody
+#'     marked nothing.
+#'   \item \strong{Covering} is the average over annotators of the covering
+#'     metric in \code{\link{cpt_metrics}()}.
+#' }
+#' Up to version 0.8.0 the first three were averages of the per-annotator
+#' scores, which is stricter wherever annotators disagree: a prediction
+#' that agrees with one of three annotators scored 0.33 where the benchmark
+#' gives 0.91.
+#'
 #' @return A tibble with one row: \code{n}, \code{n_annotators},
-#'   \code{n_pred}, and the \strong{four} metrics this averages:
-#'   \code{precision}, \code{recall}, \code{f1} and \code{covering}.
-#'   Each is a plain unweighted mean of the per-annotator value from
-#'   \code{\link{cpt_metrics}()}, over all \code{n_annotators} of them.
+#'   \code{n_pred}, \code{precision}, \code{recall}, \code{f1} and
+#'   \code{covering}.
 #'
 #'   \strong{This is a narrower table than \code{\link{cpt_metrics}()}
 #'   returns}, so a call moved from one to the other loses columns:
@@ -232,9 +254,11 @@ cpt_metrics <- function(pred, truth, n = NULL, margin = 5) {
 #'   \code{\link{cpt_metrics}()} and combine them yourself if you want
 #'   them, so the divisor is yours to choose.
 #'
-#'   \code{covering} and \code{f1} are the pair the Turing Change Point
-#'   Dataset benchmark reports, which is why they are the ones averaged
-#'   here; \code{precision} and \code{recall} come along as F1's parts.
+#'   \code{covering} and \code{f1} are the pair the benchmark reports;
+#'   \code{precision} and \code{recall} come along as F1's parts.
+#' @references
+#' van den Burg, G. J. J. and Williams, C. K. I. (2020). An evaluation of
+#' change point detection algorithms. arXiv:2003.06222.
 #' @seealso \code{\link{cpt_metrics}()} for the full single-truth table
 #'   and what each column means.
 #' @export
@@ -295,6 +319,10 @@ cpt_metrics_annotated <- function(pred, annotations, n = NULL, margin = 5) {
   })
 
   avg <- do.call(rbind, results)
+  # The same range rule cpt_metrics() just applied (and warned about).
+  inside <- function(v) v[v >= 1 & v < n]
+  f <- benchmark_f1(inside(as_cp_locations(pred, "pred", sort = TRUE)),
+                    lapply(annotations, inside), margin)
 
   tibble::tibble(
     # As cpt_metrics() reports it: an integer whether it came from the
@@ -302,11 +330,39 @@ cpt_metrics_annotated <- function(pred, annotations, n = NULL, margin = 5) {
     n = as.integer(n),
     n_annotators = length(annotations),
     n_pred = avg$n_pred[1],
-    precision = mean(avg$precision, na.rm = TRUE),
-    recall = mean(avg$recall, na.rm = TRUE),
-    f1 = mean(avg$f1, na.rm = TRUE),
+    precision = f[["precision"]],
+    recall = f[["recall"]],
+    f1 = f[["f1"]],
     covering = mean(avg$covering, na.rm = TRUE)
   )
+}
+
+# Internal: the benchmark's F-measure (TCPDBench, analysis/scripts/metrics.py,
+# f_measure() with alpha = 0.5). Its locations are 0-based first observations
+# of a new segment, which is the same number as our 1-based last observation
+# of the old one, so its index 0 is 0 here too. Its matching is greedy
+# over the true locations, each taking the closest free prediction; in
+# increasing order here, where the original follows a Python set's order.
+#' @noRd
+benchmark_f1 <- function(pred, annotations, margin) {
+  X <- sort(unique(c(0, pred)))
+  sets <- lapply(annotations, function(a) sort(unique(c(0, a))))
+  n_matched <- function(truth) {
+    free <- rep(TRUE, length(X))
+    for (tau in truth) {
+      d <- abs(X - tau)
+      d[!free] <- Inf
+      j <- which.min(d)
+      if (d[j] <= margin) free[j] <- FALSE
+    }
+    sum(!free)
+  }
+  precision <- n_matched(sort(unique(unlist(sets)))) / length(X)
+  recall <- mean(vapply(sets, function(s) n_matched(s) / length(s),
+                        numeric(1)))
+  # Neither can be 0: position 0 is in every set.
+  c(precision = precision, recall = recall,
+    f1 = 2 * precision * recall / (precision + recall))
 }
 
 #' Evaluation visualization
@@ -414,27 +470,80 @@ ggcpt_eval <- function(pred, truth, data_vec = NULL, margin = 5) {
 
 # Internal helpers --------------------------------------------------------
 
-# One-to-one matching of predictions to truths within a margin. Predictions
-# are scanned in increasing order and take the earliest unmatched truth
-# within [p - margin, p + margin]; for points on a line this greedy rule
-# yields a maximum matching.
+# One-to-one matching of predictions to truths within a margin.
 #' @noRd
 match_changepoints <- function(pred, truth, margin) {
-  matched_pred <- integer(0)
-  matched_truth <- integer(0)
-  available <- rep(TRUE, length(truth))
+  m <- match_locations(pred, truth, margin)
+  data.frame(pred = pred[m$pred], truth = truth[m$truth])
+}
 
-  for (p in sort(pred)) {
-    cand <- which(available & abs(p - truth) <= margin)
-    if (length(cand) > 0) {
-      j <- cand[1]
-      matched_pred <- c(matched_pred, p)
-      matched_truth <- c(matched_truth, truth[j])
-      available[j] <- FALSE
+# Internal: the largest one-to-one matching within `margin`, and among those
+# the one with the smallest total distance, as row numbers into `pred` and
+# `truth`. Up to 0.8.0 predictions were scanned in order and took the
+# earliest free truth in range. That gives the largest matching too, but the
+# wrong pairs: with 96 and 100 predicted and a truth at 100, it paired 96,
+# so an exact hit was scored as a miss of 4 (and, for events, an event on
+# the changepoint itself was listed as one the detector did not find).
+#
+# For points on a line some best matching never crosses, so a dynamic
+# programme over the two sorted sets finds it. `lean` moves the distances
+# used to choose between pairs, never the margin: cpt_annotate_events() uses
+# it to break ties toward the observation after a changepoint.
+#' @noRd
+match_locations <- function(pred, truth, margin, lean = 0) {
+  op <- order(pred)
+  ot <- order(truth)
+  p <- pred[op]
+  tr <- truth[ot]
+  out_p <- integer(0)
+  out_t <- integer(0)
+  if (length(p) && length(tr)) {
+    # Points further apart than `margin` cannot be matched across the gap,
+    # which cuts the line into short independent stretches.
+    pts <- sort(c(p, tr))
+    cuts <- c(-Inf, pts[which(diff(pts) > margin) + 1L])
+    gp <- split(seq_along(p), findInterval(p, cuts))
+    gt <- split(seq_along(tr), findInterval(tr, cuts))
+    for (g in intersect(names(gp), names(gt))) {
+      m <- match_stretch(p[gp[[g]]], tr[gt[[g]]], margin, lean)
+      out_p <- c(out_p, op[gp[[g]][m$pred]])
+      out_t <- c(out_t, ot[gt[[g]][m$truth]])
     }
   }
+  o <- order(pred[out_p], truth[out_t])
+  list(pred = out_p[o], truth = out_t[o])
+}
 
-  data.frame(pred = matched_pred, truth = matched_truth)
+#' @noRd
+match_stretch <- function(p, tr, margin, lean) {
+  m <- length(p)
+  k <- length(tr)
+  # A pair is worth more than any total distance, so more pairs always win.
+  worth <- (margin + abs(lean) + 1) * min(m, k) + 1
+  best <- numeric(k)
+  move <- matrix(as.raw(0), m, k)
+  for (i in seq_len(m)) {
+    gain <- ifelse(abs(p[i] - tr) <= margin,
+                   worth - abs(p[i] - tr + lean), -Inf)
+    new <- cummax(pmax(best, c(0, best[-k]) + gain))
+    move[i, ] <- as.raw(ifelse(new == best, 0L,
+                               ifelse(new == c(0, new[-k]), 1L, 2L)))
+    best <- new
+  }
+  i <- m
+  j <- k
+  out_p <- integer(0)
+  out_t <- integer(0)
+  while (i > 0L && j > 0L) {
+    step <- as.integer(move[i, j])
+    if (step == 2L) {
+      out_p <- c(i, out_p)
+      out_t <- c(j, out_t)
+    }
+    if (step != 1L) i <- i - 1L
+    if (step != 0L) j <- j - 1L
+  }
+  list(pred = out_p, truth = out_t)
 }
 
 calc_covering <- function(pred, truth, n) {

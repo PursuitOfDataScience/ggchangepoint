@@ -14,6 +14,7 @@ cpt_screen(
   alpha = 0.05,
   control = c("fdr", "fdr_dependent", "fwer", "none"),
   method = NULL,
+  variance = c("longrun", "segment", "selfnorm"),
   ...
 )
 
@@ -27,21 +28,20 @@ cpt_screen(
 }
 \arguments{
 \item{x}{A list of numeric vectors, or a matrix or data frame with one
-column per series, as for \code{\link{cpt_batch}()}. For
-\code{print()}, \code{tidy()} and \code{glance()}, a
-\code{ggcpt_screen} object.}
+column per series, as for \code{\link{cpt_batch}()}. A series with
+missing values is tested on the values it has. For \code{print()},
+\code{tidy()} and \code{glance()}, a \code{ggcpt_screen} object.}
 
 \item{test}{Which test gives each series its p-value:
 \code{"pettitt"} (default), \code{"cusum"} or \code{"supF"}; see
-\code{\link{cpt_test_null}()}. Pettitt's rank test is the default
-because a panel adjustment works in the far tail of each test's null
-distribution, and there its p-value errs on the safe side while the
-CUSUM's Kolmogorov limit does not at moderate lengths: measured on
-panels of 100 series of 120 observations, ten of them with a shift of
-one standard deviation, the false discovery rate at \code{alpha =
-0.05} was 0.030 with Pettitt and 0.065 with the CUSUM, for the same
-power (0.97 and 0.98; 300 panels). At 500 observations both held (0.039
-and 0.052).}
+\code{\link{cpt_test_null}()}. Pettitt's rank test is the default: it
+needs no estimate of the noise, and an outlier does not move it. On
+independent observations the CUSUM does as well: in panels of 100
+series of 120 observations, ten of them with a shift of one standard
+deviation, the false discovery rate at \code{alpha = 0.05} was 0.023
+with Pettitt and 0.031 with the CUSUM, and the share of shifts found
+0.98 and 0.97 (600 panels). At 500 observations the rates were 0.034
+and 0.032.}
 
 \item{alpha}{Error level across the panel. Defaults to \code{0.05}.}
 
@@ -56,17 +56,25 @@ adjustment, which is what running each test on its own amounts to.}
 series is segmented with \code{\link{cpt_detect}()} and the result kept
 in a \code{result} column. Defaults to \code{NULL} (screen only).}
 
+\item{variance}{The noise scale of \code{test = "cusum"}, as in
+\code{\link{cpt_test_null}()}. Defaults to \code{"longrun"}.}
+
 \item{...}{Passed to \code{\link{cpt_detect}()} when \code{method} is
-given.}
+given. A flagged series with missing values is segmented with
+\code{na_action = "omit"} unless this says otherwise.}
 
 \item{object}{A \code{ggcpt_screen} object, for \code{autoplot()}.}
 }
 \value{
 A \code{ggcpt_screen} tibble with one row per series, ordered by
-  p-value: \code{series}, \code{rank}, \code{n}, \code{statistic},
-  \code{p_value}, \code{p_adjusted}, \code{flagged} and \code{location}
-  (where the test statistic peaks), plus \code{n_changepoints} and
-  \code{result} (a list-column of \code{ggcpt} fits, \code{NULL} for
+  p-value: \code{series}, \code{rank}, \code{n} (observations tested,
+  missing values not counted), \code{statistic}, \code{p_value},
+  \code{p_adjusted}, \code{flagged}, \code{location} (where the test
+  statistic peaks, as a position in the series given) and \code{message}
+  (\code{NA} unless the series could not be tested or segmented), plus
+  \code{location_index} after \code{location} when every series brings
+  time stamps of its own (a \code{ts}, say), and \code{n_changepoints}
+  and \code{result} (a list-column of \code{ggcpt} fits, \code{NULL} for
   series not flagged) when \code{method} is given. \code{print()},
   \code{autoplot()} (the sorted p-values against the rejection line),
   \code{tidy()} and \code{glance()} work on it.
@@ -85,10 +93,29 @@ Each series' p-value is valid for that series. Across a panel of
 \eqn{m \alpha} of them, and nothing in a per-series answer says so. The
 adjustment is over the series, so its guarantee is about the panel:
 under \code{"fdr"}, of the series flagged, the expected share that did
-not change is at most \code{alpha}. The tests assume independent
-observations within a series, and autocorrelation makes every one of
-them reject too often; \code{\link{cpt_assumptions}()} checks a single
-fit for it.
+not change is at most \code{alpha}.
+}
+
+\section{Series correlated in time}{
+
+Pettitt's test and sup-F assume independent observations within a
+series, and autocorrelation makes both reject too often. For such panels
+use \code{test = "cusum"}, whose noise scale allows for it, and
+\code{variance = "selfnorm"} when the series are short. In the panels
+above with autocorrelated noise (lag-one correlation 0.4) the false
+discovery rate at 500 observations was 0.62 with Pettitt, 0.055 with the
+CUSUM and 0.049 with the self-normalised one (shifts found: 1.00, 1.00
+and 0.96). At 120 observations it was 0.53, 0.19 and 0.08 (0.95, 0.61 and
+0.33): little can be said there. \code{\link{cpt_assumptions}()} checks a
+single fit.
+}
+
+\section{Series that cannot be tested}{
+
+One bad series does not cost the panel its answer. A series too short for
+the test, or with infinite values, keeps its row, with \code{NA} for the
+p-value and the reason in \code{message}. It is left out of the
+adjustment, which is over the series tested.
 }
 
 \examples{
@@ -110,6 +137,7 @@ Other inference:
 \code{\link{cpt_attribute}()},
 \code{\link{cpt_attribute_event}()},
 \code{\link{cpt_confint_coverage}()},
+\code{\link{cpt_count_bound}()},
 \code{\link{cpt_effect}()},
 \code{\link{cpt_gof}()},
 \code{\link{cpt_k_weights}()},

@@ -13,6 +13,10 @@
 #'   \code{tidy()} and \code{autoplot()}; so is a data frame together with
 #'   \code{y} (and optionally \code{index}).
 #'
+#'   Also a \code{\link[stats]{dist}} object, for observations that are not
+#'   numbers but can be compared: texts, networks, images. It is segmented by
+#'   \code{\link{kernel_wrapper}()}, the default (and only) method for one.
+#'
 #'   Also a \strong{formula} with \code{data}: \code{y ~ x1 + x2} fits
 #'   breakpoints in a regression (methods \code{"strucchange"},
 #'   \code{"segmented"} and \code{"fastcpd"}; see \code{cpt_methods()}'s
@@ -59,9 +63,13 @@
 #'   (\code{"MBIC"}, \code{"BIC"}, \code{"SIC"}, \code{"AIC"},
 #'   \code{"Hannan-Quinn"}, \code{"None"}) or a numeric penalty value.
 #'   Defaults to \code{"MBIC"}. See the penalty-semantics section of
-#'   \code{\link{cpt_penalty}} for how each engine interprets it; methods
+#'   \code{\link{cpt_penalty}} for how each engine interprets it. Methods
 #'   that use thresholds, significance levels, or posteriors instead of
-#'   penalties ignore this argument, and \code{"segneigh"} falls back to
+#'   penalties have no use for it: giving them one warns (class
+#'   \code{ggchangepoint_penalty_ignored}) and names the argument that does
+#'   the job. For \code{"kernel"} the default is a penalty calibrated by
+#'   permutation, and only a number replaces it. \code{"segneigh"} falls
+#'   back to
 #'   \code{"SIC"} because \pkg{changepoint} does not implement MBIC for
 #'   Segment Neighbourhood. Note also that the default \code{"MBIC"} is
 #'   resolved to a \emph{numeric} value for the numeric-penalty engines
@@ -283,6 +291,8 @@ cpt_detect <- function(x,
                        keep_fit = TRUE) {
 
   user_call <- match.call()
+  penalty_given <- !missing(penalty)
+  method_given <- !missing(method)
   y_expr <- substitute(y)
   index_expr <- substitute(index)
   group_expr <- substitute(group)
@@ -322,13 +332,14 @@ cpt_detect <- function(x,
     }
     spec <- formula_series(x, data, index_expr, caller)
     if (!spec$intercept_only) {
+      if (penalty_given) warn_penalty_ignored(method, penalty)
       return(detect_regression(
         spec, method = method, change_in = change_in, penalty = penalty,
         family = family, na_action = na_action, fixed = fixed,
         within = within, min_segment = min_segment, min_effect = min_effect,
         keep_fit = keep_fit, user_call = user_call, ...))
     }
-    x <- spec$y
+    x <- apply_offset(spec, family, method)$y
     if (!is.null(spec$index)) {
       index <- spec$index
       index_label <- spec$index_label
@@ -339,6 +350,25 @@ cpt_detect <- function(x,
     cpt_abort("`data` is only used with a formula: `cpt_detect(y ~ x, data ",
               "= d)`. For a data frame of series, pass it as `x` (with `y =` ",
               "to pick the column).", class = "bad_argument")
+  }
+
+  # ---- distances ---------------------------------------------------------------
+  if (inherits(x, "dist")) {
+    refused <- c(y = !is.null(y_expr), group = !is.null(group_expr),
+                 family = !is.null(family), fixed = !is.null(fixed),
+                 min_effect = !is.null(min_effect))
+    if (any(refused)) {
+      cpt_abort(paste0("`", names(refused)[refused], "`", collapse = ", "),
+                " cannot be used with distances: ",
+                "`x` holds how far apart the observations are, not their ",
+                "values.", class = "unsupported",
+                data = list(argument = names(refused)[refused]))
+    }
+    return(detect_distances(
+      x, method = if (method_given) method else "kernel",
+      change_in = change_in, penalty = penalty, index = index,
+      within = within, min_segment = min_segment, keep_fit = keep_fit,
+      user_call = user_call, dots = list(...)))
   }
 
   # ---- grouped and long data frames ------------------------------------------
@@ -374,8 +404,14 @@ cpt_detect <- function(x,
       cpt_abort("`y` must select a numeric column; got ", class(yv)[1], ".",
                 class = "bad_argument")
     }
+    # A tsibble states its own index, so choosing one of its measures with
+    # `y =` must not lose it.
     index <- if (!is.null(index_expr)) {
       df_column(df, index_expr, "index", caller)
+    } else if (inherits(x, "tbl_ts") &&
+               requireNamespace("tsibble", quietly = TRUE)) {
+      index_label <- tsibble::index_var(x)
+      x[[index_label]]
     } else {
       NULL
     }
@@ -386,10 +422,10 @@ cpt_detect <- function(x,
   }
 
   # ---- planned and registered methods --------------------------------------
-  # `cpt_methods()` advertises four engines as "planned", but match.arg()
-  # answered a request for one of them with the generic "'arg' should be one
-  # of ..." list, which does not contain it -- so the table said the name
-  # exists and the dispatcher said it does not. Name the situation instead.
+  # `cpt_methods()` advertises engines as "planned", but match.arg() answered
+  # a request for one of them with the generic "'arg' should be one of ..."
+  # list, which does not contain it: the table said the name exists and the
+  # dispatcher said it does not. Name the situation instead.
   if (is.character(method) && length(method) == 1L &&
       method %in% planned_methods()$method) {
     pl <- planned_methods()
@@ -410,6 +446,21 @@ cpt_detect <- function(x,
     NULL
   }
   if (is.null(registered)) {
+    # A name the package knows, but not as a detector of this function.
+    elsewhere <- if (is.character(method) && length(method) == 1L) {
+      switch(method,
+        cusum = , ewma = , edetector = , focus = paste0(
+          "it is a chart that reads the data as they arrive, so it belongs ",
+          "to `cpt_monitor(\"", method, "\")`."),
+        robust = paste0(
+          "a loss that resists outliers is `method = \"gfpop\"` with ",
+          "`robust_k`, or `method = \"binsegrcpp\"` with ",
+          "`distribution = \"l1\"`."))
+    }
+    if (!is.null(elsewhere)) {
+      cpt_abort("`", method, "` is not a method of cpt_detect(): ", elsewhere,
+                class = "unknown_method", data = list(value = method))
+    }
     builtin <- builtin_registry()$method
     method <- cpt_match_arg(
       method, builtin, class = "unknown_method",
@@ -441,12 +492,23 @@ cpt_detect <- function(x,
   x <- series$values
   idx <- series$index
   if (!is.null(index_label)) series$index_label <- index_label
+  # What the engine is given beyond the series, for the record on the
+  # result: what `change_in` decides, and what the caller passed on.
+  given_args <- if (is.null(registered) && is.null(fam)) {
+    utils::modifyList(request_args(method, change_in), dots)
+  } else {
+    dots
+  }
+  n_given <- NROW(x)
 
   # ---- missing values ------------------------------------------------------
   na_info <- NULL
   if (na_action == "omit") {
     na_info <- omit_missing(x)
-    if (!is.null(na_info)) x <- na_info$x
+    if (!is.null(na_info)) {
+      x <- na_info$x
+      dots <- subset_observation_args(dots, na_info$pos, n_given)
+    }
   } else if (na_action == "engine") {
     check_engine_na(method, registered)
   }
@@ -460,12 +522,23 @@ cpt_detect <- function(x,
   # the ones taking a character penalty and the ones taking a numeric one --
   # sees a value it understands.
   if (inherits(penalty, "ggcpt_penalty_model")) {
-    penalty <- unname(stats::predict(penalty,
-                                     if (is.matrix(x) || is.data.frame(x)) {
-                                       as.numeric(as.matrix(x)[, 1])
-                                     } else {
-                                       as.numeric(x)
-                                     }))[1]
+    if (NCOL(x) > 1L) {
+      # Predicted from the first column alone, and applied to all of them.
+      cpt_abort("A learned penalty is predicted from the features of one ",
+                "series, and `x` has ", NCOL(x), " columns. Pass a number, ",
+                "for example predict(model, <one column>).",
+                class = "wrong_dimension")
+    }
+    penalty <- unname(stats::predict(penalty, as.numeric(as.matrix(x))))[1]
+  }
+
+  calibration <- NULL
+  if (inherits(penalty, "ggcpt_calibration")) {
+    calibration <- penalty
+    check_calibration(calibration, method, change_in, fam$family, x,
+                      c(given_args, list(min_segment = min_segment,
+                                         min_effect = min_effect)))
+    penalty <- calibration$penalty
   }
 
   # `penalty` reaches the engines by half a dozen routes, and a malformed
@@ -484,6 +557,7 @@ cpt_detect <- function(x,
                 paste(format(penalty), collapse = ", "), ").",
                 class = "bad_argument")
     }
+    if (penalty_given) warn_penalty_ignored(method, penalty)
   }
 
   is_mv <- is.matrix(x) || is.data.frame(x)
@@ -499,8 +573,10 @@ cpt_detect <- function(x,
 
   # ---- what the data look like ---------------------------------------------
   warn_short_series(n)
-  warn_data_type(x, family, method)
-  if (is.null(fam) || identical(fam$family, "gaussian")) {
+  warn_data_type(x, family %||% dots$family, method)
+  # A calibrated penalty is in the series' own units already.
+  if (is.null(calibration) &&
+      (is.null(fam) || identical(fam$family, "gaussian"))) {
     warn_scale_sensitive(x, method, change_in)
   }
 
@@ -566,14 +642,17 @@ cpt_detect <- function(x,
                                                      "fixed"))
   windows <- within_windows(within, idx, n_orig)
   if (!is.null(windows) && !is.null(keep_mask)) {
-    windows[] <- to_fit_positions(windows)
+    windows <- compact_windows(windows, na_info$pos)
   }
 
-  run_one <- function(xx) {
+  run_one <- function(xx, rows = NULL) {
+    piece_dots <- if (is.null(rows)) dots else
+      subset_observation_args(dots, rows, n)
     tryCatch(
       dispatch_method(method, registered, xx, change_in = change_in,
                       penalty = penalty, frequency = series$frequency,
-                      dots = dots, fam = fam, derived_extra = derived_extra,
+                      dots = piece_dots, fam = fam,
+                      derived_extra = derived_extra,
                       na_engine = identical(na_action, "engine")),
       ggchangepoint_engine_missing = function(e) {
         if (!is.null(registered)) stop(e)
@@ -593,9 +672,11 @@ cpt_detect <- function(x,
       call = user_call,
       extra_cp_cols = as.list(parts$changepoints[, setdiff(
         names(parts$changepoints), c("cp", "cp_value")), drop = FALSE]),
+      fitted = parts$fitted, regions = parts$regions,
       data_wide = if (is_mv) mv_data_wide(as_mv_matrix(x)))
     res$pieces <- parts$pieces
     res$constraints <- list(fixed = fixed_pos)
+    res[names(template$reading)] <- template$reading
     if (!is.null(registered)) res$registered <- TRUE
   } else {
     res <- run_one(x)
@@ -611,6 +692,12 @@ cpt_detect <- function(x,
 
   runtime <- proc.time()[["elapsed"]] - t0
   res$runtime <- runtime
+  if (!is.null(calibration)) {
+    res$penalty <- list(type = "calibrated", value = calibration$penalty,
+                        target = calibration$target,
+                        noise = calibration$null)
+  }
+  res$engine_args <- record_engine_args(given_args, n_given)
   # Record the call the user actually made. The wrappers each store their own
   # match.call(), which for a dispatched run is an internal, unexported helper
   # (`wrap_cpt_to_ggcpt(x = data_vec, change_in = ci, ...)`) that the reader
@@ -626,15 +713,7 @@ cpt_detect <- function(x,
   }
   if (!is.null(na_info)) res <- restore_missing(res, na_info)
   res <- attach_index(res, idx, series$index_label)
-  # Recorded, not warned: autocorrelated residuals are most real series,
-  # and a warning on every one would be tuned out within a week (§201.2).
-  # cpt_assumptions() and cpt_report() read it.
-  dep <- residual_dependence(res$data$value, res$changepoints$cp,
-                             fitted = residual_signal(res))
-  if (!is.null(dep)) {
-    res$diagnostics <- c(res$diagnostics %||% list(),
-                         list(residual_dependence = dep))
-  }
+  res <- attach_dependence(res)
   warn_implausible_count(res)
   if (!keep_fit) {
     res$fit <- NULL
@@ -651,7 +730,8 @@ dispatch_method <- function(method, registered, x, change_in, penalty,
                             frequency, dots, fam, derived_extra,
                             na_engine = FALSE) {
   is_mv <- is.matrix(x) || is.data.frame(x)
-  data_vec <- if (is_mv) as.numeric(as.matrix(x)[, 1]) else as.numeric(x)
+  data_vec <- if (inherits(x, "dist")) seq_len(attr(x, "Size")) else
+    if (is_mv) as.numeric(as.matrix(x)[, 1]) else as.numeric(x)
   reg <- full_registry()
   fam_args <- if (!is.null(fam)) fam$args else list()
   run <- function() {
@@ -683,6 +763,9 @@ dispatch_method <- function(method, registered, x, change_in, penalty,
       if (method == "segneigh" && identical(penalty, "MBIC")) {
         penalty <- "SIC"
       }
+      # The engine answers "Unknown Penalty" to any other name, an error of
+      # its own that a benchmark then recorded as a finding about the engine.
+      penalty <- check_penalty_name(penalty)
       extra <- c(fam_args[setdiff(names(fam_args), ".cpt_ci")],
                  derived_extra)
       extra <- extra[setdiff(names(extra), names(dots))]
@@ -707,13 +790,14 @@ dispatch_method <- function(method, registered, x, change_in, penalty,
                   paste0("\"", numeric_penalty_names(), "\"", collapse = ", "),
                   ", or a number.", class = "bad_argument")
       }
+      # "AIC", "Hannan-Quinn", "sSIC" and "None" used to run the engine's
+      # default, MBIC, without a word: four names for one answer.
       if (identical(method, "fastcpd") && is.character(penalty) &&
-          !toupper(penalty) %in% toupper(c("MDL", numeric_penalty_names()))) {
-        cpt_abort("Method `fastcpd` does not recognise the penalty \"",
-                  penalty, "\". Use \"MBIC\", \"BIC\", \"SIC\" or \"MDL\", ",
-                  "which it shares, one of the names left to its default ",
-                  "(\"AIC\", \"Hannan-Quinn\", \"sSIC\", \"None\"), or a ",
-                  "number.", class = "bad_argument")
+          !toupper(penalty) %in% c("MBIC", "BIC", "SIC", "MDL")) {
+        cpt_abort("Method `fastcpd` has no penalty called \"", penalty,
+                  "\". Use \"MBIC\", \"BIC\" (or \"SIC\"), \"MDL\", or a ",
+                  "number, which becomes its `beta`.", class = "bad_argument",
+                  data = list(method = method, requested = penalty))
       }
 
       # Call the registry's wrapper with the arguments this dispatcher
@@ -731,6 +815,24 @@ dispatch_method <- function(method, registered, x, change_in, penalty,
                   class = "internal")
       }
       derived <- derived_args_for(method, change_in, pen_val)
+      # The kernel cost is in units of the distance, where none of the named
+      # penalties means anything: its default is calibrated by permutation.
+      if (identical(method, "kernel")) {
+        if (is.numeric(penalty)) {
+          derived$penalty <- as.numeric(penalty)
+        } else if (!is.null(penalty) && !identical(penalty, "MBIC")) {
+          cpt_abort("Method `kernel` measures its cost in units of the ",
+                    "distance, where \"", penalty, "\" has no meaning. Leave ",
+                    "`penalty` out to have it calibrated by permutation (at ",
+                    "level `alpha`), or pass a number.",
+                    class = "bad_argument",
+                    data = list(method = method, requested = penalty))
+        }
+      }
+      # geomcp runs PELT, so it takes a penalty by name or by number, and it
+      # is the wrapper that knows which. It was left out of the derived
+      # arguments: `penalty = 1`, `50` and `1e6` gave the same answer.
+      if (identical(method, "geomcp")) derived$penalty <- penalty
       derived <- utils::modifyList(derived, fam_args, keep.null = TRUE)
       derived <- utils::modifyList(derived, derived_extra, keep.null = TRUE)
       # A seasonal frequency the input carried (see as_cpt_series()) is one
@@ -772,8 +874,65 @@ dispatch_method <- function(method, registered, x, change_in, penalty,
   if (na_engine) with_na_allowed(run()) else run()
 }
 
+# Internal: cpt_detect() for a `dist` object. The observations have no
+# values, so everything that works on values is out: a family, a minimum
+# effect, scale and data-type warnings, residuals.
+#' @noRd
+detect_distances <- function(x, method, change_in, penalty, index, within,
+                             min_segment, keep_fit, user_call, dots) {
+  if (!identical(method, "kernel")) {
+    method <- cpt_match_arg(
+      method, full_registry()$method, name = "method",
+      class = "unknown_method",
+      hint = "Only `kernel` takes distances.")
+    if (method != "kernel") {
+      cpt_abort("Method `", method, "` needs the observations themselves, ",
+                "and `x` holds the distances between them. Use ",
+                "`method = \"kernel\"`.", class = "unsupported",
+                data = list(method = method, requested = "dist",
+                            supported = "kernel"))
+    }
+  }
+  change_in <- cpt_match_arg(change_in, cpt_change_in_levels())
+  validate_method_change_in("kernel", change_in)
+  if (is.numeric(penalty)) validate_scalar(penalty, "penalty", min = 0)
+  n <- attr(x, "Size")
+  # Coerced through a series of the right length, so an index means here
+  # what it means everywhere else, and is checked by the same code.
+  series <- as_cpt_series(seq_len(n), index = index)
+  warn_short_series(n)
+  dots <- validate_choice_args("kernel", dots)
+  check_dots_names(names(dots), "kernel", "kernel_wrapper")
+  derived_extra <- list()
+  if (!is.null(min_segment)) {
+    if ("min_seg_len" %in% names(dots)) {
+      cpt_abort("`min_segment` and `min_seg_len` both set the minimum ",
+                "segment length; pass one.", class = "bad_argument")
+    }
+    derived_extra <- min_segment_translate("kernel", min_segment, n)
+  }
+  windows <- within_windows(within, series$index, n)
+  t0 <- proc.time()[["elapsed"]]
+  res <- dispatch_method("kernel", NULL, x, change_in = change_in,
+                         penalty = penalty, frequency = NULL, dots = dots,
+                         fam = NULL, derived_extra = derived_extra)
+  if (!is.null(min_segment)) res$constraints$min_segment <- min_segment
+  if (!is.null(windows)) {
+    res$constraints$within <- windows
+    res <- apply_within(res, windows)
+  }
+  res$runtime <- proc.time()[["elapsed"]] - t0
+  res$engine_args <- record_engine_args(dots, n)
+  res$call <- record_call(user_call, "cpt_detect")
+  res <- attach_index(res, series$index, series$index_label)
+  if (!keep_fit) res$fit <- NULL
+  res
+}
+
 # Internal: the change type and penalty a fixed-changepoint fit reports,
-# read off the first stretch that ran (every stretch ran the same request).
+# read off the first stretch that ran (every stretch ran the same request),
+# and the slots that say how to read its regions and intervals. Without
+# those, capa's anomalous windows were printed as significance regions.
 #' @noRd
 run_template <- function(pieces, method, change_in) {
   first <- Filter(Negate(is.null), pieces)
@@ -781,7 +940,11 @@ run_template <- function(pieces, method, change_in) {
     return(list(change_in = change_in,
                 penalty = list(type = NA_character_, value = NA_real_)))
   }
-  list(change_in = first[[1]]$change_in, penalty = first[[1]]$penalty)
+  one <- first[[1]]
+  list(change_in = one$change_in, penalty = one$penalty,
+       reading = unclass(one)[intersect(
+         c("region_kind", "region_level", "cp_from_regions", "ci_level"),
+         names(one))])
 }
 
 # Internal: run a user-registered detector and normalise whatever it returns
@@ -910,25 +1073,22 @@ run_registered_method <- function(entry, x, change_in, penalty, ...) {
 # place so `cpt_detect()` can recognise the name and say so, rather than
 # denying it exists.
 #
-# Three wait on CRAN: `robseg`, `FOCuS` and `changeforest` have never been
-# on it. `gfpop`, the fourth of 0.7.0's five, returned to CRAN (1.1.2,
-# September 2026) and is wired in 0.8.0. `hdbinseg` is on CRAN (1.0.3) but
-# requires R >= 4.5, which the release checks here cannot run with every
-# engine, so `sbs` waits for 0.9.0 rather than shipping untested.
+# One is left. `changeforest` is on conda-forge and GitHub, not on CRAN. Of
+# the others this table has held, `gfpop` was wired in 0.8.0 and `sbs` in
+# 0.9.0; `robust` (robseg, never on CRAN) is what `gfpop` with `robust_k`
+# and `binsegrcpp` with `distribution = "l1"` do, exact on 97% of 40 series
+# with t2 noise; and `focus` is a chart, native to `cpt_monitor()`.
 #
-# The point of `cpt_register_method()` (see R/registry.R) is that none of
-# these is a hard blocker any more: install the engine from wherever it
-# lives and register it, and `cpt_detect()` dispatches to it with the whole
-# ggcpt toolchain attached.
+# The point of `cpt_register_method()` (see R/registry.R) is that an engine
+# outside CRAN is not a blocker: install it from wherever it lives and
+# register it, and `cpt_detect()` dispatches to it with the whole ggcpt
+# toolchain attached.
 #' @noRd
 planned_methods <- function() {
-  tibble::tribble(
+  cached("planned_methods", tibble::tribble(
     ~method,        ~change_in,                     ~engine,        ~status,   ~target_release,
-    "robust",       "mean (robust loss)",           "robseg",       "planned", "when on CRAN",
-    "focus",        "mean (online)",                "FOCuS",        "planned", "when on CRAN",
-    "sbs",          "mean (high-dimensional)",      "hdbinseg",     "planned", "0.9.0",
     "changeforest", "distribution (random forest)", "changeforest", "planned", "when on CRAN"
-  )
+  ))
 }
 
 #' Introspect available changepoint detection methods
@@ -948,7 +1108,8 @@ planned_methods <- function() {
 #' \describe{
 #'   \item{method}{Method name as passed to \code{cpt_detect()}.}
 #'   \item{change_in}{What types of change the method can detect.}
-#'   \item{engine}{The upstream R package that implements the method.}
+#'   \item{engine}{The R package that implements the method:
+#'         \code{"ggchangepoint"} itself for \code{kernel}.}
 #'   \item{status}{\code{"available"} (wired in this release),
 #'         \code{"registered"} (supplied by the user this session; see
 #'         \code{\link{cpt_register_method}()}), or \code{"planned"}
@@ -988,13 +1149,13 @@ planned_methods <- function() {
 #'         whole series through \code{\link{cpt_detect}()} it reports
 #'         roughly \eqn{n / \mathrm{arl0}} changepoints by construction.
 #'         It does \strong{not} mean the method can be passed to
-#'         \code{\link{cpt_monitor}()}, which takes its own five:
+#'         \code{\link{cpt_monitor}()}, which takes its own six:
 #'         \code{"edetector"}, \code{"cpm"}, \code{"ocd"},
-#'         \code{"cusum"} and \code{"ewma"}. The two sets overlap without
-#'         coinciding: \code{bocpd} is an online algorithm this table marks
-#'         but the monitor does not offer, and \code{edetector},
-#'         \code{cusum} and \code{ewma} are native to this package rather
-#'         than wrapped engines, so they have no row here at all.}
+#'         \code{"cusum"}, \code{"ewma"} and \code{"focus"}. The two sets
+#'         overlap without coinciding: \code{bocpd} is an online algorithm
+#'         this table marks but the monitor does not offer, and
+#'         \code{edetector}, \code{cusum}, \code{ewma} and \code{focus}
+#'         are native to the monitor and have no row here at all.}
 #'   \item{families, choices, formula, min_segment, na_handling,
 #'         cp_convention_upstream}{The modelling vocabulary (omitted when
 #'         \code{capabilities = FALSE}): the distribution families
@@ -1102,7 +1263,10 @@ cpt_methods <- function(capabilities = TRUE) {
 # `find.package()` answers the actual question and touches nothing.
 #' @noRd
 engine_installed <- function(pkg) {
-  if (pkg %in% c("changepoint", "changepoint.np", "ecp")) return(TRUE)  # Imports
+  # The imported engines, and the methods implemented here.
+  if (pkg %in% c("changepoint", "changepoint.np", "ecp", "ggchangepoint")) {
+    return(TRUE)
+  }
   length(suppressWarnings(find.package(pkg, quiet = TRUE))) > 0L
 }
 
@@ -1216,6 +1380,7 @@ resolve_numeric_penalty <- function(penalty, n) {
               "cpt_detect(x, penalty = model), or predict(model, x) and pass the ",
               "number.", class = "bad_argument")
   }
+  if (inherits(penalty, "ggcpt_calibration")) return(penalty$penalty)
   if (is.numeric(penalty)) return(as.numeric(penalty))
   if (is.character(penalty)) {
     if (penalty %in% numeric_penalty_names()) {
@@ -1242,9 +1407,16 @@ numeric_penalty_names <- function() {
 # called directly, and a model reaching an engine surfaces as "'list' object
 # cannot be coerced to type 'double'". Resolving here means
 # `fpop_wrapper(x, penalty = model)` simply works, on the same series the
-# wrapper is about to segment.
+# wrapper is about to segment. A calibrated penalty is checked against the
+# method and change of the wrapper it was given to.
 #' @noRd
-resolve_penalty_model <- function(penalty, data_vec) {
+resolve_penalty_model <- function(penalty, data_vec, method,
+                                  change_in = "mean") {
+  if (inherits(penalty, "ggcpt_calibration")) {
+    check_calibration(penalty, method, change_in, penalty$family, data_vec,
+                      penalty$args)
+    return(penalty$penalty)
+  }
   if (!inherits(penalty, "ggcpt_penalty_model")) return(penalty)
   unname(stats::predict(penalty, as.numeric(data_vec)))[1]
 }
@@ -1355,20 +1527,28 @@ wrap_ecp_to_ggcpt <- function(x, ...) {
 #'     is supplied via \code{cpt_detect()}, it is resolved to a numeric value
 #'     using \code{cpt_penalty()} before dispatch.
 #'   \item \strong{Search-based methods} (WBS, WBS2, NOT, MOSUM, IDetect,
-#'     TGUH): use internal model-selection criteria (e.g., sSIC, threshold)
-#'     and generally \emph{ignore} the \code{penalty} argument. Specify
-#'     thresholds via the wrapper's own arguments.
+#'     TGUH): use internal model-selection criteria (e.g., sSIC, threshold),
+#'     which \code{penalty} does not reach. Specify thresholds via the
+#'     wrapper's own arguments. This holds for every method not named in
+#'     this list: \code{cpt_detect()} warns (class
+#'     \code{ggchangepoint_penalty_ignored}) when a penalty is passed to
+#'     one, and names the argument that does its job.
 #'   \item \strong{\code{fastcpd}} takes its penalty as \code{beta}, on its
 #'     own scale, and defaults to its native \code{"MBIC"}.
 #'     \code{cpt_detect()} forwards a numeric \code{penalty} as
 #'     \code{beta}, and translates the three names the two packages share
 #'     (\code{"MBIC"}, \code{"BIC"}/\code{"SIC"}, \code{"MDL"}). Any other
-#'     character penalty (\code{"AIC"}, \code{"Hannan-Quinn"},
-#'     \code{"sSIC"}, \code{"None"}) has no \pkg{fastcpd} equivalent and
-#'     is left to the engine's default rather than being silently
-#'     approximated; pass \code{beta} yourself to pin it. Whatever is used
-#'     is recorded on the result, so \code{print()} and \code{glance()}
-#'     report the penalty of the fit in hand.
+#'     name (\code{"AIC"}, \code{"Hannan-Quinn"}, \code{"sSIC"},
+#'     \code{"None"}) has no \pkg{fastcpd} equivalent and is refused; pass
+#'     a number instead. Whatever is used is recorded on the result, so
+#'     \code{print()} and \code{glance()} report the penalty of the fit in
+#'     hand.
+#'   \item \strong{\code{kernel}} measures its cost in units of the
+#'     distance between observations, so no named penalty applies. Its
+#'     default is calibrated by permutation; a number is used as it is.
+#'   \item \strong{\code{geomcp}} runs PELT on its two mapped series and
+#'     takes \code{"MBIC"}, \code{"BIC"}/\code{"SIC"},
+#'     \code{"Hannan-Quinn"} or a number, the same number for both.
 #'   \item \strong{Inference/Bayesian methods} (\code{smuce}, \code{bcp},
 #'     \code{bocpd}, \code{beast}, \code{cpm}, \code{sn}): are tuned by a
 #'     significance level, posterior-probability threshold, hazard, or
@@ -1414,6 +1594,7 @@ cpt_penalty <- function(type, n = NULL, k = 1, value = NULL, alpha = 1.01,
     return(unname(stats::predict(
       type, coerce_series_values(series, arg = "series")))[1])
   }
+  if (inherits(type, "ggcpt_calibration")) return(type$penalty)
   type <- cpt_match_arg(type, c("None", "BIC", "SIC", "MBIC", "AIC",
                             "Hannan-Quinn", "sSIC", "Manual"))
 

@@ -16,7 +16,10 @@
 #'   \code{"Student"}, \code{"Bartlett"}, \code{"GLR"} (Gaussian),
 #'   \code{"Exponential"} (positive data), \code{"FET"} (Fisher's exact test,
 #'   for 0/1 Bernoulli data, with a smoothing \code{lambda} passed through
-#'   \code{...}: \code{0.1}, cpm's default, or \code{0.3}).
+#'   \code{...}: \code{0.1}, cpm's default, or \code{0.3}). The smoothing
+#'   puts a change late: over 1,000 series whose probability went from 0.2
+#'   to 0.7, by 4.9 observations on average with \code{0.1} and 1.6 with
+#'   \code{0.3}, where \code{"smuce"} was out by 0.1.
 #' @param arl0 Target in-control average run length (how many observations,
 #'   on average, before a false alarm). \pkg{cpm}
 #'   ships thresholds only for a fixed grid (100, 200, 300, 370, 400, 500,
@@ -441,8 +444,8 @@ npmojo_wrapper <- function(x, G = NULL, lag = 0, ...) {
     method = "npmojo",
     change_in = "distribution",
     penalty = list(type = "threshold",
-                   value = fit[["threshold.val", exact = TRUE]] %||%
-                     NA_real_),
+                   value = unname(fit[["threshold.val", exact = TRUE]] %||%
+                                    NA_real_)),
     fit = fit,
     call = match.call(),
     data_wide = if (is_mv) mv_data_wide(X)

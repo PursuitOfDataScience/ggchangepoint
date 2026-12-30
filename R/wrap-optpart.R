@@ -43,7 +43,7 @@ fpop_wrapper <- function(x, penalty = NULL, ...) {
   # As in cpop_wrapper() and decafs_wrapper(): "Manual" is for a number the
   # caller supplied, and this wrapper's own default was reported as one.
   pen_type <- if (is.null(penalty)) "2log(n) [wrapper default]" else "Manual"
-  penalty <- resolve_penalty_model(penalty, data_vec)
+  penalty <- resolve_penalty_model(penalty, data_vec, "fpop")
   if (is.null(penalty)) {
     penalty <- 2 * log(length(data_vec))
   }
@@ -70,7 +70,7 @@ build_segments <- function(data_vec, cp_indices) {
   ends <- c(cp_indices, n)
   n_seg <- length(starts)
 
-  tibble::tibble(
+  bare_tibble(
     seg_id = seq_len(n_seg),
     start = starts,
     end = ends,
@@ -86,8 +86,9 @@ build_segments <- function(data_vec, cp_indices) {
 # Internal: create an empty ggcpt for no-change results
 #' @noRd
 ggcpt_empty <- function(data_vec, method = "unknown") {
-  data_tbl <- tibble::tibble(index = seq_along(data_vec), value = as.numeric(data_vec))
-  segments <- tibble::tibble(
+  data_tbl <- bare_tibble(index = seq_along(data_vec),
+                          value = as.numeric(data_vec))
+  segments <- bare_tibble(
     seg_id = 1L,
     start = 1L,
     end = length(data_vec),
@@ -95,7 +96,7 @@ ggcpt_empty <- function(data_vec, method = "unknown") {
     param_estimate = mean(data_vec, na.rm = TRUE)
   )
   new_ggcpt(
-    changepoints = tibble::tibble(cp = integer(), cp_value = numeric()),
+    changepoints = bare_tibble(cp = integer(), cp_value = numeric()),
     segments = segments,
     data = data_tbl,
     method = method,

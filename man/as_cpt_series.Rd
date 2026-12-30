@@ -19,7 +19,8 @@ numeric vector.}
 \item{check_regular}{Warn when the index is not equally spaced? Defaults
 to \code{TRUE}. Every engine in the package assumes equal spacing, so an
 irregular index means the positions the engine sees are not the times
-the user means.}
+the user means. Monthly, quarterly and yearly dates count as equally
+spaced, although the months differ in length.}
 }
 \value{
 A list with components \code{values} (a numeric vector, or a

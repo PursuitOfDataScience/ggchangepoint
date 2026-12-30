@@ -1,0 +1,24 @@
+"family","method","lambda","n_series","n_found","mean_error","median_error","mean_abs_error"
+"binomial","smuce",,1000,1000,0.13,0,2.42
+"binomial","exact optimum",,1000,1000,0.16,0,2.46
+"binomial","cpm",0.3,1000,1000,1.64,2,3.87
+"binomial","fastcpd",,1000,999,3.12,1,4.03
+"binomial","cpm",,1000,1000,4.9,5,6.61
+"exponential","amoc",,1000,1000,1.19,0,2.95
+"exponential","exact optimum",,1000,1000,1.19,0,2.95
+"exponential","gfpop",,1000,1000,1.19,0,2.95
+"exponential","binseg",,1000,1000,1.17,0,2.98
+"exponential","segneigh",,1000,1000,1.13,0,2.98
+"exponential","pelt",,1000,1000,1.35,1,3.02
+"exponential","cpm",,1000,1000,0.93,1,3.23
+"exponential","fastcpd",,1000,1000,3.21,2,3.93
+"poisson","amoc",,1000,1000,0.26,0,1.31
+"poisson","binsegrcpp",,1000,1000,0.26,0,1.31
+"poisson","exact optimum",,1000,1000,0.26,0,1.31
+"poisson","gfpop",,1000,1000,0.26,0,1.31
+"poisson","binseg",,1000,1000,0.24,0,1.33
+"poisson","pelt",,1000,1000,0.24,0,1.33
+"poisson","segneigh",,1000,1000,0.23,0,1.34
+"poisson","bocpd",,1000,1000,0.11,0,1.35
+"poisson","smuce",,1000,1000,0.17,0,1.37
+"poisson","fastcpd",,1000,1000,1.19,0,1.73

@@ -75,6 +75,7 @@ test_that("a missing or empty choice is refused by name", {
 })
 
 test_that("segment models work for transformed and factor terms", {
+  skip_on_cran()
   skip_if_not(engine_usable("strucchange"))
   set.seed(4)
   n <- 200
@@ -242,6 +243,7 @@ test_that("tools that forward `...` accept gaps they route to cpt_detect()", {
 })
 
 test_that("stat_cpt_region() hands the detector its own arguments", {
+  skip_on_cran()
   skip_if_not(engine_usable("nsp"))
   set.seed(14)
   d <- data.frame(t = 1:200, y = c(stats::rnorm(100), stats::rnorm(100, 1.2)))
@@ -376,6 +378,7 @@ test_that("the scale warning offers only remedies the method has", {
 })
 
 test_that("a family request with the default change type reaches the method", {
+  skip_on_cran()
   skip_if_not(engine_usable("segmented"))
   set.seed(21)
   mu <- exp(0.5 + c(seq(0, 1.5, length.out = 80), seq(1.5, 0, length.out = 80)))

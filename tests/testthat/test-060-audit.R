@@ -59,7 +59,7 @@ test_that("tools that re-run a fit refuse a formula fit they cannot re-run", {
   d$y <- ifelse(seq_len(120) <= 60, 1 + 2 * d$x1, 4 - d$x1) +
     stats::rnorm(120, 0, 0.5)
   fit <- cpt_detect(y ~ x1, data = d, method = "strucchange")
-  expect_error(cpt_influence(fit), "fitted from a formula",
+  expect_error(cpt_influence(fit), "this result is a regression",
                class = "ggchangepoint_capability_absent")
   expect_error(cpt_leverage(fit), class = "ggchangepoint_capability_absent")
   expect_error(cpt_sensitivity(fit, over = list(h = c(0.1, 0.2))),
@@ -69,13 +69,15 @@ test_that("tools that re-run a fit refuse a formula fit they cannot re-run", {
                class = "ggchangepoint_capability_absent")
 })
 
-test_that("cpt_select() says when it scores a ladder as the wrong change", {
+test_that("cpt_select() scores a ladder as the fit's own change", {
   skip_on_cran()
   set.seed(7)
   fit <- cpt_detect(c(stats::rnorm(100), stats::rnorm(100, 0, 3)),
                     method = "pelt", change_in = "var")
-  expect_warning(cpt_select(fit), "change in the mean",
-                 class = "ggchangepoint_assumption")
+  # 0.8.0 scored it as a change in the mean, with a warning; 0.9.0 has the
+  # likelihood of a change in variance.
+  expect_no_warning(sel <- cpt_select(fit))
+  expect_equal(sel$k, 1L)
   # "stability" re-detects with the ladder's own change type.
   expect_equal(count_warnings(cpt_select(fit, criterion = "stability",
                                          B = 5, seed = 1),
@@ -282,8 +284,12 @@ test_that("print() formats both ends of a timestamp index alike", {
 test_that("a fit passed where a series belongs says how to pass the series", {
   set.seed(1)
   fit <- cpt_detect(c(stats::rnorm(50), stats::rnorm(50, 3)), method = "pelt")
-  expect_error(cpt_consensus(fit), "x$data$value", fixed = TRUE,
-               class = "ggchangepoint_bad_type")
+  for (f in list(cpt_detect, cpt_batch, cpt_screen, cpt_label_error_curve)) {
+    expect_error(f(fit), "x$data$value", fixed = TRUE,
+                 class = "ggchangepoint_bad_type")
+  }
+  # Since 0.9.0 a fit is one of the answers a consensus can be taken of.
+  expect_s3_class(cpt_consensus(fit, methods = "binseg"), "ggcpt_consensus")
 })
 
 test_that("bad arguments are refused by name, not by base R", {

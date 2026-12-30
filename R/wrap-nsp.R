@@ -131,6 +131,9 @@ nsp_wrapper <- function(x, alpha = 0.1,
     }
   )
 
+  with_design <- function(res) {
+    if (variant == "tvreg") attach_regression(res, Xd) else res
+  }
   iv <- fit$intervals
   if (is.null(iv) || nrow(iv) == 0) {
     res <- ggcpt_build(data_vec, integer(0), method = "nsp",
@@ -141,7 +144,7 @@ nsp_wrapper <- function(x, alpha = 0.1,
                                                 end = integer()))
     res$region_level <- alpha
     res$cp_from_regions <- TRUE
-    return(res)
+    return(with_design(res))
   }
 
   starts <- as.integer(round(iv$starts))
@@ -224,5 +227,5 @@ nsp_wrapper <- function(x, alpha = 0.1,
   res$region_level <- alpha
   res$cp_from_regions <- TRUE
   res$threshold_used <- as.numeric(fit$threshold.used %||% NA_real_)
-  res
+  with_design(res)
 }

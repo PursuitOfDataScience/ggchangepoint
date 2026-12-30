@@ -108,7 +108,7 @@ The \dQuote{Benchmarks} article compares the engines that do scale.
 \dontshow{if (requireNamespace("fChange", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
 \donttest{
 set.seed(2026)
-# See the note in ?fmean_wrapper on why this is 10 curves and M = 50.
+# 60 curves observed at 10 points each; the spread grows after the 30th
 X <- matrix(rnorm(60 * 10), nrow = 60)
 X[31:60, ] <- X[31:60, ] * 3
 fcov_wrapper(X, target = "trace", M = 50)
@@ -145,6 +145,7 @@ Other changepoint engines:
 \code{\link{idetect_wrapper}()},
 \code{\link{inspect_wrapper}()},
 \code{\link{kcp_wrapper}()},
+\code{\link{kernel_wrapper}()},
 \code{\link{kwc_wrapper}()},
 \code{\link{mcp_wrapper}()},
 \code{\link{mosum_wrapper}()},
@@ -154,6 +155,7 @@ Other changepoint engines:
 \code{\link{nsp_wrapper}()},
 \code{\link{ocd_wrapper}()},
 \code{\link{pilliat_wrapper}()},
+\code{\link{sbs_wrapper}()},
 \code{\link{segmented_wrapper}()},
 \code{\link{smuce_wrapper}()},
 \code{\link{sn_wrapper}()},
@@ -164,6 +166,7 @@ Other changepoint engines:
 \code{\link{var_wrapper}()},
 \code{\link{wbs2_wrapper}()},
 \code{\link{wbs_wrapper}()},
-\code{\link{wbsts_wrapper}()}
+\code{\link{wbsts_wrapper}()},
+\code{\link{wcm_wrapper}()}
 }
 \concept{changepoint engines}

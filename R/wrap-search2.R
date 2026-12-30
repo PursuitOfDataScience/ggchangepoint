@@ -27,7 +27,10 @@
 #' series of peaks (\code{"updown"}), or that a change smaller than
 #' \code{gap} is no change at all (\code{"relevant"}); and with a finite
 #' \code{robust_k} the cost is the biweight loss, so a single outlier
-#' cannot buy itself a segment.
+#' cannot buy itself a segment. \code{family} changes what is searched for:
+#' the rate of counts or of waiting times, or the variance; and with
+#' \code{decay} below one a segment falls towards zero instead of staying
+#' level, which is the shape of a calcium trace or of a drug washing out.
 #'
 #' @param x A numeric vector.
 #' @param graph The constraint: \code{"std"} (default, none: ordinary
@@ -52,6 +55,19 @@
 #'   and the biweight threshold mean the same thing on any scale; with
 #'   \code{FALSE} the penalty is on the series' own squared units, as the
 #'   engine takes it.
+#' @param family The cost: \code{"gaussian"} (default) for a change in mean,
+#'   \code{"poisson"} for counts, \code{"exponential"} for waiting times, or
+#'   \code{"variance"} for a change in spread around a constant mean
+#'   (\code{cpt_detect(change_in = "var")}). The penalty is on the same
+#'   scale for all of them, twice the log-likelihood. For counts more
+#'   variable than Poisson, \code{\link{cpt_calibrate}(x, "gfpop", family =
+#'   "poisson")} finds the penalty that allows for it.
+#' @param decay Factor by which a segment's level shrinks from one
+#'   observation to the next, for example \code{0.95}. Defaults to \code{1}:
+#'   a constant level. Below one, a change is a jump off the decaying curve,
+#'   so \code{graph = "isotonic"} finds the upward jumps only. For
+#'   \code{"gaussian"} and \code{"poisson"}; zero must mean nothing, since
+#'   that is where a segment decays to.
 #' @param ... Passed to \code{gfpop::gfpop()} (\code{weights}).
 #'
 #' @section What the constraints do to an answer:
@@ -80,6 +96,8 @@
 #'   (constrained) levels as \code{fitted}.
 #' @references
 #' \insertRef{runge2023gfpop}{ggchangepoint}
+#'
+#' \insertRef{jewell2020fast}{ggchangepoint}
 #' @export
 #' @examplesIf requireNamespace("gfpop", quietly = TRUE)
 #' set.seed(2026)
@@ -92,18 +110,26 @@
 #' # a level that can only rise
 #' fit <- gfpop_wrapper(cumsum(rnorm(300, 0.02)), graph = "isotonic")
 #' ggplot2::autoplot(fit, show_fit = TRUE)
+#' # doses that wash out by 5% per observation
+#' level <- c(8 * 0.95^(0:59), 12 * 0.95^(0:89))
+#' doses <- gfpop_wrapper(level + rnorm(150, 0, 0.5), decay = 0.95)
+#' ggplot2::autoplot(doses, show_fit = TRUE)
 #' @family changepoint engines
 gfpop_wrapper <- function(x, graph = c("std", "isotonic", "updown",
                                        "relevant"),
                           penalty = NULL, gap = 0, robust_k = Inf,
-                          standardise = TRUE, ...) {
+                          standardise = TRUE,
+                          family = c("gaussian", "poisson", "exponential",
+                                     "variance"),
+                          decay = 1, ...) {
   need_pkg("gfpop")
   graph <- cpt_match_arg(graph)
+  family <- cpt_match_arg(family)
   dots <- list(...)
   reject_managed_args(dots, "gfpop", list(
     data = "it is the series, `x`.",
-    mygraph = "the wrapper builds the graph from `graph`, `penalty`, `gap` and `robust_k`.",
-    type = "this method is the change-in-mean cost."))
+    mygraph = "the wrapper builds the graph from `graph`, `penalty`, `gap`, `robust_k` and `decay`.",
+    type = "use `family`."))
   validate_flag(standardise, "standardise")
   validate_scalar(gap, "gap", min = 0)
   if (!identical(robust_k, Inf)) {
@@ -119,40 +145,170 @@ gfpop_wrapper <- function(x, graph = c("std", "isotonic", "updown",
               "\"relevant\" for a minimum change size.",
               class = "bad_argument")
   }
+  validate_scalar(decay, "decay", min = 0, max = 1, min_open = TRUE)
+  # The biweight loss is written for squared residuals, and the engine
+  # constrains the rate of a waiting time and the inverse of a variance, so
+  # "isotonic" there would let the level only fall.
+  if (family != "gaussian" && is.finite(robust_k)) {
+    cpt_abort("`robust_k` is for `family = \"gaussian\"`.",
+              class = "unsupported")
+  }
+  if (!family %in% c("gaussian", "poisson") &&
+      (graph != "std" || decay < 1)) {
+    cpt_abort("`graph` and `decay` constrain the level of a \"gaussian\" or ",
+              "\"poisson\" series; with `family = \"", family, "\"` the ",
+              "search is unconstrained.", class = "unsupported")
+  }
   validate_data(x)
   data_vec <- as_uni_vector(x, "gfpop")
+  if (family %in% c("poisson", "exponential")) {
+    check_family_data(data_vec, family, "gfpop")
+  }
   n <- length(data_vec)
   pen_type <- if (is.null(penalty)) "MBIC" else "Manual"
-  penalty <- resolve_penalty_model(penalty, data_vec)
+  penalty <- resolve_penalty_model(penalty, data_vec, "gfpop")
   if (is.null(penalty)) penalty <- cpt_penalty("MBIC", n = n, k = 2)
   validate_scalar(penalty, "penalty", min = 0)
 
-  centre <- stats::median(data_vec)
-  sigma <- if (standardise) noise_sd(data_vec) else 1
+  # A decaying level falls to zero, so zero stays where it is.
+  centre <- switch(family,
+    gaussian = if (decay < 1) 0 else stats::median(data_vec),
+    variance = mean(data_vec), 0)
+  sigma <- if (standardise && family == "gaussian") noise_sd(data_vec) else 1
   if (!is.finite(sigma) || sigma <= 0) sigma <- 1
   z <- (data_vec - centre) / sigma
-  g_args <- list(type = graph, penalty = penalty)
+  # The engine's cost is minus the log-likelihood for counts and waiting
+  # times and twice that for the other two; the penalty is on the second
+  # scale throughout, as it is for `pelt`. (It has a negative binomial cost
+  # as well, left out: gfpop 1.1.2 estimates the size itself in windows of
+  # 100, overwriting its input, and when a window is no more variable than
+  # Poisson the estimate is negative and the answer meaningless.)
+  engine_penalty <- penalty / if (family %in% c("gaussian", "variance")) 1 else 2
+  g_args <- list(type = graph, penalty = engine_penalty,
+                 decay = as.numeric(decay))
   if (graph != "std") g_args$gap <- gap / sigma
   if (is.finite(robust_k)) g_args$K <- robust_k
   g <- with_engine_errors(do.call(gfpop::graph, g_args), "gfpop")
   fit <- with_engine_errors(
-    do.call(gfpop::gfpop, c(list(data = z, mygraph = g, type = "mean"),
-                            dots)),
+    do.call(gfpop::gfpop, c(list(
+      data = z, mygraph = g,
+      type = switch(family, gaussian = "mean", exponential = "exp", family)),
+      dots)),
     "gfpop")
   ends <- as.integer(fit$changepoints)
   cps <- ends[ends < n]
   lengths <- diff(c(0L, ends))
-  fitted <- if (length(fit$parameters) == length(lengths)) {
-    rep(fit$parameters * sigma + centre, lengths)
-  } else {
-    NULL
+  # The engine reports a decaying segment by its last value.
+  fitted <- if (family %in% c("gaussian", "poisson")) {
+    if (length(fit$parameters) == length(lengths)) {
+      rep(fit$parameters, lengths) /
+        decay^(rep(ends, lengths) - seq_len(n)) * sigma + centre
+    }
+  } else if (family != "variance") {
+    stats::ave(data_vec, rep(seq_along(lengths), lengths))
   }
   res <- ggcpt_build(
-    data_vec, cps, method = "gfpop", change_in = "mean",
+    data_vec, cps, method = "gfpop",
+    change_in = if (family == "variance") "var" else "mean",
     penalty = list(type = pen_type, value = penalty),
     fit = fit, call = match.call(), fitted = fitted)
   res$graph <- graph
   res
+}
+
+#' WCM wrapper: mean changes in autocorrelated noise
+#'
+#' Wraps \code{breakfast::sol.wcm()} and \code{breakfast::model.gsa()}: wild
+#' contrast maximisation followed by the gappy Schwarz algorithm (Cho and
+#' Fryzlewicz 2024). The first lists candidate changepoints in order of
+#' strength and keeps the few nested sets that end at a large gap in that
+#' order. The second goes through the sets from the largest down and keeps
+#' the first in which every changepoint beats an autoregression without it,
+#' by Schwarz's criterion. The noise is never modelled as independent, so a
+#' run of values above the mean is not taken for a change.
+#'
+#' @param x A numeric vector.
+#' @param min_dist Shortest segment, in observations. Defaults to
+#'   \code{NULL}, the engine's rule: 20, or \eqn{10 + \log(n)^{1.1}} if that
+#'   is more (from about 3,500 observations). A shorter one lets short
+#'   segments through and also more false changepoints: in independent noise
+#'   of length 100, 5\% of series reported a change with the default and 25\%
+#'   with \code{min_dist = 10} (40 series each).
+#' @param max_order Largest autoregressive order considered. Defaults to
+#'   \code{10}.
+#' @param pen Penalty per parameter in Schwarz's criterion. Defaults to
+#'   \code{NULL}, the engine's \eqn{\log(n)^{1.01}}.
+#' @param ... Passed to \code{breakfast::sol.wcm()} (\code{M}, \code{Q},
+#'   \code{max.iter}).
+#'
+#' @section Measured:
+#' Share of 40 series of 500 observations given exactly the right number of
+#' changes, for series with none and with one of two standard deviations,
+#' as the lag-1 correlation of the noise grows: 0.98 and 0.98 for
+#' independent noise, 0.98 and 1.00 at 0.5, 0.95 and 0.92 at 0.8. For
+#' \code{"pelt"} they are 1 and 1, 0.78 and 0.72, 0.07 and 0.10. Shorter
+#' series are harder: with 200 observations and a correlation of 0.6 it was
+#' right in 0.74 of series with no change and 0.78 of those with a clear one,
+#' where \code{"decafs"} gave 0.99 and 0.86. It is fast:
+#' 0.7 seconds for 10,000 observations. The search draws no random numbers.
+#'
+#' @return A \code{ggcpt} object. \code{$fit} is a list with the engine's
+#'   candidates (\code{path}) and the chosen model (\code{model}).
+#' @references
+#' \insertRef{cho2024wcm}{ggchangepoint}
+#' @export
+#' @examplesIf requireNamespace("breakfast", quietly = TRUE)
+#' set.seed(2026)
+#' noise <- as.numeric(arima.sim(list(ar = 0.7), n = 400))
+#' wcm_wrapper(noise)$changepoints                          # no change
+#' wcm_wrapper(noise + rep(c(0, 4), each = 200))$changepoints
+#' # against a method that takes the noise for independent
+#' nrow(cpt_detect(noise, method = "pelt")$changepoints)
+#' @family changepoint engines
+wcm_wrapper <- function(x, min_dist = NULL, max_order = 10, pen = NULL,
+                        ...) {
+  need_pkg("breakfast")
+  reject_managed_args(list(...), "wcm", c(
+    type = "the method is for changes in a piecewise-constant mean.",
+    min.d = "use `min_dist`.",
+    p.max = "use `max_order`."))
+  if (!is.null(min_dist)) validate_scalar(min_dist, "min_dist", min = 2)
+  validate_scalar(max_order, "max_order", min = 1)
+  if (!is.null(pen)) validate_scalar(pen, "pen", min = 0)
+  validate_data(x)
+  data_vec <- as_uni_vector(x, "wcm")
+  n <- length(data_vec)
+  # Its interval statistics divide by the spread of the values.
+  if (is_constant(data_vec)) {
+    return(ggcpt_build(data_vec, integer(0), method = "wcm",
+                       change_in = "mean",
+                       penalty = list(type = "gappy Schwarz",
+                                      value = NA_real_),
+                       fit = NULL, call = match.call()))
+  }
+  path <- tryCatch(
+    with_engine_errors(breakfast::sol.wcm(data_vec, type = "const",
+                                          min.d = min_dist, ...), "wcm"),
+    error = function(e) {
+      # With a single candidate the engine loses its table's second
+      # dimension, which is how it says the series is too short.
+      if (!grepl("too short|less than two dimensions", conditionMessage(e))) {
+        stop(e)
+      }
+      d <- min_dist %||% max(20, 10 + ceiling(log(n)^1.1))
+      cpt_abort("`wcm` has too few candidates to choose from in ", n,
+                " observations with segments of at least ", d, ": it needs ",
+                "about ", ceiling(3.5 * d), ". Lower `min_dist`, or use a ",
+                "method made for short series.", class = "short_series",
+                data = list(n = n))
+    })
+  if (is.null(pen)) pen <- log(n)^1.01
+  model <- with_engine_errors(breakfast::model.gsa(path, p.max = max_order,
+                                                   pen = pen), "wcm")
+  ggcpt_build(
+    data_vec, as.integer(model$cpts), method = "wcm", change_in = "mean",
+    penalty = list(type = "gappy Schwarz", value = as.numeric(pen)),
+    fit = list(path = path, model = model), call = match.call())
 }
 
 #' Genetic-algorithm wrapper: mean changes under autocorrelated errors

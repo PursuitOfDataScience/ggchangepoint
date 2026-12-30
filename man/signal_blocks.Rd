@@ -4,7 +4,7 @@
 \alias{signal_blocks}
 \title{Blocks test signal}
 \usage{
-signal_blocks(n = 2048, seed = NULL)
+signal_blocks(n = 2048, seed = NULL, version = c("package", "published"))
 }
 \arguments{
 \item{n}{Length of the signal. Defaults to 2048.}
@@ -12,6 +12,12 @@ signal_blocks(n = 2048, seed = NULL)
 \item{seed}{Optional seed. The seed is scoped to this call:
 \code{.Random.seed} is saved and restored, so a seeded call inside a
 simulation loop does not pin the loop's own stream.}
+
+\item{version}{\code{"package"} (the default) for this package's own
+signal of any length, or \code{"published"} for the one in Appendix B of
+Fryzlewicz (2014), the levels rounded as printed there, whose length is
+fixed at 2048 and whose noise has standard deviation 10. Use the published
+one to compare with numbers in the literature.}
 }
 \value{
 A tibble with columns \code{index} and \code{value}. The \code{true_changepoints}
@@ -29,6 +35,10 @@ cpt_detect(x$value, method = "pelt")$changepoints$cp
 \references{
 Donoho, D. L. and Johnstone, I. M. (1994). Ideal spatial adaptation
   by wavelet shrinkage. \emph{Biometrika}, 81(3), 425-455.
+
+  Fryzlewicz, P. (2014). Wild binary segmentation for multiple
+  change-point detection. \emph{Annals of Statistics}, 42(6), 2243-2281.
+  \doi{10.1214/14-AOS1245}
 }
 \seealso{
 Other test signals: 

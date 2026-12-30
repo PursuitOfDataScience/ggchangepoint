@@ -1,5 +1,5 @@
 # The measurements behind the numbers ?cpt_panel and ?cpt_regimes quote
-# (0.8.0). Nothing here becomes a data set; it is the record of how each
+# Nothing here becomes a data set; it is the record of how each
 # documented number was produced, so it can be reproduced and refreshed.
 # Two of them, the support test's size and false discovery rate, are also
 # cells of data-raw/calibration.R and ship in cpt_calibration.
@@ -105,8 +105,8 @@ print(colMeans(fdr, na.rm = TRUE), digits = 3)
 
 # ---- regimes ------------------------------------------------------------------
 reg <- do.call(rbind, lapply(c(1, 1.5, 2), function(d) {
-  out <- do.call(rbind, par_map(400, function(r) {
-    set.seed(600 + r)
+  out <- do.call(rbind, par_map(2000, function(r) {
+    set.seed(r)
     x <- stats::rnorm(500) + d * rep(c(0, 1, 0, 1, 0), each = 100)
     fit <- cpt_detect(x, method = "pelt")
     c(k = cpt_regimes(fit)$k, five = nrow(fit$segments) == 5)

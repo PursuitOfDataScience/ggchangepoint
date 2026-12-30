@@ -49,11 +49,12 @@ with \pkg{fastcpd}; see the penalty-semantics section of
 \code{\link{cpt_penalty}()}.}
 }
 \value{
-A \code{ggcpt} object. The engine's per-segment parameter
-  estimates (\code{thetas}) are kept as \code{$coefficients}, one row
-  per segment and parameter, for the families where they are
-  coefficients (the regressions and the intercept-only count, binary and
-  waiting-time models).
+A \code{ggcpt} object. \code{$coefficients} has one row per
+  segment and parameter for the families where the parameters are
+  coefficients: for a regression on \code{covariates}, estimated on each
+  segment, with standard errors; for \code{"lasso"} and for the
+  intercept-only count, binary and waiting-time models, the engine's own
+  estimates (\code{thetas}).
 }
 \description{
 Wraps the \pkg{fastcpd} package (Li and Zhang, 2024), a modern PELT-family
@@ -68,6 +69,19 @@ binary families (\code{"poisson"}, \code{"binomial"}) and waiting times
 \code{"ar"}, \code{"arma"}, \code{"arima"}, \code{"garch"} and, for a
 multivariate series, \code{"var"}.
 }
+\section{Counts, waiting times and outcomes}{
+
+The engine's costs for these families are approximations, and it puts a
+change a little late. Over 1,000 series of 200 observations with one
+change, the average error was 3.1 observations for 0/1 outcomes (a
+probability of 0.2, then 0.7), 3.2 for waiting times (a mean of 1, then
+3) and 1.2 for counts (a mean of 3, then 6), where the exact split was
+out by 0.2, 1.2 and 0.3. Where the location matters, \code{"smuce"}
+reaches it for outcomes, and \code{"pelt"} for the other two. A
+bootstrap interval repeats the delay; a conformal one does not (see
+\code{\link{cpt_confint}()}).
+}
+
 \examples{
 \dontshow{if (requireNamespace("fastcpd", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
 set.seed(2026)
@@ -110,6 +124,7 @@ Other changepoint engines:
 \code{\link{idetect_wrapper}()},
 \code{\link{inspect_wrapper}()},
 \code{\link{kcp_wrapper}()},
+\code{\link{kernel_wrapper}()},
 \code{\link{kwc_wrapper}()},
 \code{\link{mcp_wrapper}()},
 \code{\link{mosum_wrapper}()},
@@ -119,6 +134,7 @@ Other changepoint engines:
 \code{\link{nsp_wrapper}()},
 \code{\link{ocd_wrapper}()},
 \code{\link{pilliat_wrapper}()},
+\code{\link{sbs_wrapper}()},
 \code{\link{segmented_wrapper}()},
 \code{\link{smuce_wrapper}()},
 \code{\link{sn_wrapper}()},
@@ -129,6 +145,7 @@ Other changepoint engines:
 \code{\link{var_wrapper}()},
 \code{\link{wbs2_wrapper}()},
 \code{\link{wbs_wrapper}()},
-\code{\link{wbsts_wrapper}()}
+\code{\link{wbsts_wrapper}()},
+\code{\link{wcm_wrapper}()}
 }
 \concept{changepoint engines}

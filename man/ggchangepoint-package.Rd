@@ -16,7 +16,7 @@ integration via \code{autoplot()} and composable geoms
 (\code{geom_changepoint()}, \code{geom_cpt_segment()},
 \code{geom_cpt_ci()}, \code{geom_cpt_region()}, \code{geom_cpt_label()},
 \code{geom_cpt_event()}, \code{stat_changepoint()}), and a unified
-dispatcher \code{cpt_detect()} that reaches 53 methods.
+dispatcher \code{cpt_detect()} that reaches 56 methods.
 
 \strong{Detection engines.} \code{cpt_detect()} dispatches to the methods in
 \code{cpt_methods()}, across ten families:
@@ -32,21 +32,24 @@ dispatcher \code{cpt_detect()} that reaches 53 methods.
     (\pkg{mosum}), Isolate-Detect (\pkg{IDetect}), SMUCE/HSMUCE with
     confidence intervals (\pkg{stepR}), WBS for nonstationary series
     (\pkg{wbsts}), genetic search under AR or ARMA errors
-    (\pkg{changepointGA}).
+    (\pkg{changepointGA}), wild contrast maximisation under
+    autocorrelation (\code{wcm}, \pkg{breakfast}).
   \item \strong{Inference:} Narrowest Significance Pursuit (\pkg{nsp}),
     which returns intervals rather than points.
   \item \strong{Nonparametric/kernel:} NP (\pkg{changepoint.np}),
     E-Divisive/E-Agglo (\pkg{ecp}), kernel running statistics
     (\pkg{kcpRS}), NP-MOJO (\pkg{CptNonPar}), sequential CPM (\pkg{cpm}),
     self-normalisation (\pkg{SNSeg}), depth ranks
-    (\pkg{KWCChangepoint}).
+    (\pkg{KWCChangepoint}), and kernel or energy segmentation of anything
+    with a distance (\code{kernel}, implemented here).
   \item \strong{Bayesian:} Barry-Hartigan posterior (\pkg{bcp}), online
     BOCPD (\pkg{ocp}), BEAST model averaging (\pkg{Rbeast}),
     formula-based regression with changepoints (\pkg{mcp}).
   \item \strong{High-dimensional:} sparse projection
     (\pkg{InspectChangepoint}), online ocd (\pkg{ocd}), geometric mapping
     (\pkg{changepoint.geo}), sparsity-adaptive ESAC and Pilliat
-    (\pkg{HDCD}), and covariance, network, VAR and
+    (\pkg{HDCD}), sparsified binary segmentation for the mean and the
+    covariance (\pkg{hdbinseg}), and covariance, network, VAR and
     high-dimensional-regression changes (\pkg{changepoints}).
   \item \strong{Functional and network:} functional mean and covariance
     (\pkg{fChange}), NMF-based network structure (\pkg{fabisearch}).
@@ -89,7 +92,9 @@ significance regions and diagnostics. Around that:
     states as a result).
   \item \strong{What would have happened, and how:}
     \code{cpt_counterfactual()}, \code{cpt_abruptness()}.
-  \item \strong{Choosing K:} \code{cpt_select()} (BIC, Zhang-Siegmund
+  \item \strong{Choosing K:} \code{cpt_calibrate()} (a penalty for the
+    noise in this series), \code{cpt_count_bound()} (how many changes are
+    certain), \code{cpt_select()} (BIC, Zhang-Siegmund
     mBIC, AIC, CROPS elbow, cross-validation, stability),
     \code{cpt_k_weights()}, \code{cpt_crops()}, \code{cpt_penalty()}.
   \item \strong{Diagnostics:} \code{cpt_influence()}, \code{cpt_leverage()},
@@ -105,8 +110,10 @@ significance regions and diagnostics. Around that:
     \code{cpt_metrics_annotated()}, \code{cpt_benchmark()},
     \code{cpt_datasets()}, \code{cpt_load_tcpd()}.
   \item \strong{Streaming:} \code{cpt_monitor()} (e-detector, CUSUM and
-    EWMA control charts, \pkg{cpm}, \pkg{ocd}), \code{cpt_update()},
-    \code{alarms()}, \code{cpt_replay()}, \code{cpt_delay()}.
+    EWMA control charts, FOCuS for shifts of any size, \pkg{cpm},
+    \pkg{ocd}; with or without a baseline), \code{cpt_update()},
+    \code{alarms()}, \code{cpt_replay()}, \code{cpt_delay()}, and
+    \code{cpt_confint()} for when the change behind an alarm began.
   \item \strong{Study design:} \code{cpt_simulate()}, \code{cpt_power()},
     \code{cpt_min_detectable()}, \code{cpt_scenarios()}.
   \item \strong{Communication:} \code{cpt_annotate_events()},
@@ -140,6 +147,7 @@ The entry points, by group:
     \item \strong{Inference and selection:} \code{\link{cpt_confint}()},
       \code{\link{cpt_test}()}, \code{\link{cpt_attribute}()},
       \code{\link{cpt_screen}()}, \code{\link{cpt_select}()},
+      \code{\link{cpt_calibrate}()}, \code{\link{cpt_count_bound}()},
       \code{\link{cpt_k_weights}()}.
     \item \strong{What if:} \code{\link{cpt_counterfactual}()},
       \code{\link{cpt_abruptness}()}.

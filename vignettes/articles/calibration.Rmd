@@ -8,7 +8,13 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 library(ggchangepoint)
 cal <- cpt_calibration
 pct <- function(v) paste0(format(round(100 * v, 1), nsmall = 1), "%")
-row_of <- function(pattern) cal[grepl(pattern, cal$call, fixed = TRUE), ][1, ]
+row_of <- function(pattern, setting = "") {
+  hit <- grepl(pattern, cal$call, fixed = TRUE) &
+    grepl(setting, cal$setting, fixed = TRUE)
+  cal[hit, ][1, ]
+}
+got <- function(...) pct(row_of(...)$realised)
+range_of <- function(v) paste(pct(min(v)), "to", pct(max(v)))
 ```
 
 Every interval in this package has a level, every test a size, and every
@@ -19,69 +25,110 @@ was found only because someone measured it.
 
 This page is the measurement. Each row is one guarantee the documentation
 states, checked by simulation, with the realised value and its Monte Carlo
-standard error. The table ships with the package as `cpt_calibration` and
-is regenerated for each release by `data-raw/calibration.R`.
+standard error. The `r nrow(cal)` rows ship with the package as
+`cpt_calibration` and are regenerated for each release by
+`data-raw/calibration.R`.
 
-## The table
-
-```{r table}
-show <- cal
-rl <- show$kind == "run_length"
-show$nominal <- ifelse(rl, as.character(round(show$nominal)),
-                       pct(show$nominal))
-show$realised <- ifelse(rl, as.character(round(show$realised)),
-                        pct(show$realised))
-show$mcse <- ifelse(rl, as.character(round(show$mcse)), pct(show$mcse))
-show$kind <- sub("_", " ", show$kind)
-knitr::kable(show[, c("call", "kind", "nominal", "realised", "mcse",
-                      "reps")],
-             col.names = c("Call", "Kind", "Promised", "Delivered",
-                           "MC s.e.", "Replicates"))
+```{r show, include = FALSE}
+show <- function(kind) {
+  d <- cal[cal$kind == kind, ]
+  fmt <- if (kind == "run_length") function(v) as.character(round(v)) else pct
+  knitr::kable(
+    data.frame(paste0("`", d$call, "`"), d$setting, fmt(d$nominal),
+               fmt(d$realised), fmt(d$mcse), d$reps),
+    col.names = c("Call", "Setting", "Promised", "Delivered", "MC s.e.",
+                  "Replicates"), row.names = FALSE)
+}
 ```
 
-## Reading it
+## Intervals: do they cover?
 
-**Location intervals.** Coverage is scored on one change of 1.5 noise
-standard deviations after observation 100 of 200, conditional on a
-changepoint landing within 20 positions of the truth. `strucchange`'s
-interval covers `r pct(row_of("strucchange")$realised)` of the time and the
-residual bootstrap of `cpt_confint()` `r pct(row_of("bootstrap")$realised)`,
-both at a promised 95%. SMUCE's jump intervals are simultaneous over all
-changepoints at level `1 - alpha`, and conservative for a single change:
-`r pct(row_of("smuce")$realised)`.
+```{r coverage, echo = FALSE}
+show("coverage")
+```
 
-**Tests of a date fixed in advance.** Every family of `cpt_test_at()`
-holds its size to within about two Monte Carlo standard errors. The exact
-Poisson and Fisher tests are conservative, as tests of discrete data are
-(`r pct(row_of("poisson")$realised)` and `r pct(row_of("binomial")$realised)`),
-and the windowed search, which pays for looking across eleven dates with a
-permutation distribution of the maximum, delivers
-`r pct(row_of("window")$realised)`.
+Coverage is scored on one change after observation 100 of 200, conditional
+on a changepoint landing within 20 positions of the truth. SMUCE's jump
+intervals are simultaneous over all changepoints at level `1 - alpha`, and
+conservative for a single change. The conformal sets assume no
+distribution, and `score = "rank"` keeps them short when the noise has
+heavy tails.
 
-**Tests for a change anywhere.** At `n = 200` the CUSUM test's Kolmogorov
-limit gives `r pct(row_of("cpt_test_null(x)")$realised)` and the sup-F test
-`r pct(row_of("supF")$realised)`; Pettitt's approximate p-value is
-conservative, `r pct(row_of("pettitt")$realised)`.
+`cpt_confint()` on a monitor answers another question, when the shift
+behind an alarm began, and covers `r range_of(cal$realised[grepl("cpt_monitor", cal$call) & cal$kind == "coverage"])`
+of the time on normal, heavy-tailed and skewed streams.
 
-**A test at a location the data chose.** Forced to report one changepoint
-on pure noise, the naive test at it rejects
-`r pct(row_of("amoc")$realised)` of the time at a nominal 5%. This is the
-row that explains `selection_adjusted = FALSE`: the p-value is valid only
-for a location chosen without the data, which is what `cpt_test_at()` is
-for.
+## Tests: do they reject 5% of the time?
 
-**Monitors.** `cpm`'s in-control average run length is
-`r round(row_of("cpm")$realised)` against a promised
-`r row_of("cpm")$nominal`. The e-detector promises a lower bound, an average
-run length of at least `1 / alpha`, and delivers
-`r round(row_of("edetector")$realised)` at `alpha = 0.01`.
+```{r size, echo = FALSE}
+show("size")
+```
 
-## What is not here yet
+**A date fixed in advance.** Every family of `cpt_test_at()` holds its
+size. The exact Poisson and Fisher tests are conservative, as tests of
+discrete data are, and the windowed search pays for looking across eleven
+dates with a permutation distribution of the maximum.
 
-`cpt_select()`'s choice of the number of changepoints, `cpt_metrics()`
-against a reference implementation, and the intervals of the Bayesian
-engines have no row, because they have not been measured. A guarantee
-without a row is a claim, not a measurement.
+**A change anywhere.** `cpt_test_null()` scales its CUSUM by the long-run
+standard deviation, which keeps it at `r got("cpt_test_null(x)", "0.6")` on
+strongly autocorrelated noise. The same test on the standard deviation of
+independent noise rejects `r got("variance = \"segment\"")` of such series,
+all without a change. That row is here to show what the default avoids.
+
+**A location the data chose.** Forced to report one changepoint on pure
+noise, the naive test at it rejects `r got("amoc")` of the time at a
+nominal 5%. This is the row that explains `selection_adjusted = FALSE`: the
+p-value is valid only for a location chosen without the data, which is what
+`cpt_test_at()` is for.
+
+**A calibrated penalty.** The penalty `cpt_calibrate()` finds on a series
+keeps `pelt` at `r range_of(cal$realised[grepl("cpt_calibrate", cal$call)])`
+false alarms at a nominal 5%, for independent, heavy-tailed and
+autocorrelated noise.
+
+**How many changes are certain.** `cpt_count_bound()` exceeds the true
+number in at most 5% of series under any noise distribution, Cauchy
+included; with real changes present it is far more careful than that,
+`r got("cpt_count_bound", "three changes")`.
+
+**Objects with a distance.** `kernel` compares its scan with permutations
+of the same data, so its size is exact for numbers, vectors and strings
+alike.
+
+## Many series: how many of the calls are false?
+
+```{r fdr, echo = FALSE}
+show("false_discovery_rate")
+```
+
+## Monitors: how often do they cry wolf?
+
+```{r run-length, echo = FALSE}
+show("run_length")
+```
+
+The e-detector promises a lower bound, an average run length of at least
+`1 / alpha`, and delivers nearly twice that. An average can still hide a
+bad start, so the next table counts the streams with a false alarm in the
+first observations. For a chart that averages one false alarm per 500
+observations, `n / 500` of the streams is the most to expect by time `n`
+(Ramdas 2026):
+
+```{r early, echo = FALSE}
+show("early_alarm")
+```
+
+Every self-starting monitor stays below that line at all three lengths.
+The last two rows are charts set from a short baseline, whose
+estimated mean and standard deviation are then treated as exact: a baseline
+of 20 triples the early alarms. `self_start = TRUE` is the answer to a short
+history.
+
+## What is not measured here
+
+`cpt_select()`'s choice of the number of changepoints and the intervals of
+the Bayesian engines have no row. A guarantee without a row is a claim, not
+a measurement.
 
 ## Regenerating it
 
@@ -93,3 +140,8 @@ Rscript data-raw/build_measured_data.R
 
 Each cell draws from its own random stream, so the rows are independent
 measurements.
+
+## Reference
+
+Ramdas, A. (2026). Why ARL control (alone) can be meaningless in sequential
+change detection, and a fix. arXiv:2612.19498.

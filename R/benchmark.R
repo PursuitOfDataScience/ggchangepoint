@@ -21,9 +21,11 @@
 #' annotators). A method that fails on one dataset (its engine errors, is
 #' not installed, or cannot take that series: see
 #' \link{ggchangepoint-conditions}) records the message and the grid
-#' continues. Invalid data or arguments, which every method would reject,
-#' stop the benchmark instead, naming the dataset and method, so a mistake
-#' in the call is not reported as a finding about an engine.
+#' continues, and so does a dataset with missing values, which no method
+#' takes unless \code{na_action} is given. Invalid arguments, which every
+#' method would reject, stop the benchmark instead, naming the dataset and
+#' method, so a mistake in the call is not reported as a finding about an
+#' engine.
 #'
 #' @param datasets A named list of datasets. Each element is either a plain
 #'   numeric vector (no ground truth, so only descriptive columns are filled)
@@ -31,7 +33,9 @@
 #'   \code{changepoints} (an integer vector) or \code{annotations} (a list
 #'   of integer vectors, one per annotator). A list carrying none of those
 #'   is scored \code{NA} and warns. A \code{series} with several columns
-#'   stays a matrix, so only the multivariate methods can score it.
+#'   (a matrix or a data frame) stays one multivariate series, which only
+#'   the multivariate methods can score; a \code{ts} or another time series
+#'   object reaches each method as it is.
 #'   \code{\link{cpt_datasets}()} builds a ready-made collection.
 #' @param methods Character vector of method names.
 #' @param metrics Which metrics to keep. Defaults to
@@ -47,7 +51,9 @@
 #' @param seed Optional seed. The seed is scoped to this call:
 #'   \code{.Random.seed} is saved and restored, so a seeded call inside a
 #'   simulation loop does not pin the loop's own stream.
-#' @param ... Additional arguments passed to every \code{cpt_detect()} call.
+#' @param ... Additional arguments passed to every \code{cpt_detect()} call;
+#'   \code{na_action = "omit"} scores series with missing values on the
+#'   values they have.
 #'
 #' @return A \code{ggcpt_benchmark} object: a tibble with one row per
 #'   (dataset, method): \code{dataset}, \code{method}, \code{n},
@@ -115,13 +121,17 @@ cpt_benchmark <- function(datasets, methods = c("pelt", "binseg", "wbs"),
     if (!is.null(p)) p()
     d <- datasets[[grid$dataset[i]]]
     t0 <- proc.time()[["elapsed"]]
-    # A method that fails on a dataset is a result, recorded in `error`;
-    # bad input or a bug in this package is raised instead (see
-    # fanout_failure()).
+    # A method that fails on a dataset is a result, recorded in `error`, and
+    # so is a gap: several of the Turing benchmark's series have one, and a
+    # single such series used to end the whole grid. A bad argument or a bug
+    # in this package is raised instead (see fanout_failure()).
     fit <- tryCatch(
-      cpt_detect(d$series, method = grid$method[i], change_in = change_in,
-                 ...),
+      cpt_detect(d$source %||% d$series, method = grid$method[i],
+                 change_in = change_in, ...),
       error = function(e) {
+        if (inherits(e, "ggchangepoint_non_finite")) {
+          return(structure(conditionMessage(e), class = "cpt_failed"))
+        }
         fanout_failure(e, "Dataset `", grid$dataset[i], "`, method `",
                        grid$method[i], "`: ")
       }
@@ -194,15 +204,32 @@ cpt_benchmark <- function(datasets, methods = c("pelt", "binseg", "wbs"),
 # otherwise be read as ground truth.
 #' @noRd
 normalise_dataset <- function(d, name = NULL) {
+  source <- if (has_own_index(d)) d
   if (is.numeric(d) && is.null(dim(d))) {
-    return(list(series = as.numeric(d), annotations = list()))
+    return(list(series = as.numeric(d), source = source,
+                annotations = list()))
   }
-  if (inherits(d, "tbl_df") || is.data.frame(d)) {
+  # A matrix stays a matrix. as.numeric() on one concatenates its columns,
+  # so a 200 x 2 series (TCPD ships several) was scored as a 400-point one
+  # with a changepoint invented at the seam, and n doubled for every metric.
+  columns <- function(s) {
+    X <- as_mv_matrix(s, arg = "series")
+    if (ncol(X) == 1L) as.numeric(X[, 1]) else X
+  }
+  if (is.data.frame(d) || is.matrix(d)) {
     truth <- attr(d, "true_changepoints")
-    series <- if ("value" %in% names(d)) as.numeric(d$value) else {
-      as.numeric(d[[1]])
+    series <- if (!is.null(source)) {
+      as_cpt_series(d, check_regular = FALSE)$values
+    } else if (is.matrix(d)) {
+      columns(d)
+    } else if ("value" %in% names(d)) {
+      as.numeric(d$value)
+    } else {
+      # Several columns are one multivariate series. Read as "the first
+      # column", nine tenths of a ten-column data set were ignored.
+      columns(d[, setdiff(names(d), "index"), drop = FALSE])
     }
-    return(list(series = series,
+    return(list(series = series, source = source,
                 annotations = if (is.null(truth)) list() else list(truth)))
   }
   el <- function(nm) if (is.list(d)) d[[nm, exact = TRUE]] else NULL
@@ -229,17 +256,16 @@ normalise_dataset <- function(d, name = NULL) {
              paste(setdiff(names(d), "series"), collapse = ", "), ".",
              class = "warning")
   }
-  # A matrix stays a matrix. as.numeric() on one concatenates its columns,
-  # so a 200 x 2 series (TCPD ships several) was scored as a 400-point one
-  # with a changepoint invented at the seam, and n doubled for every metric.
   s <- el("series")
-  series <- if (is.matrix(s) || is.data.frame(s)) {
-    X <- as_mv_matrix(s, arg = "series")
-    if (ncol(X) == 1L) as.numeric(X[, 1]) else X
+  series <- if (has_own_index(s)) {
+    source <- s
+    as_cpt_series(s, check_regular = FALSE)$values
+  } else if (is.matrix(s) || is.data.frame(s)) {
+    columns(s)
   } else {
     coerce_series_values(s, arg = "series")
   }
-  list(series = series, annotations = ann)
+  list(series = series, source = source, annotations = ann)
 }
 
 #' @rdname cpt_benchmark
@@ -370,8 +396,8 @@ autoplot.ggcpt_benchmark <- function(object,
   metrics <- attr(object, "metrics") %||%
     intersect(names(object), cpt_metric_names())
   metric <- metric %||% metrics[1]
-  if (!metric %in% names(object)) {
-    cpt_abort("`metric = \"", metric, "\"` was not scored. Available: ",
+  if (length(metric) != 1L || !metric %in% names(object)) {
+    cpt_abort("`metric` must be one of the metrics that were scored: ",
               paste(metrics, collapse = ", "), ".", class = "bad_argument")
   }
 
@@ -399,16 +425,10 @@ autoplot.ggcpt_benchmark <- function(object,
 
   rk <- benchmark_ranks(object, metric)
   if (is.null(rk)) {
-    # benchmark_ranks() returns NULL on two different conditions and this
-    # reported both as the first one. An all-NA metric column is also what
-    # you get when every detector ERRORED on every dataset, and sending that
-    # user to fix `annotations` points away from the `error` column that
-    # holds the diagnosis.
-    if (!metric %in% names(object)) {
-      cpt_abort("No dataset carries ground truth, so there is nothing to ",
-                 "rank. ", "Supply `truth` or `annotations` with each dataset.",
-                class = "input_error")
-    }
+    # Every score is NA: either no dataset carries ground truth, or every
+    # detector ERRORED on every dataset, and sending that user to fix
+    # `annotations` points away from the `error` column that holds the
+    # diagnosis.
     failed <- if ("error" %in% names(object)) sum(!is.na(object$error)) else 0L
     if (failed == nrow(object)) {
       cpt_abort("Every method failed on every dataset, so there is nothing to ",

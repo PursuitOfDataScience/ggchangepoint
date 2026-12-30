@@ -35,9 +35,14 @@ A \code{ggcpt_assumptions} tibble with one row per check:
       when the engine's answer depends on the data's units (measured) and
       the noise is far from unit scale.}
     \item{\code{expected_false_positives}}{how many changepoints the
-      engine is expected to report on this much pure noise: \code{n /
-      arl0} for \code{cpm}, and the measured null-size table otherwise.
-      Flagged above one.}
+      method is expected to report on this much pure noise: \code{n /
+      arl0} for \code{cpm}, the target of a \code{\link{cpt_calibrate}()}
+      penalty, and the rate measured in \code{\link{cpt_null_sizes}}
+      otherwise: on autocorrelated noise if the residuals are
+      autocorrelated, on independent noise if not. The table holds each
+      method at its default penalty, so for a fit with a penalty or an
+      engine argument of your own the answer is \code{NA}. Flagged above
+      one.}
     \item{\code{count_plausibility}}{reported changepoints per hundred
       observations, flagged above one: more than \code{n / 100} is more
       often misconfiguration than a finding.}
@@ -67,6 +72,7 @@ Other inference:
 \code{\link{cpt_attribute}()},
 \code{\link{cpt_attribute_event}()},
 \code{\link{cpt_confint_coverage}()},
+\code{\link{cpt_count_bound}()},
 \code{\link{cpt_effect}()},
 \code{\link{cpt_gof}()},
 \code{\link{cpt_k_weights}()},

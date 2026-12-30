@@ -64,23 +64,27 @@ ggcpt_posterior <- function(x, prob_threshold = NULL) {
 
   p <- ggplot2::ggplot(both, ggplot2::aes(index, y)) +
     ggplot2::geom_line(data = both[both$panel == levels(both$panel)[1], ],
-                       color = "grey40") +
+                       color = "grey40", na.rm = TRUE) +
     ggplot2::geom_col(data = both[both$panel == levels(both$panel)[2], ],
-                      fill = "steelblue", width = 1) +
-    ggplot2::facet_grid(panel ~ ., scales = "free_y", switch = "y") +
+                      fill = "steelblue", width = index_step(idx_vals)) +
+    ggplot2::facet_grid(panel ~ ., scales = "free_y", switch = "y",
+                        labeller = ggplot2::label_wrap_gen(24)) +
     ggplot2::labs(x = plot_index_label(x), y = NULL,
                   title = paste0("Bayesian changepoint posterior (",
                                  x$method, ")"))
 
+  # As a factor with the plot's levels: a layer that names its panel as text
+  # put the panels in alphabetical order, the posterior above the series.
+  in_panel <- function(k) factor(levels(both$panel)[k],
+                                 levels = levels(both$panel))
   if ("fitted" %in% names(x$data)) {
-    fit_df <- tibble::tibble(index = idx_vals, y = x$data$fitted,
-                             panel = levels(both$panel)[1])
+    fit_df <- tibble::tibble(index = idx_vals, y = x$data[["fitted"]],
+                             panel = in_panel(1))
     p <- p + ggplot2::geom_line(data = fit_df, color = "darkred",
-                                linewidth = 0.8)
+                                linewidth = 0.8, na.rm = TRUE)
   }
 
-  thresh_df <- tibble::tibble(yint = prob_threshold,
-                              panel = levels(both$panel)[2])
+  thresh_df <- tibble::tibble(yint = prob_threshold, panel = in_panel(2))
   p + ggplot2::geom_hline(data = thresh_df,
                           ggplot2::aes(yintercept = yint),
                           linetype = "dashed", color = "grey30")
@@ -196,7 +200,7 @@ ggcpt_runlength <- function(x, prob_floor = 1e-3) {
   idx_vals <- plot_index(x)
   df$time <- idx_vals[df$time]
   ggplot2::ggplot(df, ggplot2::aes(time, run_length, fill = prob)) +
-    ggplot2::geom_raster() +
+    heat_cells(df$time) +
     ggplot2::scale_fill_gradient(low = "grey95", high = "darkblue",
                                  name = "Posterior") +
     ggplot2::labs(x = plot_index_label(x), y = "Run length",

@@ -60,20 +60,28 @@ The same penalty name may be interpreted differently by different engines:
     is supplied via \code{cpt_detect()}, it is resolved to a numeric value
     using \code{cpt_penalty()} before dispatch.
   \item \strong{Search-based methods} (WBS, WBS2, NOT, MOSUM, IDetect,
-    TGUH): use internal model-selection criteria (e.g., sSIC, threshold)
-    and generally \emph{ignore} the \code{penalty} argument. Specify
-    thresholds via the wrapper's own arguments.
+    TGUH): use internal model-selection criteria (e.g., sSIC, threshold),
+    which \code{penalty} does not reach. Specify thresholds via the
+    wrapper's own arguments. This holds for every method not named in
+    this list: \code{cpt_detect()} warns (class
+    \code{ggchangepoint_penalty_ignored}) when a penalty is passed to
+    one, and names the argument that does its job.
   \item \strong{\code{fastcpd}} takes its penalty as \code{beta}, on its
     own scale, and defaults to its native \code{"MBIC"}.
     \code{cpt_detect()} forwards a numeric \code{penalty} as
     \code{beta}, and translates the three names the two packages share
     (\code{"MBIC"}, \code{"BIC"}/\code{"SIC"}, \code{"MDL"}). Any other
-    character penalty (\code{"AIC"}, \code{"Hannan-Quinn"},
-    \code{"sSIC"}, \code{"None"}) has no \pkg{fastcpd} equivalent and
-    is left to the engine's default rather than being silently
-    approximated; pass \code{beta} yourself to pin it. Whatever is used
-    is recorded on the result, so \code{print()} and \code{glance()}
-    report the penalty of the fit in hand.
+    name (\code{"AIC"}, \code{"Hannan-Quinn"}, \code{"sSIC"},
+    \code{"None"}) has no \pkg{fastcpd} equivalent and is refused; pass
+    a number instead. Whatever is used is recorded on the result, so
+    \code{print()} and \code{glance()} report the penalty of the fit in
+    hand.
+  \item \strong{\code{kernel}} measures its cost in units of the
+    distance between observations, so no named penalty applies. Its
+    default is calibrated by permutation; a number is used as it is.
+  \item \strong{\code{geomcp}} runs PELT on its two mapped series and
+    takes \code{"MBIC"}, \code{"BIC"}/\code{"SIC"},
+    \code{"Hannan-Quinn"} or a number, the same number for both.
   \item \strong{Inference/Bayesian methods} (\code{smuce}, \code{bcp},
     \code{bocpd}, \code{beast}, \code{cpm}, \code{sn}): are tuned by a
     significance level, posterior-probability threshold, hazard, or

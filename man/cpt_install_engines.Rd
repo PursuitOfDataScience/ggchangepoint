@@ -12,11 +12,14 @@ cpt_install_engines(bundle = "core", dry_run = FALSE, ...)
   \item{\code{"core"}}{the engines the common methods need: \pkg{fpop},
     \pkg{wbs}, \pkg{breakfast}, \pkg{not}, \pkg{mosum}, \pkg{IDetect},
     \pkg{stepR}, \pkg{gfpop}.}
-  \item{\code{"bayesian"}}{\pkg{bcp}, \pkg{ocp}, \pkg{Rbeast}.}
+  \item{\code{"bayesian"}}{\pkg{bcp}, \pkg{ocp}, \pkg{Rbeast},
+    \pkg{mcp} (which needs the JAGS library).}
   \item{\code{"nonparametric"}}{\pkg{cpm}, \pkg{kcpRS},
     \pkg{CptNonPar}, \pkg{SNSeg}.}
   \item{\code{"highdim"}}{\pkg{InspectChangepoint}, \pkg{ocd},
-    \pkg{changepoint.geo}, \pkg{HDCD}, \pkg{changepoints}.}
+    \pkg{changepoint.geo}, \pkg{HDCD}, \pkg{changepoints},
+    \pkg{hdbinseg} (which needs R 4.5 or later, and is skipped on an
+    older one).}
   \item{\code{"functional"}}{\pkg{fChange}, \pkg{KWCChangepoint},
     \pkg{fabisearch}.}
   \item{\code{"regression"}}{\pkg{strucchange}, \pkg{segmented},

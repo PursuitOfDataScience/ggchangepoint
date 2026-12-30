@@ -1,11 +1,11 @@
 # ---------------------------------------------------------------------------
 # Theme A: inference. Two generics with one contract each.
 #
-#   cpt_confint()  "where could this changepoint be?" -- four provenances
-#                  (native / nsp / bootstrap / posterior) behind one tibble,
-#                  with a `source` column so the difference is visible in the
-#                  data and not only in the docs.
-#   cpt_test()     "is this changepoint real?" -- native tests where an
+#   cpt_confint()  "where could this changepoint be?": five provenances
+#                  (native / nsp / bootstrap / posterior / conformal) behind
+#                  one tibble, with a `source` column so the difference is
+#                  visible in the data and not only in the docs.
+#   cpt_test()     "is this changepoint real?": native tests where an
 #                  engine has one, an explicitly unadjusted fallback where it
 #                  does not, and a `selection_adjusted` column that never
 #                  lets the two be confused.
@@ -16,21 +16,22 @@
 #' Answers "where could this changepoint be?" for any result, and says which
 #' of five routes it used. \code{show_ci = TRUE} in \code{autoplot()} works
 #' only for the handful of engines that ship intervals of their own; this
-#' generic covers the rest, and (because the four routes mean genuinely
+#' generic covers the rest, and (because the five routes mean genuinely
 #' different things) reports the provenance in a \code{source} column
 #' rather than presenting them as interchangeable.
 #'
-#' @param object A \code{ggcpt} object.
+#' @param object A \code{ggcpt} object, or a \code{\link{cpt_monitor}()}
+#'   that has raised alarms (see the section on alarms).
 #' @param level Confidence/credible level. Defaults to \code{0.95}. Honoured
-#'   by the routes that compute an interval (\code{"bootstrap"},
-#'   \code{"posterior"} and \code{"nsp"}) and \strong{ignored by}
-#'   \code{"native"}, which reports the interval the engine already
-#'   computed at whatever level it was asked for. Note that
-#'   \code{method = "auto"} resolves to \code{"native"} whenever the engine
-#'   supplied one, so an explicit \code{level} can go unused there too: it
-#'   is reported in the \code{level} column either way, and supplying a
-#'   level the answer does not carry now warns rather than passing
-#'   silently. To choose the level yourself, name a computing route.
+#'   by the routes that compute an interval (\code{"conformal"},
+#'   \code{"bootstrap"}, \code{"posterior"} and \code{"nsp"}) and
+#'   \strong{ignored by} \code{"native"}, which reports the interval the
+#'   engine already computed. The \code{level} column says at which level
+#'   that was: \code{1 - alpha} for SMUCE and HSMUCE, so 0.5 at their
+#'   default, and 0.95 for the others unless the fit was asked for another
+#'   (\code{conf_level}). \code{method = "auto"} takes the native interval
+#'   whenever there is one, and warns when you asked for a level it does not
+#'   have. To choose the level yourself, name a computing route.
 #' @param method Which route to use:
 #'   \describe{
 #'     \item{\code{"auto"}}{(default) native if the engine supplied
@@ -55,7 +56,8 @@
 #'       \code{source = "nsp_region"} and a changepoint in no region gets
 #'       \code{NA}.}
 #'     \item{\code{"bootstrap"}}{within-segment residual resampling (the
-#'       \code{\link{cpt_stability}()} scheme), re-running the detector and
+#'       \code{\link{cpt_stability}()} scheme; counts, waiting times and 0/1
+#'       outcomes are resampled as observed), re-running the detector and
 #'       taking quantiles of the re-detected location. Model-agnostic and
 #'       available for every engine; it measures the sampling variability of
 #'       the \emph{procedure}, conditional on the fitted segmentation, and it
@@ -77,8 +79,8 @@
 #'       every candidate is attached as the \code{"profile"} attribute.
 #'       The score matches what changed: a mean shift, a variance change,
 #'       both, or a rank statistic for a change in distribution; summed over
-#'       coordinates for a multivariate result. \code{B} sets the number of
-#'       permutations per candidate.}
+#'       coordinates for a multivariate result. \code{score} replaces it.
+#'       \code{B} sets the number of permutations per candidate.}
 #'     \item{\code{"posterior"}}{a credible interval from the engine's
 #'       posterior changepoint-probability profile (\code{bcp},
 #'       \code{beast}): the narrowest \emph{contiguous} set of positions
@@ -104,28 +106,60 @@
 #'   }
 #'
 #' @section How well these cover:
-#' Measured over 120 replicates on a 200-point series with one changepoint
-#' at 100 and a jump of three standard deviations, at a nominal level of
-#' 0.95: \code{"bootstrap"} on \code{pelt} covered 0.992 of the time with
-#' a mean width of 2.2; \pkg{strucchange}'s native intervals covered 1.000
-#' at width 4.4; \pkg{stepR}'s (\code{smuce}) covered 0.992 at width 4.6;
-#' and \code{"posterior"} on \pkg{bcp} covered 1.000 at width 157. Every
-#' route is \emph{conservative} (none under-covers), and the width is
-#' what separates them. The two native routes and the bootstrap are the
-#' ones to quote; see the note on \code{"posterior"} above for why its
-#' interval is so much wider.
+#' Measured with \code{\link{cpt_confint_coverage}()} at a level of 0.95, on
+#' 1,024 series of 200 observations with one change after the hundredth,
+#' located by \code{pelt} unless another method is named. In brackets the
+#' mean width, in observations.
+#' \itemize{
+#'   \item A shift of three noise standard deviations: conformal 0.954 (0.5),
+#'     bootstrap 0.977 (2.3), NSP 0.999 (15.6), \pkg{strucchange}'s own
+#'     interval 0.994 (3.7), SMUCE's 0.996 (3.2, although its level is 0.5),
+#'     and the posterior of \pkg{bcp} 1.000 (157), for the reason given
+#'     above.
+#'   \item A shift of one: conformal 0.951 (16.9), bootstrap 0.947 (26.6).
+#'   \item A shift of two in \eqn{t_3} noise: conformal 0.945 (3.0),
+#'     bootstrap 0.951 (4.9).
+#'   \item A shift of two in noise with an autocorrelation of 0.3: conformal
+#'     0.924 (3.1), bootstrap 0.895 (5.8).
+#'   \item Counts with a mean of 3, then 6: conformal 0.959 (7.2), bootstrap
+#'     0.959 (11.9).
+#'   \item Waiting times with a mean of 1, then 3: conformal 0.969 (36.9),
+#'     bootstrap 0.922 (21.8).
+#'   \item 0/1 outcomes with a probability of 0.2, then 0.7, located by
+#'     \code{fastcpd}: conformal 0.974 (14.6), bootstrap 0.810 (27.9).
+#' }
+#' With independent observations the conformal set keeps its level
+#' throughout, and what separates the routes is the width. The bootstrap
+#' keeps it, or comes close, where the method is centred on the change: a
+#' method that puts it late, as \code{fastcpd} does for outcomes, puts it
+#' later again in every replicate. Both routes that resample single
+#' observations fall short under autocorrelation, which
+#' \code{\link{cpt_assumptions}()} checks for.
 #'
-#' The conformal route was measured with \code{\link{cpt_confint_coverage}()}
-#' on the same design (300 replicates per cell, \code{pelt}, level 0.95).
-#' For a jump of three standard deviations it covered 0.960 at a mean width
-#' of 0.5 (the bootstrap: 0.973 at 2.0); for a jump of one standard
-#' deviation 0.970 at 18.6, where the bootstrap fell short of the level at
-#' 0.926 (width 25.8); under \eqn{t_3} noise with a jump of two, 0.963 at
-#' 3.5 (bootstrap 0.943 at 4.4). Its guarantee assumes exchangeable
-#' observations within each segment, and under AR(1) noise with
-#' \eqn{\rho = 0.3} it covered 0.920 (bootstrap 0.887): dependent noise
-#' shortens every interval here, and \code{\link{cpt_assumptions}()}
-#' checks for it.
+#' @section When did the change behind an alarm start?:
+#' For a monitor, each alarm gets a confidence set for the start of its
+#' change. An interval computed as if the alarm had been a fixed end of the
+#' sample does not cover, because the alarm chose when to stop looking. The
+#' set of Saha and Ramdas (2026) used here does, whatever the distribution of
+#' the data, when the observations before the change are exchangeable and so
+#' are those after it. A start is kept unless one of two tests rejects it:
+#' that the observations after it are exchangeable, and that those before it
+#' are (the baseline included). Each test bets on the ranks of the
+#' observations as they are met going away from the start, and never
+#' accumulates 1 / a times its stake with a probability of more than a, at
+#' any time (Ville's inequality). \code{alpha} is split between the two and
+#' reduced by the chance that a false alarm would have come first, about
+#' \eqn{(1 - 1/b)^t} for a run length of \eqn{b} after \eqn{t}
+#' observations. Nothing is random. Tied values share their mid-rank.
+#'
+#' At the alarm itself the data after the change are few and the set is
+#' wide. It narrows as they arrive, so the \code{after} observations that
+#' followed the alarm are used too, up to the next alarm's change. Measured
+#' on a shift of one standard deviation after 150 observations, with a CUSUM:
+#' median widths of 89, 30 and 25 at 25, 50 and 100 observations after the
+#' alarm for normal data, 28, 21 and 20 for \eqn{t_3} data; for two standard
+#' deviations 12, 10 and 9. It contained the true start in 98\% or more of
+#' the series in every case, at a level of 95\%.
 #' @param B Bootstrap replicates for \code{method = "bootstrap"}, and
 #'   permutations per candidate split for \code{method = "conformal"}.
 #'   Defaults to \code{200}.
@@ -133,8 +167,23 @@
 #'   is scoped to this call: \code{.Random.seed} is saved and restored, so a
 #'   seeded call inside a simulation loop does not pin the loop's own
 #'   stream.
+#' @param score What the conformal set measures a change by. Any choice
+#'   covers; a good one is shorter. \code{"auto"} (default) takes what the
+#'   result says changed. \code{"rank"} compares ranks (Peng, Wu, Yan, Shen
+#'   and Zhang, 2026), which outliers and
+#'   transformations of the data do not move: on t noise with two degrees of
+#'   freedom and a change of two units its sets held 9 positions on average
+#'   against 55 for \code{"mean"}, and on Gaussian noise both held 3.
+#'   \code{"mean"}, \code{"var"} and \code{"meanvar"} are the Gaussian
+#'   ones. Or a function of your own: given the observations of a window in
+#'   order (a vector, or a matrix with one row each), it returns one number
+#'   per split, the evidence for a change after the first, second, ... and
+#'   last but one of them.
 #' @param ... Passed to \code{\link{cpt_detect}()} on the bootstrap
-#'   replicates, or to \code{\link{nsp_wrapper}()}.
+#'   replicates, or to \code{\link{nsp_wrapper}()}. For a monitor,
+#'   \code{after} (how many observations after each alarm to use, default
+#'   \code{50}) and \code{alarm} (which rows of
+#'   \code{\link{alarms}(object)}, default all).
 #'
 #' @return A tibble with one row per changepoint: \code{cp},
 #'   \code{ci_lower}, \code{ci_upper}, \code{level}, \code{source}, plus
@@ -148,8 +197,20 @@
 #'   that window).
 #'   \code{method = "nsp"} returns \code{NA} bounds for a changepoint that
 #'   falls in no region, which is a finding rather than a failure.
+#'
+#'   For a monitor, one row per alarm on the monitor's own clock:
+#'   \code{alarm}, \code{cp} (the best estimate of the last observation
+#'   before the change, with the data after the alarm included),
+#'   \code{ci_lower}, \code{ci_upper}, \code{level}, \code{source}
+#'   (\code{"sequential"}), \code{set_size} and \code{n_after} (how many
+#'   observations after the alarm were used). A \code{0} means a change as
+#'   old as the monitoring.
 #' @references
 #' \insertRef{hore2026conch}{ggchangepoint}
+#'
+#' \insertRef{peng2026arc}{ggchangepoint}
+#'
+#' \insertRef{saha2026start}{ggchangepoint}
 #' @seealso \code{\link{cpt_confint_coverage}()}, which measures how often
 #'   each route covers; \code{\link{cpt_test}()},
 #'   \code{\link{cpt_stability}()}, \code{\link{nsp_wrapper}()}.
@@ -159,15 +220,52 @@
 #' x <- c(rnorm(80), rnorm(80, 4))
 #' fit <- cpt_detect(x, method = "pelt")
 #' cpt_confint(fit, method = "conformal", B = 50, seed = 1)
+#' cpt_confint(fit, method = "conformal", score = "rank", B = 50, seed = 1)
+#' # a score of your own: the difference of the medians on the two sides
+#' medians <- function(x) {
+#'   vapply(seq_len(length(x) - 1), function(k) {
+#'     abs(median(x[1:k]) - median(x[(k + 1):length(x)])) *
+#'       sqrt(k * (length(x) - k))
+#'   }, numeric(1))
+#' }
+#' short <- cpt_detect(x[66:95], method = "pelt")
+#' cpt_confint(short, method = "conformal", score = medians, B = 20, seed = 1)
 #' cpt_confint(fit, method = "bootstrap", B = 25, seed = 1)
+#'
+#' # when did the change behind an alarm start?
+#' mon <- cpt_monitor("cusum", baseline = rnorm(100))
+#' mon <- cpt_update(mon, c(rnorm(80), rnorm(80, 2)))
+#' cpt_confint(mon)
 cpt_confint <- function(object, level = 0.95,
                         method = c("auto", "native", "nsp", "bootstrap",
                                    "posterior", "conformal"),
-                        B = 200, seed = NULL, ...) {
+                        B = 200, seed = NULL, score = "auto", ...) {
+  if (inherits(object, "ggcpt_monitor")) {
+    given <- c(method = !missing(method), B = !missing(B),
+               seed = !missing(seed), score = !missing(score))
+    if (any(given)) {
+      cpt_warn("`", paste(names(given)[given], collapse = "`, `"), "` ",
+               if (sum(given) > 1L) "do" else "does", " not apply to a ",
+               "monitor: there is one route, and nothing in it is random.",
+               class = "argument_ignored")
+    }
+    validate_scalar(level, "level", min = 0, max = 1,
+                    min_open = TRUE, max_open = TRUE)
+    return(confint_monitor(object, level, ...))
+  }
   if (!is_ggcpt(object)) {
     cpt_abort("`object` must be a ggcpt object.", class = "bad_argument")
   }
   method <- cpt_match_arg(method)
+  # Only the conformal route has a score, so naming one asks for it.
+  if (!missing(score)) {
+    score <- check_conformal_score(score)
+    if (method == "auto") method <- "conformal"
+    if (method != "conformal" && !identical(score, "auto")) {
+      cpt_warn("`score` belongs to `method = \"conformal\"`, so \"", method,
+               "\" ignores it.", class = "argument_ignored")
+    }
+  }
   # Whether the caller asked for a level, as opposed to taking the default.
   # Used at the end: only an explicit request is worth warning about.
   level_supplied <- !missing(level)
@@ -216,17 +314,23 @@ cpt_confint <- function(object, level = 0.95,
   # for the engine this matters to (strucchange supplies its own intervals),
   # so the reachable call is the EXPLICIT `method = "bootstrap"` the review
   # named, which skipped every check in that block.
+  if (method == "bootstrap" && input_not_kept(object)) {
+    cpt_abort("The bootstrap re-runs the detector on resampled series, and ",
+              "this result cannot be re-run: ", not_rerunnable_because(object),
+              ".", if (conformal_possible(object)) {
+                paste0(" Use `method = \"conformal\"`, which needs only the ",
+                       "order of the observations.")
+              }, class = "capability_absent",
+              data = list(method = scalar_chr(object$method)))
+  }
   if (method == "bootstrap" && !rerun_matches_result(object)) {
-    cpt_abort("This result reports `change_in = \"",
-              scalar_chr(object$change_in), "\"`, which `",
-              scalar_chr(object$method), "` cannot be asked for through ",
-               "cpt_detect(), so the bootstrap ", "would re-run a different ",
-               "model than the one that produced it and ", "report the spread ",
-               "of the wrong search as this result's interval. ",
-              "A formula fit keeps neither the formula nor `data` on the object. ",
-              "Use the engine's own intervals with `method = \"native\"`, or ",
-              "supply the interval yourself via as_ggcpt(ci = ).",
-              class = "capability_absent")
+    cpt_abort("This result is a regression on covariates, and the bootstrap ",
+              "runs the detector on resampled responses without them, so it ",
+              "would report the spread of another search as this result's ",
+              "interval. Use the engine's own intervals with `method = ",
+              "\"native\"`, or supply the interval yourself via ",
+              "as_ggcpt(ci = ).", class = "capability_absent",
+              data = list(method = scalar_chr(object$method)))
   }
 
   if (method %in% c("bootstrap", "nsp")) {
@@ -253,7 +357,8 @@ cpt_confint <- function(object, level = 0.95,
                      level = native$level, source = native$source)
     },
     posterior = confint_posterior(object, level),
-    conformal = confint_conformal(object, level, B = B, seed = seed),
+    conformal = confint_conformal(object, level, B = B, seed = seed,
+                                  score = score),
     bootstrap = confint_bootstrap(object, level, B = B, seed = seed, ...),
     nsp = confint_nsp(object, level, seed = seed, ...)
   )
@@ -286,11 +391,8 @@ cpt_confint <- function(object, level = 0.95,
   # friends; this is the same courtesy.
   if (level_supplied) {
     got <- unique(out$level[is.finite(out$level)])
-    # Most engines' own intervals carry no recorded level at all (smuce,
-    # strucchange, segmented, bfast and taylor report bounds, not the level
-    # they were computed at), and the check below needs a level to compare,
-    # so an explicit `level = 0.8` passed through without a word there --
-    # the silence the paragraph above exists to prevent.
+    # Intervals given to as_ggcpt(), and those of a result saved before
+    # 0.9.0, carry no level, and the check below needs one to compare.
     if (length(got) == 0 && nrow(out) > 0 && identical(method, "native")) {
       cpt_warn("`level = ", format(requested), "` was not applied: `method = ",
                "\"native\"` reports the interval the engine already ",
@@ -323,7 +425,8 @@ native_bounds <- function(object) {
   cp_tbl <- object$changepoints
   if (all(c("ci_lower", "ci_upper") %in% names(cp_tbl))) {
     return(list(lower = cp_tbl$ci_lower, upper = cp_tbl$ci_upper,
-                level = NA_real_, source = "native"))
+                level = as.numeric(object$ci_level %||% NA_real_),
+                source = "native"))
   }
   if (all(c("region_start", "region_end") %in% names(cp_tbl))) {
     lvl <- object$region_level
@@ -332,6 +435,14 @@ native_bounds <- function(object) {
                 source = "nsp_region"))
   }
   NULL
+}
+
+# Internal: record the level an engine computed its own intervals at, for
+# cpt_confint() to report. SMUCE's is 1 - alpha, so 0.5 by default.
+#' @noRd
+with_ci_level <- function(res, level) {
+  res$ci_level <- level
+  res
 }
 
 # Internal: can this result's detector be re-run? The bootstrap route needs
@@ -363,23 +474,58 @@ refuse_unrerunnable <- function(object, what) {
 
 # Internal: can the detector be re-run to reproduce THIS result? Being in the
 # registry is not enough. `strucchange_wrapper(y ~ x1 + x2, data = d)` returns
-# `change_in = "regression"`, and neither the formula nor `data` is
-# recoverable from the object -- `$data$value` is the response alone. So the
+# `change_in = "regression"`, and `$data$value` is the response alone. So the
 # bootstrap resampled the response and re-ran an INTERCEPT-ONLY breakpoint
 # search, on a series whose changepoints came from a multi-regressor model,
 # and reported the spread of the wrong search as the interval of the right
 # one. bootstrap_possible() said TRUE, because the method is in the registry.
 #
 # The discriminator is the MODEL CONTEXT, not the registry: `"regression"` is
-# the one label in cpt_change_in_levels() that describes a fit to covariates
-# the result does not carry. (`"covariance"` and `"network"` results keep
-# their full input in `$data_wide`, so those re-run correctly.) Keyed on the
-# label rather than on `supports`, because `supports` answers a different
-# question -- what you may ASK cpt_detect() for -- and widening it to make
-# this label "legal" would claim a request route that does not exist.
+# the one label in cpt_change_in_levels() that describes a fit to covariates,
+# which a tool that changes the series does not change with it (cpt_verify()
+# changes nothing, and runs a regression again on the covariates it stores;
+# see regression_request()). `"covariance"` results keep their full input in
+# `$data_wide`, so those re-run correctly; see input_not_kept() for the two
+# that do not. Keyed on the label rather than on `supports`, because
+# `supports` answers a different question (what you may ASK cpt_detect()
+# for), and widening it to make this label "legal" would claim a request
+# route that does not exist.
 #' @noRd
 rerun_matches_result <- function(object) {
-  !identical(scalar_chr(object$change_in), "regression")
+  is.null(not_rerunnable_because(object))
+}
+
+# Internal: was the result found from something richer than the series it
+# carries? A `kernel` fit of distances carries their first principal
+# coordinate, drawn for the reader, and a `network` fit the average edge
+# weight; detecting on either is another problem.
+#' @noRd
+input_not_kept <- function(object) {
+  isTRUE(object$from_dist) ||
+    (identical(scalar_chr(object$method), "network") &&
+       is.null(object$data_wide))
+}
+
+# Internal: why the detector cannot be re-run from the result, as the second
+# half of a sentence, or NULL when it can.
+#' @noRd
+not_rerunnable_because <- function(object) {
+  if (isTRUE(object$from_dist)) {
+    return(paste0("it was found from the distances between observations, ",
+                  "and a changed sequence has distances of its own, which ",
+                  "only you can compute"))
+  }
+  if (input_not_kept(object)) {
+    return(paste0("it was found from a sequence of networks, of which only ",
+                  "the average edge weight is stored on it"))
+  }
+  # An autoregression's covariates are the series itself, which is kept.
+  if (identical(scalar_chr(object$change_in), "regression") &&
+      !identical(scalar_chr(object$method), "var")) {
+    return(paste0("it is a regression on covariates, and a changed series ",
+                  "would be searched without them"))
+  }
+  NULL
 }
 
 # ---------------------------------------------------------------------------
@@ -444,11 +590,22 @@ rerun_change_in <- function(object) {
 # argument `penalty` does not reach.
 #' @noRd
 rerun_penalty <- function(object) {
+  method <- scalar_chr(object$method)
+  # A name such as "sSIC" on a `tguh` fit describes that engine's own
+  # selection; asking for it by `penalty` changes nothing.
+  if (method %in% builtin_registry()$method &&
+      !method %in% penalty_methods()) {
+    return(NULL)
+  }
   pen <- object$penalty
   if (!is.list(pen)) return(NULL)
   type <- scalar_chr(pen[["type", exact = TRUE]])
   value <- suppressWarnings(as.numeric(pen[["value", exact = TRUE]]))
-  if (identical(type, "Manual") && length(value) == 1L && is.finite(value)) {
+  # cpt_select() records the penalty that gives the segmentation it chose,
+  # and a calibrated one is the number the calibration found.
+  if ((type %in% c("Manual", "calibrated") ||
+       isTRUE(startsWith(type, "selected by "))) &&
+      length(value) == 1L && is.finite(value)) {
     return(value)
   }
   if (!is.na(type) && type %in% c("MBIC", "BIC", "SIC", "AIC",
@@ -515,7 +672,7 @@ map_rerun_positions <- function(dots, map, n_new) {
 # over its own derived arguments). `what` names the calling function in the
 # errors.
 #' @noRd
-rerun_dots <- function(object, dots, what) {
+rerun_dots <- function(object, dots, what, keep_seed = TRUE) {
   if (n_coordinates(object) > 1L) {
     cpt_abort("`", what, "` re-runs the detector on the result's series, but ",
               "this `", scalar_chr(object$method), "` result has ",
@@ -527,23 +684,34 @@ rerun_dots <- function(object, dots, what) {
                "(`cpt_confint(method = ", "\"native\")`).",
               class = "unsupported")
   }
-  # A formula fit keeps neither the formula nor `data`, so a re-run would
-  # search the response alone: an intercept-only breakpoint search standing
-  # in for the regression that found these changepoints. cpt_influence(),
-  # cpt_leverage(), cpt_sensitivity() and cpt_select() did exactly that
-  # (a minute of re-fits, reported as the regression's influence), while
-  # the tools that checked first refused.
-  if (!rerun_matches_result(object)) {
-    cpt_abort("`", what, "` re-runs the detector, and this result was ",
-              "fitted from a formula: the covariates are not stored on it, ",
-              "so a re-run would search the response alone, a different ",
-              "model from the one that found these changepoints. Re-run the ",
-              "original cpt_detect(y ~ ..., data = ) call on the perturbed ",
-              "data yourself.", class = "capability_absent",
+  # These tools change the response and run the detector on it alone: for a
+  # regression, an intercept-only breakpoint search standing in for the one
+  # that found these changepoints. cpt_influence(), cpt_leverage(),
+  # cpt_sensitivity() and cpt_select() did exactly that (a minute of
+  # re-fits, reported as the regression's influence), while the tools that
+  # checked first refused.
+  if (input_not_kept(object)) {
+    cpt_abort("`", what, "` re-runs the detector on a changed series, and ",
+              "this result cannot be re-run: ", not_rerunnable_because(object),
+              ". Run cpt_detect() on them yourself.",
+              class = "capability_absent",
               data = list(method = scalar_chr(object$method)))
   }
+  if (!rerun_matches_result(object)) {
+    cpt_abort("`", what, "` re-runs the detector on a changed series, and ",
+              "this result is a regression: the re-run would search the ",
+              "response without its covariates, a different model from the ",
+              "one that found these changepoints. Make the original call ",
+              "again on the changed data yourself.",
+              class = "capability_absent",
+              data = list(method = scalar_chr(object$method)))
+  }
+  dots <- replay_engine_args(object, dots, what, keep_seed)
   if (is.null(dots[["change_in", exact = TRUE]])) {
     ci <- rerun_change_in(object)
+    # An engine argument such as `family = "ar"` names the model, and it is
+    # replayed, so the label it produced does not have to be requestable.
+    if (is.null(ci) && engine_args_set_model(object)) ci <- "mean"
     if (is.null(ci)) {
       cpt_abort("`", what, "` re-runs `", scalar_chr(object$method), "`, but ",
                 "this result records `change_in = \"",
@@ -567,6 +735,23 @@ rerun_dots <- function(object, dots, what) {
   # ...and its missing-value handling and constraints.
   cons <- rerun_constraints(object)
   for (nm in setdiff(names(cons), names(dots))) dots[[nm]] <- cons[[nm]]
+  dots
+}
+
+# Internal: the request of a fit for simulated series of the same length.
+# They have no gaps, so a window moves to the observed positions, and no
+# changepoint known in advance.
+#' @noRd
+simulated_rerun <- function(fit, given, what) {
+  dots <- rerun_dots(fit, given, what)
+  dots$na_action <- given$na_action
+  dots$fixed <- given$fixed
+  if (is.null(given$within) && !is.null(dots$within)) {
+    w <- as.matrix(dots$within)
+    colnames(w) <- c("lo", "hi")
+    if (!is.null(fit$na_map)) w <- compact_windows(w, fit$na_map)
+    dots$within <- unname(w)
+  }
   dots
 }
 
@@ -813,8 +998,9 @@ confint_bootstrap <- function(object, level, B = 200, seed = NULL, ...) {
   n <- length(data_vec)
   cp <- object$changepoints$cp
   seg <- object$segments
-  fitted_step <- resampling_signal(object)
-  resid <- data_vec - fitted_step
+  parts <- resampling_parts(object)
+  fitted_step <- parts$signal
+  resid <- parts$resid
   seg_id <- rep(seq_len(nrow(seg)), times = seg$n)
 
   local_seed(seed)
@@ -957,6 +1143,12 @@ confint_nsp <- function(object, level, seed = NULL, ...) {
 #'   significant. Applies to the Welch route (the changepoints of a series
 #'   fit); the \code{p_value} column is then the relevance test's, and a
 #'   \code{relevance} column records the threshold in the data's units.
+#' @param variance How the noise around the segment means is measured.
+#'   \code{"segment"} (the default) is for independent observations.
+#'   \code{"longrun"} corrects the Welch test for autocorrelation around
+#'   the fit's segments, and \code{"selfnorm"} divides by the variability of
+#'   the cumulative sums instead, as in \code{\link{cpt_test_at}()}. Either
+#'   replaces an engine's own test, which assumes independence.
 #'
 #' @section Selection bias: read this before quoting a p-value:
 #' Testing a changepoint at a location that was \emph{chosen because the data
@@ -1018,13 +1210,20 @@ confint_nsp <- function(object, level, seed = NULL, ...) {
 #' fit <- cpt_detect(c(rnorm(60), rnorm(60, 4)), method = "pelt")
 #' cpt_test(fit)
 cpt_test <- function(object, type = c("jump", "segment"),
-                     correction = "none", relevance = NULL) {
+                     correction = "none", relevance = NULL,
+                     variance = c("segment", "longrun", "selfnorm")) {
   if (!is_ggcpt(object)) {
     cpt_abort("`object` must be a ggcpt object.", class = "bad_argument")
   }
   type <- cpt_match_arg(type)
   correction <- cpt_match_arg(correction, stats::p.adjust.methods)
   if (!is.null(relevance)) validate_scalar(relevance, "relevance", min = 0)
+  variance <- cpt_match_arg(variance)
+  if (!is.null(relevance) && variance == "selfnorm") {
+    cpt_abort("`relevance` needs a standard error for the change, which ",
+              "`variance = \"selfnorm\"` avoids having. Use \"longrun\".",
+              class = "unsupported")
+  }
   # Every route below tests `$data$value`, the result's one univariate
   # series; for a multivariate result that is its first coordinate (or the
   # cross-sectional mean), which need not carry the change at all.
@@ -1040,15 +1239,15 @@ cpt_test <- function(object, type = c("jump", "segment"),
   }
 
   out <- if (type == "segment") {
-    test_segments(object)
-  } else if (!is.null(relevance)) {
-    naive_jump_test(object)
+    test_segments(object, variance)
+  } else if (!is.null(relevance) || variance != "segment") {
+    naive_jump_test(object, variance)
   } else {
     native <- native_jump_test(object)
     native %||% regression_jump_test(object) %||% naive_jump_test(object)
   }
   if (!is.null(relevance) && nrow(out) > 0) {
-    out <- apply_relevance(out, object, relevance)
+    out <- apply_relevance(out, object, relevance, variance)
   }
 
   # On the original scale too, when there is one. `cpt_confint()` has
@@ -1071,11 +1270,11 @@ cpt_test <- function(object, type = c("jump", "segment"),
   # clean variance change it reported p = 0.31, and on a slope change (a
   # rise and a fall with equal means) p = 0.90, each beside a changepoint
   # the detector had no doubt about.
-  welch <- nrow(out) > 0 && any(grepl("^Welch", out$method))
+  welch <- nrow(out) > 0 && any(grepl("^Welch|^Self-norm", out$method))
   ci_fit <- scalar_chr(object$change_in)
   if (welch && !is.na(ci_fit) && !ci_fit %in% c("mean", "regression")) {
     cpt_warn("`cpt_test()` compares the segment means either side of each ",
-             "changepoint (a Welch t-test), but this fit detected a change in ",
+             "changepoint, but this fit detected a change in ",
              "`", ci_fit, "`. The test measures a shift in the mean only, so ",
              "a large p-value does not argue against the change the detector ",
              "found.", class = "assumption", data = list(change_in = ci_fit))
@@ -1123,42 +1322,59 @@ native_jump_test <- function(object) {
 #' @noRd
 strucchange_jump_test <- function(object, fit) {
   cp <- object$changepoints$cp
-  y <- object$data$value
-  d <- data.frame(.y = y)
   # A formula fit's breaks are in its regression COEFFICIENTS, and the test
   # has to be of that model. It used to be `.y ~ 1` whatever the fit, so a
   # break in a slope from 2 to -1 (Chow F = 772 on the fitted model) was
   # reported as F = 0.26, p = 0.61: an intercept-only test of the response,
   # i.e. no evidence at all for the break the method had just dated. The
-  # breakpoints object keeps its own response and design matrix.
+  # breakpoints object keeps its own response and design matrix, on the
+  # observed rows only.
   X <- fit[["X", exact = TRUE]]
-  yy <- fit[["y", exact = TRUE]]
-  full <- is.matrix(X) && ncol(X) > 1L && length(yy) == nrow(X)
-  rows <- lapply(cp, function(k) {
-    tst <- tryCatch(
-      if (full) {
-        strucchange::sctest(yy ~ X - 1, type = "Chow", point = k)
+  y <- fit[["y", exact = TRUE]]
+  if (!is.matrix(X) || length(y) != nrow(X)) return(NULL)
+  cp_fit <- if (is.null(object$na_map)) cp else match(cp, object$na_map)
+  if (anyNA(cp_fit) || any(cp_fit >= length(y))) return(NULL)
+  chow_tests(as.numeric(y), X, cp, cp_fit)
+}
+
+# Internal: a Chow F test at each changepoint, on the two segments that meet
+# there. strucchange::sctest(type = "Chow") was run on the whole series
+# instead, so with levels 0, 4, 0, 4 the middle change was estimated as the
+# difference of two averages over everything before and everything after it:
+# -0.18, p = 0.54, for a drop of 4. `cp` are the positions to report and
+# `cp_fit` the same changepoints as rows of `y`.
+#' @noRd
+chow_tests <- function(y, X, cp, cp_fit) {
+  n <- length(y)
+  k <- ncol(X)
+  level_only <- k == 1L && all(X[, 1] == X[1, 1]) && X[1, 1] != 0
+  bounds <- c(0L, as.integer(cp_fit), n)
+  rss <- function(r) {
+    sum(stats::lm.fit(X[r, , drop = FALSE], y[r])$residuals^2)
+  }
+  rows <- lapply(seq_along(cp_fit), function(i) {
+    left <- (bounds[i] + 1L):bounds[i + 1L]
+    right <- (bounds[i + 1L] + 1L):bounds[i + 2L]
+    f <- NA_real_
+    pv <- NA_real_
+    if (length(left) > k && length(right) > k) {
+      r1 <- rss(left) + rss(right)
+      r0 <- rss(c(left, right))
+      dfd <- length(left) + length(right) - 2 * k
+      f <- ((r0 - r1) / k) / (r1 / dfd)
+      pv <- stats::pf(f, k, dfd, lower.tail = FALSE)
+    }
+    tibble::tibble(
+      cp = cp[i],
+      estimate = if (level_only) mean(y[right]) - mean(y[left]) else NA_real_,
+      statistic = f, p_value = pv,
+      method = if (level_only) {
+        "Chow F at estimated break (unadjusted)"
       } else {
-        strucchange::sctest(.y ~ 1, data = d, type = "Chow", point = k)
+        "Chow F at estimated break, full regression model (unadjusted)"
       },
-      error = function(e) NULL
-    )
-    if (is.null(tst)) return(NULL)
-    left <- y[seq_len(k)]
-    right <- y[seq.int(k + 1L, length(y))]
-    tibble::tibble(cp = k,
-                   estimate = if (full) NA_real_ else mean(right) - mean(left),
-                   statistic = as.numeric(tst$statistic),
-                   p_value = as.numeric(tst$p.value),
-                   method = if (full) {
-                     "Chow F at estimated break, full regression model (unadjusted)"
-                   } else {
-                     "Chow F at estimated break (unadjusted)"
-                   },
-                   selection_adjusted = FALSE)
+      selection_adjusted = FALSE)
   })
-  rows <- Filter(Negate(is.null), rows)
-  if (length(rows) == 0) return(NULL)
   do.call(rbind, rows)
 }
 
@@ -1176,23 +1392,39 @@ segmented_jump_test <- function(object, fit) {
   # of the breakpoint that was found.
   base <- attr(fit, "ggcpt_base")
   seg_var <- object$regression$seg_z %||% ".t"
-  if (is.null(base)) {
-    base <- stats::lm(.y ~ .t,
-                      data = data.frame(.y = object$data$value,
-                                        .t = seq_len(nrow(object$data))))
+  if (is.null(base) || !is.data.frame(base$call$data)) {
+    d <- data.frame(.y = object$data$value, .t = seq_len(nrow(object$data)))
+    base <- with_call_data(stats::lm(.y ~ .t, data = d), d)
     seg_var <- ".t"
   }
   dav <- tryCatch(
     segmented::davies.test(base,
                            seg.Z = stats::as.formula(paste("~", seg_var))),
-    error = function(e) NULL
+    error = function(e) e
   )
-  # A Davies test that could not be computed must not become a row that
-  # claims a selection-adjusted p-value of NA: fall back to the honest,
-  # unadjusted route instead.
-  if (is.null(dav) || !is.finite(as.numeric(dav$p.value))) return(NULL)
+  # Never a quiet substitute. davies.test() evaluates the model's call
+  # again, the call named a data frame that only existed inside the wrapper,
+  # and the failure was swallowed here: every `segmented` fit was reported
+  # with a Welch test of its segment means instead, p = 0.45 for a kink
+  # Davies puts at 4e-87.
+  if (inherits(dav, "error") || !is.finite(as.numeric(dav$p.value))) {
+    cpt_abort("The Davies test of this `segmented` fit could not be ",
+              "computed", if (inherits(dav, "error")) {
+                paste0(": ", conditionMessage(dav))
+              }, ". Read the engine's own summary with summary(fit$fit), or ",
+              "use `type = \"segment\"` to compare segment means.",
+              class = "engine_error", data = list(method = "segmented"))
+  }
   tt <- tryCatch(summary(fit)$Ttable, error = function(e) NULL)
   u_rows <- if (!is.null(tt)) grep("^U[0-9]+", rownames(tt)) else integer(0)
+  # `$statistic` of a Davies test is the LOCATION at which the test process
+  # peaks ("'best' at"); the statistic is the height of the peak.
+  proc <- dav$process
+  stat <- if (is.matrix(proc) && "stat.values" %in% colnames(proc)) {
+    max(abs(proc[, "stat.values"]), na.rm = TRUE)
+  } else {
+    NA_real_
+  }
 
   tibble::tibble(
     cp = cp,
@@ -1201,16 +1433,8 @@ segmented_jump_test <- function(object, fit) {
     } else {
       rep(NA_real_, length(cp))
     },
-    statistic = if (!is.null(dav)) {
-      rep(as.numeric(dav$statistic), length(cp))
-    } else {
-      rep(NA_real_, length(cp))
-    },
-    p_value = if (!is.null(dav)) {
-      rep(as.numeric(dav$p.value), length(cp))
-    } else {
-      rep(NA_real_, length(cp))
-    },
+    statistic = rep(stat, length(cp)),
+    p_value = rep(as.numeric(dav$p.value), length(cp)),
     # Davies' test is a single test of "is there A breakpoint", not a test
     # per breakpoint, so on a three-break fit these rows carry the same
     # statistic and p-value three times -- which reads as three
@@ -1220,6 +1444,17 @@ segmented_jump_test <- function(object, fit) {
     method = "Davies test (segmented; global, one test per fit)",
     selection_adjusted = TRUE
   )
+}
+
+# Internal: a fitted model whose stored call holds its data and family by
+# value, so that code which evaluates the call again (davies.test() does)
+# finds them wherever it runs.
+#' @noRd
+with_call_data <- function(model, data, family = NULL) {
+  model$call$data <- data
+  model$call$formula <- stats::formula(model)
+  if (!is.null(family)) model$call$family <- family
+  model
 }
 
 # Internal: a Chow F test at each break of a regression fit whose design
@@ -1237,50 +1472,37 @@ regression_jump_test <- function(object) {
     y <- y[object$na_map]
     cp_fit <- match(cp, object$na_map)
   }
-  n <- length(y)
-  k <- ncol(X)
-  bounds <- c(0L, cp_fit, n)
-  rss <- function(r) {
-    sum(stats::lm.fit(X[r, , drop = FALSE], y[r])$residuals^2)
-  }
-  rows <- lapply(seq_along(cp_fit), function(i) {
-    left <- (bounds[i] + 1L):bounds[i + 1L]
-    right <- (bounds[i + 1L] + 1L):bounds[i + 2L]
-    f <- NA_real_
-    pv <- NA_real_
-    if (length(left) > k && length(right) > k) {
-      r1 <- rss(left) + rss(right)
-      r0 <- rss(c(left, right))
-      dfd <- length(left) + length(right) - 2 * k
-      f <- ((r0 - r1) / k) / (r1 / dfd)
-      pv <- stats::pf(f, k, dfd, lower.tail = FALSE)
-    }
-    tibble::tibble(
-      cp = cp[i], estimate = NA_real_, statistic = f, p_value = pv,
-      method = "Chow F at estimated break, full regression model (unadjusted)",
-      selection_adjusted = FALSE)
-  })
-  do.call(rbind, rows)
+  chow_tests(y, X, cp, cp_fit)
 }
 
 # Internal: replace each Welch row's p-value with the test of a relevance
 # hypothesis, H0: |change| <= relevance * sigma, one-sided on |t|.
 #' @noRd
-apply_relevance <- function(out, object, relevance) {
+apply_relevance <- function(out, object, relevance, variance = "segment") {
   y <- object$data$value
+  inflation <- fit_inflation(object, variance)
   thr <- relevance * noise_sd(y)
   cp <- object$changepoints$cp
   bounds <- c(0L, cp, length(y))
+  # `type = "segment"` names a segment, which is the one after the change.
+  at <- if ("cp" %in% names(out)) {
+    match(out$cp, cp)
+  } else {
+    match(out$seg_id, object$segments$seg_id) - 1L
+  }
   out$p_value <- vapply(seq_len(nrow(out)), function(i) {
-    k <- match(out$cp[i], cp)
+    k <- at[i]
     if (is.na(k)) return(NA_real_)
     a <- y[(bounds[k] + 1L):bounds[k + 1L]]
     b <- y[(bounds[k + 1L] + 1L):bounds[k + 2L]]
+    a <- a[!is.na(a)]
+    b <- b[!is.na(b)]
     if (length(a) < 2L || length(b) < 2L) return(NA_real_)
-    va <- stats::var(a) / length(a)
-    vb <- stats::var(b) / length(b)
+    va <- stats::var(a) / length(a) * inflation
+    vb <- stats::var(b) / length(b) * inflation
     se <- sqrt(va + vb)
-    dfw <- se^4 / (va^2 / (length(a) - 1) + vb^2 / (length(b) - 1))
+    dfw <- se^4 / (va^2 / max(1, length(a) / inflation - 1) +
+                     vb^2 / max(1, length(b) / inflation - 1))
     stats::pt((abs(mean(b) - mean(a)) - thr) / se, dfw, lower.tail = FALSE)
   }, numeric(1))
   out$relevance <- thr
@@ -1293,7 +1515,7 @@ apply_relevance <- function(out, object, relevance) {
 # changepoint, comparing the stretches bounded by the neighbouring
 # changepoints. Honest about what it is: `selection_adjusted = FALSE`.
 #' @noRd
-naive_jump_test <- function(object) {
+naive_jump_test <- function(object, variance = "segment") {
   cp <- object$changepoints$cp
   y <- object$data$value
   n <- length(y)
@@ -1305,26 +1527,56 @@ naive_jump_test <- function(object) {
   }
   bounds <- c(0L, cp, n)
   fixed <- fixed_changepoints(object)
+  inflation <- fit_inflation(object, variance)
   rows <- lapply(seq_along(cp), function(i) {
     left <- y[seq.int(bounds[i] + 1L, bounds[i + 1L])]
     right <- y[seq.int(bounds[i + 1L] + 1L, bounds[i + 2L])]
-    tt <- tryCatch(stats::t.test(right, left), error = function(e) NULL)
     # A location fixed in advance was not chosen from these data, which is
     # the one thing `selection_adjusted` records.
     pre <- cp[i] %in% fixed
-    tibble::tibble(
-      cp = cp[i],
-      # na.rm: t.test() drops a fit's gaps itself, and the estimate beside
-      # its statistic came back NA for every `na_action = "omit"` fit.
-      estimate = mean(right, na.rm = TRUE) - mean(left, na.rm = TRUE),
-      statistic = if (is.null(tt)) NA_real_ else as.numeric(tt$statistic),
-      p_value = if (is.null(tt)) NA_real_ else as.numeric(tt$p.value),
-      method = if (pre) "Welch two-sample t (location fixed in advance)" else
-        "Welch two-sample t (unadjusted)",
-      selection_adjusted = pre
-    )
+    tibble::add_column(neighbour_test(left, right, variance, inflation, pre),
+                       cp = cp[i], .before = 1)
   })
   do.call(rbind, rows)
+}
+
+# Internal: one row comparing the means of two neighbouring segments.
+#' @noRd
+neighbour_test <- function(left, right, variance, inflation, pre) {
+  # A fit made with `na_action = "omit"` keeps its gaps in the data.
+  left <- left[!is.na(left)]
+  right <- right[!is.na(right)]
+  res <- if (variance == "segment") {
+    tt <- tryCatch(stats::t.test(right, left), error = function(e) NULL)
+    if (!is.null(tt)) {
+      list(statistic = unname(tt$statistic), p_value = tt$p.value)
+    }
+  } else if (min(length(left), length(right)) >= 2L) {
+    dependent_mean_test(left, right, 0.95, variance, inflation)
+  }
+  what <- switch(variance, segment = "Welch two-sample t",
+                 longrun = "Welch two-sample t, long-run variance",
+                 selfnorm = "Self-normalised difference in means")
+  tibble::tibble(
+    estimate = mean(right) - mean(left),
+    statistic = res$statistic %||% NA_real_,
+    p_value = res$p_value %||% NA_real_,
+    method = paste0(what, if (pre) " (location fixed in advance)" else
+      " (unadjusted)"),
+    selection_adjusted = pre
+  )
+}
+
+# Internal: the long-run variance of a fit's noise over its plain variance,
+# from the residuals around its segment means; 1 unless asked for.
+#' @noRd
+fit_inflation <- function(object, variance) {
+  if (variance != "longrun") return(1)
+  y <- object$data$value
+  g <- findInterval(seq_along(y), c(0L, object$changepoints$cp),
+                    left.open = TRUE)
+  parts <- lapply(split(y, g), function(v) v[!is.na(v)])
+  do.call(variance_inflation, unname(parts[lengths(parts) > 0]))
 }
 
 # Internal: the changepoints a fit was given through `fixed`, as positions.
@@ -1337,7 +1589,7 @@ fixed_changepoints <- function(object) {
 
 # Internal: one row per segment, comparing it with the segment before.
 #' @noRd
-test_segments <- function(object) {
+test_segments <- function(object, variance = "segment") {
   seg <- object$segments
   y <- object$data$value
   if (nrow(seg) < 2) {
@@ -1347,20 +1599,13 @@ test_segments <- function(object) {
                           selection_adjusted = logical()))
   }
   fixed <- fixed_changepoints(object)
+  inflation <- fit_inflation(object, variance)
   rows <- lapply(seq.int(2L, nrow(seg)), function(i) {
     prev <- y[seq.int(seg$start[i - 1], seg$end[i - 1])]
     cur <- y[seq.int(seg$start[i], seg$end[i])]
-    tt <- tryCatch(stats::t.test(cur, prev), error = function(e) NULL)
     pre <- seg$end[i - 1] %in% fixed
-    tibble::tibble(
-      seg_id = seg$seg_id[i],
-      estimate = mean(cur, na.rm = TRUE) - mean(prev, na.rm = TRUE),
-      statistic = if (is.null(tt)) NA_real_ else as.numeric(tt$statistic),
-      p_value = if (is.null(tt)) NA_real_ else as.numeric(tt$p.value),
-      method = if (pre) "Welch two-sample t (location fixed in advance)" else
-        "Welch two-sample t (unadjusted)",
-      selection_adjusted = pre
-    )
+    tibble::add_column(neighbour_test(prev, cur, variance, inflation, pre),
+                       seg_id = seg$seg_id[i], .before = 1)
   })
   do.call(rbind, rows)
 }

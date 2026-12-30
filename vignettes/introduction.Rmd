@@ -43,6 +43,13 @@ has_strucchange <- requireNamespace("strucchange", quietly = TRUE)
 has_segmented   <- requireNamespace("segmented", quietly = TRUE)
 has_fastcpd     <- requireNamespace("fastcpd", quietly = TRUE)
 has_envcpt      <- requireNamespace("EnvCpt", quietly = TRUE)
+
+# Lists of methods are printed from the registry, never typed.
+those <- function(column) {
+  m <- cpt_methods()
+  paste0("`", m$method[m$status == "available" & m[[column]] %in% TRUE], "`",
+         collapse = ", ")
+}
 ```
 
 # Abstract
@@ -50,7 +57,7 @@ has_envcpt      <- requireNamespace("EnvCpt", quietly = TRUE)
 **ggchangepoint** provides a unified, tidy interface to changepoint detection
 across the methodological spectrum. It introduces a single S3 result class,
 `ggcpt`, with `broom`-style methods (`tidy()`, `glance()`, `augment()`)
-[@robinson2017broom], a central dispatcher `cpt_detect()` covering 53
+[@robinson2014broom], a central dispatcher `cpt_detect()` covering 56
 detection methods across six algorithmic families, and native `ggplot2`
 [@wickham2016ggplot2] visualisation through `autoplot()` and a set of
 composable geoms. Where a method quantifies its uncertainty (the
@@ -73,7 +80,7 @@ statistics, dating back at least to the continuous-inspection schemes of
 @page1954continuous, and one of its most active: recent surveys catalogue
 dozens of methods [@truong2020selective; @aminikhanghahi2017survey]. Its
 applications span virtually every domain that produces sequential data,
-including genomics [@picard2005statistical], finance [@athey2022detecting],
+including genomics [@picard2005statistical], finance [@andreou2009structural],
 climate science [@haslett1989space], and signal processing
 [@lavielle2005using].
 
@@ -101,9 +108,10 @@ design goals are:
 3. **One rendering path.** Every result (point estimates, confidence
    intervals, fitted signals, posteriors, penalty paths) draws with
    `autoplot()` and extends with ordinary `ggplot2` layers.
-4. **Wrap, don't reinvent.** All detection is delegated to the
-   peer-reviewed upstream engines; optional engines live in `Suggests` and
-   are loaded only when requested.
+4. **Wrap, don't reinvent.** Detection is delegated to peer-reviewed
+   upstream engines; optional engines live in `Suggests` and are loaded only
+   when requested. The few detectors implemented here, because no R package
+   had them, are labelled as such.
 
 # The changepoint problem
 
@@ -186,7 +194,7 @@ make. HSMUCE [@pein2017hsmuce] extends this to heterogeneous noise.
 Changes need not be in the mean: the `change_in` argument accepts `"mean"`,
 `"var"`, `"meanvar"`, `"slope"`, `"distribution"`, `"covariance"`,
 `"network"`, `"regression"` and `"seasonality"`, the nine values
-`cpt_methods()` lists in its `supports` column, each routable to the
+`cpt_methods()` lists in its `change_in` column, each routable to the
 methods that declare it.
 Nonparametric engines (energy statistics [@matteson2014nonparametric],
 nonparametric cost functions [@haynes2017computationally], kernel running
@@ -217,16 +225,16 @@ Every detector returns an object of class `ggcpt` containing:
 - `segments`: a tibble of the induced segments (`seg_id`, `start`, `end`,
   `n`, `param_estimate`).
 - `data`: the analysed series as a tibble (`index`, `value`), plus a
-  `fitted` column when the engine estimates a signal (SMUCE, HSMUCE, CPOP,
-  bcp, BEAST, DeCAFS, segmented, mcp, bfast; these are the engines
-  `cpt_methods()` marks in its `fitted` column).
+  `fitted` column when the engine estimates a signal (`cpt_methods()` marks
+  them in its `fitted` column: `r those("fitted")`).
 - `method`, `change_in`, `penalty` (a `list(type, value)` descriptor),
   `cp_convention` (always `"left"`), `runtime` (elapsed seconds, timed by
   `cpt_detect()` and `NA` when a wrapper is called directly), and `fit` (the
   untouched upstream object, for experts).
 
 Multivariate results additionally carry a `data_wide` tibble with one column
-per coordinate, which `autoplot()` renders as faceted small-multiples. Two
+per coordinate, which `autoplot()` renders as faceted small-multiples or,
+beyond two dozen coordinates, as a heatmap. Two
 methods plot a derived series instead, because for them the coordinates are
 not what a reader wants to see: `network` takes a sequence of adjacency
 matrices and reports mean edge weight (one facet per matrix entry would be
@@ -274,7 +282,7 @@ the interface evolves:
   `autoplot()`; experts reach the upstream fit via `$fit`.
 - **P6. No surprises**: the 0.1.0 functions still work unchanged.
 - **P7. Document everything you ship**: every export is introduced in the
-  README and a vignette.
+  README, a vignette or an article of the website, and a test checks it.
 
 Release 0.4.0 adds an eighth: **P8. Carry the uncertainty**. Where a method
 quantifies uncertainty, the `ggcpt` object records it and `autoplot()` can
@@ -285,6 +293,11 @@ detector this package does not wrap, cannot wrap, or has never heard of can
 join the same grammar through `as_ggcpt()` and `cpt_register_method()`, and
 is labelled as user-supplied wherever it appears. See
 `vignette("extending", package = "ggchangepoint")`.
+
+Release 0.9.0 adds a tenth: **P10. A number means what it says**. Every
+level, coverage and false alarm rate the package prints has been measured by
+simulation, on heavy-tailed and autocorrelated data too, and the
+measurements ship with it as `cpt_calibration`.
 
 # The unified dispatcher
 
@@ -369,7 +382,10 @@ tidy(cpt_detect(x_multi, method = "binseg"))
 tidy(cpt_detect(x_multi, method = "fpop"))
 ```
 
-The Achilles heel of penalised methods is the choice of $\beta$. Rather
+The Achilles heel of penalised methods is the choice of $\beta$. The usual
+values assume independent noise of unit variance; `cpt_calibrate()` finds the
+one that keeps the false alarms on *your* series, with its tails and its
+autocorrelation, at a rate you choose. And rather
 than committing to one value, `cpt_crops()` computes *every* optimal
 segmentation as $\beta$ ranges over an interval (the CROPS algorithm of
 Haynes, Eckley and Fearnhead (2017), as implemented by **changepoint**)
@@ -401,6 +417,10 @@ and AR/ARMA/GARCH model changes) with sequential-gradient-descent speed:
 ```{r fastcpd, eval = has_fastcpd}
 tidy(fastcpd_wrapper(x_multi, family = "mean"))
 ```
+
+**gfpop** [@runge2023gfpop] adds constraints ("the level only rises") and
+losses that outliers cannot pull [@fearnhead2019changepoint], through
+`gfpop_wrapper()`'s `graph` and `robust_k`.
 
 ## Multiscale and search methods
 
@@ -531,6 +551,16 @@ dependence [@mcgonigle2023npmojo]; and self-normalised segmentation
 estimation altogether and tests changes in means, variances,
 autocorrelations, or bivariate correlations [@zhao2022snseg].
 
+And when the observations are not numbers at all, `kernel_wrapper()` needs
+only the distances between them, with a penalty calibrated by permutation
+[@arlot2019kernel; @garreau2018kernel]. Texts, networks and images qualify:
+
+```{r kernel}
+set.seed(2026)
+graphs <- t(sapply(1:80, function(i) rbinom(45, 1, if (i <= 40) 0.3 else 0.5)))
+cpt_detect(dist(graphs, "manhattan"), method = "kernel", seed = 1)$changepoints
+```
+
 ## Robustness to drift, autocorrelation, and model ambiguity
 
 The most common failure of mean-change detection in practice is not a subtle
@@ -560,6 +590,17 @@ glance(res_env)
 The winning model's name is recorded in the penalty descriptor
 (`penalty_type` above, here `AIC: meancpt`), so "no changepoints, it's just
 autocorrelation" is a first-class answer.
+
+WCM [@cho2024wcm], in **breakfast**, compares each set of changepoints with
+an autoregression that has none. It keeps its error rate where the
+penalised methods lose theirs:
+
+```{r wcm, eval = has_breakfast}
+set.seed(2026)
+ar_noise <- as.numeric(arima.sim(list(ar = 0.7), n = 400))
+nrow(cpt_detect(ar_noise, method = "pelt")$changepoints)
+nrow(cpt_detect(ar_noise, method = "wcm")$changepoints)
+```
 
 ## Multivariate and high-dimensional detection
 
@@ -592,6 +633,8 @@ change plus the detection delay), recorded in `declared_at`; the wrapper
 estimates the pre-change baseline from an initial training window and resets
 after each declaration so that several changes can be found. Like the method
 itself, it needs at least two coordinates and refuses a single series.
+`sbs_wrapper()` (engine **hdbinseg**) adds up the evidence of the series
+that show a change at a location and leaves out the rest [@cho2015sbs].
 
 ## Structural breaks in regression
 
@@ -679,14 +722,10 @@ ggchangepoint does not contribute a new detection algorithm; it contributes a
 *surface*. The value of a common contract compounds with the number of
 methods behind it: the same `tidy()` pipeline, the same plot, and the same
 evaluation code now span penalised, multiscale, nonparametric, Bayesian,
-high-dimensional, and regression-based detection: 53 methods in this
-release, graph-constrained optimal partitioning [@runge2023gfpop] among the
-newest. Four more are listed as *planned* in `cpt_methods()`: robust
-segmentation under outliers [@fearnhead2019changepoint], FOCuS and
-random-forest classification [@londschien2023changeforest], whose engines
-are not currently on CRAN, and sparsified binary segmentation, whose engine
-is but needs a newer R than this package does. Each will slot into the same
-wrapper pattern; until then they are not callable.
+high-dimensional, and regression-based detection: 56 methods in this
+release. One more is listed as *planned* in `cpt_methods()`: random-forest
+classification [@londschien2023changeforest], whose engine is not on CRAN.
+It will slot into the same wrapper pattern; until then it is not callable.
 
 Two practical notes. First, wrapped engines run with sensible defaults, but
 every wrapper forwards `...` to its engine and the raw fit is always in
@@ -699,6 +738,6 @@ them transfer between methods.
 
 This package stands on the shoulders of the authors of the wrapped engines
 and of the R [@rcore], ggplot2 [@wickham2016ggplot2], and broom
-[@robinson2017broom] projects.
+[@robinson2014broom] projects.
 
 # References

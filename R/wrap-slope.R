@@ -48,7 +48,7 @@ cpop_wrapper <- function(x, penalty = NULL, sd = NULL, ...) {
   # n = 360 -- and both paths labelled the result the same way, so the
   # object gave no way to tell which default produced it.
   pen_type <- if (is.null(penalty)) "2log(n) [wrapper default]" else "Manual"
-  penalty <- resolve_penalty_model(penalty, data_vec)
+  penalty <- resolve_penalty_model(penalty, data_vec, "cpop")
   if (is.null(penalty)) {
     penalty <- 2 * log(n)
   }

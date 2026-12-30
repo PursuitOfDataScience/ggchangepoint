@@ -59,29 +59,35 @@ save(cpt_noise_benchmark, file = "data/cpt_noise_benchmark.rda",
 # ---- data types (§246) --------------------------------------------------------
 dt <- read("datatype.csv")
 dt <- dt[!is.na(dt$hit), , drop = FALSE]
-dagg <- stats::aggregate(cbind(hit, fp) ~ method + data_type, dt, mean)
-dreps <- stats::aggregate(hit ~ method + data_type, dt, length)
+dagg <- stats::aggregate(cbind(hit, fp) ~ method + setting + data_type, dt,
+                         mean)
+dreps <- stats::aggregate(hit ~ method + setting + data_type, dt, length)
+dkey <- function(d) paste(d$method, d$setting, d$data_type)
 cpt_data_types <- tibble::tibble(
-  method = dagg$method, data_type = dagg$data_type,
-  reps = as.integer(dreps$hit[match(paste(dagg$method, dagg$data_type),
-                                    paste(dreps$method, dreps$data_type))]),
+  method = dagg$method, setting = dagg$setting, data_type = dagg$data_type,
+  reps = as.integer(dreps$hit[match(dkey(dagg), dkey(dreps))]),
   hit_rate = round(dagg$hit, 2), fp = round(dagg$fp, 2))
+cpt_data_types <- cpt_data_types[
+  order(cpt_data_types$data_type, cpt_data_types$method,
+        cpt_data_types$setting != "default"), ]
 save(cpt_data_types, file = "data/cpt_data_types.rda", compress = "xz")
 
-# ---- null size at scale (§211) ----------------------------------------------
+# ---- false positives by length and noise (§211) -------------------------------
 if (file.exists(file.path(m_dir, "null.csv"))) {
   nl <- read("null.csv")
   nl <- nl[!is.na(nl$fp), , drop = FALSE]
-  nagg <- stats::aggregate(fp ~ method + n, nl, function(v) {
+  nagg <- stats::aggregate(fp ~ method + setting + noise + n, nl, function(v) {
     c(reps = length(v), size = mean(v > 0), mean_fp = mean(v))
   })
   cpt_null_sizes <- tibble::tibble(
-    method = nagg$method, n = as.integer(nagg$n),
+    method = nagg$method, setting = nagg$setting, noise = nagg$noise,
+    n = as.integer(nagg$n),
     reps = as.integer(nagg$fp[, "reps"]),
     size = round(nagg$fp[, "size"], 3),
     mean_fp = round(nagg$fp[, "mean_fp"], 3))
-  cpt_null_sizes <- cpt_null_sizes[order(cpt_null_sizes$method,
-                                         cpt_null_sizes$n), ]
+  cpt_null_sizes <- cpt_null_sizes[
+    order(cpt_null_sizes$method, cpt_null_sizes$setting != "default",
+          cpt_null_sizes$setting, cpt_null_sizes$noise, cpt_null_sizes$n), ]
   save(cpt_null_sizes, file = "data/cpt_null_sizes.rda", compress = "xz")
 }
 # ---- calibration (§95) --------------------------------------------------------

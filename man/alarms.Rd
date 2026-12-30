@@ -17,7 +17,11 @@ alarms(x, ...)
 \value{
 A tibble with one row per alarm: \code{time} (the observation at
   which it fired, counted from the first one fed to the monitor),
-  \code{statistic} and \code{threshold}.
+  \code{statistic}, \code{threshold} and \code{cp}, the last observation
+  before the change as estimated at the alarm, on the same count
+  (\code{0} for a change as old as the monitoring, \code{NA} for
+  \code{"ocd"}, which locates no start). With \code{alarm_index} and
+  \code{cp_index} when the observations came with time stamps.
 }
 \description{
 Every observation at which a sequential monitor crossed its threshold, in

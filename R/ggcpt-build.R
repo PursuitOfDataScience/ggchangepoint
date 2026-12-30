@@ -26,11 +26,12 @@ ggcpt_build <- function(data_vec, cp_indices, method, change_in, penalty,
                         diagnostics = NULL) {
   n <- length(data_vec)
   data_vec <- as.numeric(data_vec)
+  frame <- parent.frame()
 
   # Build the changepoints tibble before filtering, so the optional extra
   # columns stay row-aligned with their indices through dedup/range checks.
   cp_indices <- as.integer(cp_indices)
-  changepoints <- tibble::tibble(
+  changepoints <- bare_tibble(
     cp = cp_indices,
     cp_value = data_vec[pmax(pmin(cp_indices, n), 1L)]
   )
@@ -44,7 +45,7 @@ ggcpt_build <- function(data_vec, cp_indices, method, change_in, penalty,
   changepoints <- changepoints[!duplicated(changepoints$cp), , drop = FALSE]
   changepoints <- changepoints[order(changepoints$cp), , drop = FALSE]
 
-  data_tbl <- tibble::tibble(index = seq_len(n), value = data_vec)
+  data_tbl <- bare_tibble(index = seq_len(n), value = data_vec)
   # A wrong-length `fitted` used to be dropped without a word, after which
   # autoplot(show_fit = TRUE) told the user the result "carries no fitted
   # signal" -- about a signal the engine had computed. as_ggcpt() was
@@ -79,6 +80,7 @@ ggcpt_build <- function(data_vec, cp_indices, method, change_in, penalty,
     res$regions <- normalise_regions(regions, n)
     res$diagnostics <- diagnostics
     res$versions <- version_stamp(method)
+    res$engine_args <- wrapper_engine_args(call, frame, method, n)
     return(res)
   }
 
@@ -97,8 +99,19 @@ ggcpt_build <- function(data_vec, cp_indices, method, change_in, penalty,
   res$regions <- normalise_regions(regions, n)
   res$diagnostics <- diagnostics
   res$versions <- version_stamp(method)
+  res$engine_args <- wrapper_engine_args(call, frame, method, n)
   warn_if_degenerate(res, method)
   res
+}
+
+# Internal: tibble() for plain vectors of one length, without its checks and
+# its name repair. Those took half the time of a fit, which the tools that
+# refit hundreds of times (cpt_calibrate(), the bootstrap, cpt_power())
+# paid at every one.
+#' @noRd
+bare_tibble <- function(...) {
+  cols <- list(...)
+  tibble::new_tibble(cols, nrow = length(cols[[1L]]))
 }
 
 # Internal: several engines refuse a short series from deep inside
@@ -391,6 +404,13 @@ engine_repos <- function() {
     ocp = "https://pursuitofdatascience.github.io/ggchangepoint/repo")
 }
 
+# Internal: the R version an engine needs where it is later than this
+# package's own, or NULL.
+#' @noRd
+engine_needs_r <- function(pkg) {
+  list(hdbinseg = "4.5.0")[[pkg]]
+}
+
 # Internal: the install.packages() call that fetches `pkg`, as text for an
 # error message. A bare install.packages('fpop') fails with "package 'fpop'
 # is not available", so the repository has to be part of the advice.
@@ -398,7 +418,15 @@ engine_repos <- function() {
 install_hint <- function(pkg) {
   repo <- engine_repos()[pkg]
   if (is.na(repo)) {
-    return(paste0("install.packages('", pkg, "')"))
+    hint <- paste0("install.packages('", pkg, "')")
+    needs <- engine_needs_r(pkg)
+    # "package 'hdbinseg' is not available for this version of R" is all
+    # install.packages() says on an older one.
+    if (!is.null(needs) && getRversion() < needs) {
+      hint <- paste0(hint, ", after updating R: '", pkg, "' needs R ", needs,
+                     " or later and this is ", as.character(getRversion()))
+    }
+    return(hint)
   }
   paste0("install.packages('", pkg, "', repos = '", repo, "')")
 }
@@ -507,13 +535,25 @@ mv_data_wide <- function(X) {
   # so their names must be unique both from "index" and from each other --
   # a matrix may legally carry duplicate colnames, and add_column() rejects
   # the frame if any survive. Deduplicating against a leading "index" handles
-  # both collisions in one pass.
+  # both collisions in one pass. "index_value" is where attach_index() puts
+  # the time index, so a coordinate of that name would be read as one.
   cn <- colnames(X)
   if (is.null(cn)) cn <- paste0("V", seq_len(ncol(X)))
-  colnames(X) <- make.unique(c("index", cn))[-1L]
+  colnames(X) <- make.unique(c("index", "index_value", cn))[-(1:2)]
   out <- tibble::as_tibble(as.data.frame(X, check.names = FALSE),
                            .name_repair = "minimal")
   tibble::add_column(out, index = seq_len(nrow(X)), .before = 1)
+}
+
+# Internal: the coordinates of a multivariate result as a matrix, without the
+# position and time columns `$data_wide` keeps beside them; NULL for a
+# univariate one. Code that dropped "index" alone read the dates of an
+# indexed fit as one more coordinate.
+#' @noRd
+wide_values <- function(x) {
+  w <- x$data_wide
+  if (is.null(w)) return(NULL)
+  as.matrix(w[, setdiff(names(w), c("index", "index_value")), drop = FALSE])
 }
 
 # Internal: the call a result records, with any bulky value inlined into it

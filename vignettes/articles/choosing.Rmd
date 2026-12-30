@@ -4,15 +4,17 @@ author: "Youzhi Yu<br><span style='font-size:85%;'>University of Chicago</span>"
 ---
 
 ```{r, include = FALSE}
-knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", dpi = 72,
+                      fig.width = 8, fig.height = 3.2)
 library(ggchangepoint)
+ggplot2::theme_set(theme_ggcpt())
 wired <- subset(cpt_methods(), status == "available")
 fams <- cpt_families()
 supports <- function(ci) unique(fams$method[fams$change_in == ci])
 list_of <- function(v) paste0("`", v, "`", collapse = ", ")
 ```
 
-"Which of these 53 do I want?" is the first question every new user has.
+"Which of these `r nrow(wired)` do I want?" is the first question every new user has.
 This page answers it three ways: a tree to walk, a cheatsheet to scan, and
 `cpt_recommend()`, which answers from the same measurements in code. Every
 list below is computed from `cpt_methods()` when the page is built, so it
@@ -23,7 +25,7 @@ cannot drift from the registry.
 Pick the method from what you know about the problem, before you see what
 each method says about your series. A method chosen because it found a
 change carries no valid p-value, and that selection is the easiest mistake
-to make with 53 methods behind one call.
+to make with `r nrow(wired)` methods behind one call.
 
 ## The tree
 
@@ -31,11 +33,23 @@ to make with 53 methods behind one call.
 What arrives?
 |
 +-- data still arriving, and you want an alarm ---> cpt_monitor()
-|                                                   (edetector, cpm, ocd)
+|       one stream         --> "edetector", "cusum", "ewma", "focus", "cpm"
+|       no baseline yet    --> self_start = TRUE
+|       a vector at a time --> "ocd"
+|
 +-- a formula: did a regression's relationship change?
 |       ---> cpt_detect(y ~ x, data, method = "strucchange" | "segmented" | "fastcpd")
 |
-+-- several series that should change together ---> the multivariate methods
++-- texts, networks, images, curves: anything with a distance
+|       ---> cpt_detect(dist(...), method = "kernel")
+|
++-- several measurements of one system, changing at the same moments
+|       ---> the multivariate methods; cpt_attribute() says which changed
+|
++-- many related series
+|       which changes do they share, and who carries them? ---> cpt_panel()
+|       which of them changed at all?                      ---> cpt_screen()
+|       each on its own                                    ---> cpt_batch()
 |
 +-- one finished series. What changes?
     |
@@ -43,11 +57,13 @@ What arrives?
     |     is the noise independent?   yes --> see "A change in mean" below
     |                                 no  --> cpt_assumptions() says so; see
     |                                         "Autocorrelated noise"
-    +-- its spread, or level and spread together --> change_in = "var" / "meanvar"
-    +-- its slope, the level staying continuous   --> change_in = "slope"
-    +-- its whole distribution                    --> change_in = "distribution"
-    +-- counts, 0/1 outcomes, waiting times       --> family = "poisson" |
-                                                      "binomial" | "exponential"
+    +-- its level, for a while, and then it returns --> method = "capa"
+    +-- its state, among a few that recur           --> cpt_regimes()
+    +-- its spread, or level and spread together    --> change_in = "var" / "meanvar"
+    +-- its slope, the level staying continuous     --> change_in = "slope"
+    +-- its whole distribution                      --> change_in = "distribution"
+    +-- counts, 0/1 outcomes, waiting times         --> family = "poisson" |
+                                                        "binomial" | "exponential"
 ```
 
 ## A change in mean
@@ -72,6 +88,33 @@ Methods returning a posterior over locations:
 **Is the noise on unit scale?** These were measured to give a different
 answer on the same series in different units, so standardise first or
 choose another: `r list_of(subset(wired, scale_invariant %in% FALSE)$method)`.
+
+## How large a penalty?
+
+`r list_of(intersect(c("pelt", "binseg", "segneigh", "fpop", "gfpop", "np", "cpop", "decafs", "fastcpd"), wired$method))`
+weigh every changepoint against a penalty. The usual ones assume independent
+noise of unit variance. `cpt_calibrate()` finds the one that fits your
+series: it simulates series with the same noise and no change, and returns
+the smallest penalty at which the method stays silent on 95% of them.
+
+```{r calibrate}
+set.seed(5)
+y <- as.numeric(arima.sim(list(ar = 0.5), 300)) + rep(c(0, 2.5), each = 150)
+cpt_detect(y, method = "pelt")$changepoints$cp
+cal <- cpt_calibrate(y, method = "pelt", seed = 1)
+cal
+cpt_detect(y, method = "pelt", penalty = cal)$changepoints$cp
+```
+
+```{r calibrate-plot, fig.alt = "Share of simulated series without a change in which one is reported, falling as the penalty rises, with the chosen penalty marked"}
+ggplot2::autoplot(cal)
+```
+
+On series without a change, the penalty calibrated on the same series kept
+false alarms at 5% or below for independent, heavy-tailed and autocorrelated
+noise (`cpt_calibration`). A calibrated penalty cannot give back the power
+that dependence costs. When the printed result says the dependence is
+strong, a method that models it is the better choice:
 
 ## Autocorrelated noise
 
@@ -114,15 +157,24 @@ by default, whether or not the data change: test the answer with
 | A default for one series, one kind of change | `cpt_detect(x)` (`pelt`, on standardised data) |
 | Intervals for the locations | `cpt_detect(x, method = "smuce")`, `"strucchange"`, `"nsp"` |
 | A posterior probability of change at each time | `method = "bcp"`, `"beast"`, `"bocpd"` |
-| Robustness to outliers | `cpt_detect(x, method = "binsegrcpp", family = "l1")` |
+| A penalty that fits my noise | `cpt_detect(x, penalty = cpt_calibrate(x))` |
+| Autocorrelated noise | `method = "wcm"`, `"kcp"`, `"ga"`, `"decafs"` |
+| Robustness to outliers | `cpt_detect(x, method = "gfpop", robust_k = 3)`, or `method = "binsegrcpp", family = "l1"` |
 | A change in slope | `cpt_detect(x, method = "cpop", change_in = "slope")` |
 | Counts | `cpt_detect(x, method = "pelt", family = "poisson")` |
 | 0/1 outcomes | `cpt_detect(x, method = "smuce", family = "binomial")` |
 | A regression break | `cpt_detect(y ~ x, data = d, method = "strucchange")` |
-| Several series at once | `cpt_detect(X, method = "inspect")`, `"geomcp"`, `"ecp"` |
+| Several measurements at once | `cpt_detect(X, method = "inspect")`, `"geomcp"`, `"ecp"`, `"sbs"` |
+| Many related series | `cpt_panel(X)` |
+| Which of many series changed | `cpt_screen(X)` |
+| A stretch that returns to normal | `cpt_detect(x, method = "capa")` |
+| States that recur | `cpt_regimes(fit)` |
+| Texts, networks, images | `cpt_detect(dist(features), method = "kernel")` |
 | A long series (10^6) | `method = "pelt"`, `"fpop"`, `"binsegrcpp"`, `"mosum"` |
 | An alarm as data arrive | `cpt_monitor("edetector", baseline = b)` |
+| An alarm, with no history | `cpt_monitor("cusum", self_start = TRUE)` |
 | A test at a date fixed in advance | `cpt_test_at(x, when = date)` |
+| How many changes are beyond doubt | `cpt_count_bound(fit)` |
 | To know whether to believe the answer | `cpt_assumptions(fit)`, `cpt_robustness(fit)` |
 
 ## The same answer in code

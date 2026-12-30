@@ -49,10 +49,12 @@ res$supported
 ## How something changes
 
 1. **A default that changes results** is announced in NEWS under "Changes
-   to results", with the old behaviour one argument away. 0.6.0 has three:
-   a two-observation minimum segment for the `changepoint` engines,
-   `cpm`'s false-alarm budget scaling with the series, and
-   `cpt_consensus()` requiring a majority by default.
+   to results", with the old behaviour one argument away. 0.9.0 has two of
+   the kind: a monitor learns its new level from 50 observations after an
+   alarm instead of 20 (`relearn = 20` restores that), and the CUSUM tests
+   of `cpt_test_null()` and `cpt_screen()` scale by the long-run standard
+   deviation (`variance = "segment"` assumes independence, as before). NEWS
+   also lists every result that changed because the old one was wrong.
 2. **A deprecated function or argument** warns once per session (through
    `lifecycle`) for at least two minor releases, then errors for one, then
    goes. NEWS lists it under "Deprecated" with its replacement.
@@ -72,13 +74,15 @@ matter of routine. When one goes:
   declared in DESCRIPTION's `Additional_repositories`, so an archived engine
   stays installable even when it has no other home;
 - `cpt_detect()` and `cpt_install_engines()` say where the engine can be
-  installed from (`fpop`, archived in September 2026, from R-Forge, where it
-  is developed; `ocp`, archived in October 2026, from the website) and
-  `cpt_detect()` names the installed methods that detect the same kind of
-  change;
+  installed from (`fpop` and `ocp`, archived in September and October 2026,
+  from the website) and `cpt_detect()` names the installed methods that
+  detect the same kind of change;
 - a scheduled check (the all-engines workflow) compares every declared
   dependency with the live CRAN index each week, so an archival is found by
-  the check, not by a user.
+  the check, not by a user;
+- the same run repeats a fixed set of fits and compares them with recorded
+  answers, so an engine that answers differently after an update is found
+  too.
 
 An engine that is installed but will not load, usually because a package
 it depends on changed underneath it, is reported as that, with the load

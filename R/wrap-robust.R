@@ -45,7 +45,7 @@ decafs_wrapper <- function(x, penalty = NULL, model_param = NULL, ...) {
   # n = 360 -- and both paths labelled the result the same way, so the
   # object gave no way to tell which default produced it.
   pen_type <- if (is.null(penalty)) "2log(n) [wrapper default]" else "Manual"
-  penalty <- resolve_penalty_model(penalty, data_vec)
+  penalty <- resolve_penalty_model(penalty, data_vec, "decafs")
   if (is.null(penalty)) {
     penalty <- 2 * log(length(data_vec))
   }
@@ -54,7 +54,7 @@ decafs_wrapper <- function(x, penalty = NULL, model_param = NULL, ...) {
   validate_scalar(penalty, "penalty", min = 0)
 
   args <- list(data = data_vec, beta = penalty, warningMessage = FALSE, ...)
-  if (!is.null(model_param)) args$modelParam <- model_param
+  args$modelParam <- model_param %||% decafs_parameters(data_vec)
   fit <- do.call(DeCAFS::DeCAFS, args)
 
   ggcpt_build(
@@ -66,6 +66,26 @@ decafs_wrapper <- function(x, penalty = NULL, model_param = NULL, ...) {
     call = match.call(),
     fitted = as.numeric(fit$signal)
   )
+}
+
+# Internal: the engine's estimate of its own noise model, with two repairs.
+# It looks at differences at 15 lags; a series without that many it shortens
+# with a warning, and at 14 and 15 observations it reads past the end. And
+# its optimiser can leave the variance of the drift a rounding error below
+# zero, where the square root is NaN: every cost is then NaN too, and the
+# result is a changepoint after every observation. A variance at its lower
+# bound is zero.
+#' @noRd
+decafs_parameters <- function(v) {
+  par <- withCallingHandlers(
+    DeCAFS::estimateParameters(v, K = min(15L, length(v) - 1L)),
+    warning = function(w) {
+      if (grepl("NaNs", conditionMessage(w), fixed = TRUE)) {
+        invokeRestart("muffleWarning")
+      }
+    })
+  if (is.nan(par$sdEta)) par$sdEta <- 0
+  par
 }
 
 #' Self-normalisation wrapper (SNSeg)
@@ -120,6 +140,8 @@ sn_wrapper <- function(x, parameter = c("mean", "variance", "acf", "bivcor"),
   }
 
   validate_data(x)
+  # One column is one series, as every other univariate method reads it.
+  if (NCOL(x) == 1L) x <- as_uni_vector(x, "sn")
   is_mv <- is.matrix(x) || is.data.frame(x)
   if (parameter == "bivcor") {
     if (!is_mv || ncol(as.matrix(x)) != 2) {

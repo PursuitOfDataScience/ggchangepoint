@@ -48,7 +48,9 @@ diagnostic affordable. Defaults to every observation.}
 
 \item{outlier_sd}{For \code{type = "outlier"}, how many residual standard
 deviations the substituted value sits above the fitted level. Defaults
-to \code{5}. Used by the recomputation engine, which is what
+to \code{5}. For a fit to counts the value is rounded up, and for 0/1
+outcomes it is the outcome the segment holds less often. Used by the
+recomputation engine, which is what
 \code{"auto"} picks for an outlier diagnostic;
 \code{engine = "changepoint.influence"} places its outliers by its own
 rule and does not read it.}
@@ -76,10 +78,14 @@ A \code{ggcpt_influence} object: a list with
     \item{\code{influence}}{a tibble with one row per perturbed
       observation: \code{index}, \code{n_cp}, \code{delta_n_cp} (against
       the unperturbed fit), \code{max_shift} (largest movement of a
-      surviving changepoint, in positions), \code{param_shift} (largest
-      absolute change in a segment parameter) and \code{cpts} (a
-      list-column of the perturbed changepoint sets). A perturbation
-      whose re-fit failed has \code{n_cp = NA}, and is warned about;}
+      surviving changepoint, in positions: the changepoints of the two
+      fits are paired one to one by distance, and one that was lost or
+      added is in \code{delta_n_cp} and not here), \code{param_shift}
+      (largest absolute change in a segment parameter) and \code{cpts} (a
+      list-column of the perturbed changepoint sets), plus
+      \code{index_value} after \code{index} when the fit carries a time
+      index. A perturbation whose re-fit failed has \code{n_cp = NA}, and
+      is warned about;}
     \item{\code{param}}{an \eqn{n \times n} matrix of per-observation
       segment parameters, one row per perturbation: the input to the
       influence map;}

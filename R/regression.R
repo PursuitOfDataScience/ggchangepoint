@@ -67,7 +67,11 @@ detect_regression <- function(spec, method, change_in, penalty, family,
     local_seed(seed_arg)
   }
   fam <- resolve_family(method, "regression", family %||% "gaussian")
+  given_args <- dots
+  t0 <- proc.time()[["elapsed"]]
 
+  # `segmented` fits the formula itself, offset included.
+  if (method != "segmented") spec <- apply_offset(spec, fam$family, method)
   y <- spec$y
   X <- spec$X
   n <- length(y)
@@ -118,6 +122,9 @@ detect_regression <- function(spec, method, change_in, penalty, family,
     res$call <- record_call(user_call, "cpt_detect")
     res$regression$terms <- colnames(X)
     res$family <- fam$family
+    res$runtime <- proc.time()[["elapsed"]] - t0
+    res$engine_args <- record_engine_args(given_args, n)
+    res <- attach_dependence(res)
     if (!is.null(na_info)) res$diagnostics$na_omitted <- list(
       positions = which(!na_info$keep), n_observed = length(na_info$pos))
     if (!keep_fit) res$fit <- NULL
@@ -133,18 +140,17 @@ detect_regression <- function(spec, method, change_in, penalty, family,
                                                      "fixed"))
   windows <- within_windows(within, spec$index, n)
   if (!is.null(windows) && !is.null(keep_mask)) {
-    windows[] <- to_fit_positions(windows)
+    windows <- compact_windows(windows, na_info$pos)
   }
 
   run_piece <- function(rows) {
     fit_regression_engine(method, y[rows], X[rows, , drop = FALSE], fam,
                           penalty, min_segment, dots)
   }
-  t0 <- proc.time()[["elapsed"]]
   if (!is.null(fixed_pos)) {
-    parts <- detect_fixed(seq_len(n_fit), fixed_pos, function(rows) {
-      run_piece(rows)
-    })
+    parts <- detect_fixed(seq_len(n_fit), fixed_pos,
+                          function(piece, rows) run_piece(rows),
+                          min_len = max(3, 2 * (min_segment %||% 1)))
     cps <- parts$changepoints
     pieces <- parts$pieces
   } else {
@@ -163,23 +169,79 @@ detect_regression <- function(spec, method, change_in, penalty, family,
     res$pieces <- pieces
     res$constraints <- list(fixed = fixed_pos)
   }
+  if (!is.null(min_segment)) res$constraints$min_segment <- min_segment
   if (!is.null(windows)) {
     res$constraints$within <- windows
     res <- apply_within(res, windows)
   }
-  coefs <- segment_coefficients(y, X, res$changepoints$cp, fam$family)
-  res$coefficients <- coefs
-  res$data$fitted <- piecewise_fitted(y, X, res$changepoints$cp, fam$family)
-  res$regression <- list(formula = spec$formula, response = spec$response,
-                         terms = colnames(X), family = fam$family, X = X,
-                         variables = formula_variables(spec, n))
+  res <- attach_regression(res, X, fam$family, spec)
   res$family <- fam$family
   res$runtime <- proc.time()[["elapsed"]] - t0
+  res$engine_args <- record_engine_args(given_args, n)
   if (!is.null(na_info)) res <- restore_missing(res, na_info)
   res <- attach_index(res, spec$index, spec$index_label)
+  res <- attach_dependence(res)
   warn_implausible_count(res)
   if (!keep_fit) res$fit <- NULL else warn_large_fit(res)
   res
+}
+
+# Internal: what the fit of a regression carries besides its changepoints:
+# the design, each segment's coefficients and the fitted values. The
+# wrappers' own results had none of it, only `change_in = "regression"`, and
+# their effects, forecasts and segment models were those of the mean of the
+# response.
+#' @noRd
+attach_regression <- function(res, X, family = "gaussian", spec = NULL) {
+  if (is.null(colnames(X))) colnames(X) <- paste0("x", seq_len(ncol(X)))
+  y <- res$data$value
+  cps <- res$changepoints$cp
+  res$coefficients <- segment_coefficients(y, X, cps, family)
+  res$data$fitted <- piecewise_fitted(y, X, cps, family)
+  res$regression <- list(
+    formula = spec$formula, response = spec$response %||% "y",
+    terms = colnames(X), family = family, X = X,
+    variables = if (!is.null(spec)) formula_variables(spec, length(spec$y)))
+  res
+}
+
+# Internal: a change in a regression whose covariates are not on the result
+# (`hdreg`, `var`, a lasso, or one built with as_ggcpt()). What is left to
+# describe is the mean of the response, which that change need not move.
+#' @noRd
+warn_no_design <- function(fit, what) {
+  if (!identical(scalar_chr(fit$change_in), "regression") ||
+      !is.null(fit$regression$X) || !is.null(fit$regression$formula)) {
+    return(invisible(FALSE))
+  }
+  cpt_warn("This fit detected a change in the coefficients of a regression, ",
+           "and its covariates are not stored on it, so ", what, ", which ",
+           "the change found need not move.", class = "assumption",
+           data = list(change_in = "regression"))
+  invisible(TRUE)
+}
+
+# Internal: a regression as the request that makes it again: the formula and
+# the data the result stores, or the covariates of a wrapper that was given
+# them as a matrix. NULL where the result holds neither (`hdreg`, a lasso, a
+# fit saved by 0.7.0).
+#' @noRd
+regression_request <- function(object) {
+  reg <- object$regression
+  if ("covariates" %in% attr(object$engine_args, "per_observation")) {
+    if (is.null(reg$X)) return(NULL)
+    n <- nrow(object$data)
+    X <- matrix(NA_real_, n, ncol(reg$X), dimnames = list(NULL, reg$terms))
+    X[object$na_map %||% seq_len(n), ] <- reg$X
+    return(list(covariates = X))
+  }
+  if (!scalar_chr(object$method) %in% formula_methods() ||
+      (is.null(reg$formula) && is.null(reg$X))) {
+    return(NULL)
+  }
+  list(formula = if (is.null(reg$formula)) design_formula(reg$X) else
+    segment_formula(reg, attr(object$fit, "ggcpt_base")),
+    data = segment_model_frame(object))
 }
 
 # Internal: the untransformed variables the formula's right-hand side names,
@@ -189,17 +251,9 @@ detect_regression <- function(spec, method, change_in, penalty, family,
 # model of such a fit failed and was silently NULL.
 #' @noRd
 formula_variables <- function(spec, n) {
-  vars <- all.vars(spec$formula[[3]])
-  env <- environment(spec$formula) %||% globalenv()
-  cols <- lapply(vars, function(v) {
-    val <- tryCatch(eval(as.name(v), spec$vars_data, env),
-                    error = function(e) NULL)
-    if (is.atomic(val) && length(val) == n) val else NULL
-  })
-  names(cols) <- vars
-  cols <- Filter(Negate(is.null), cols)
-  if (!length(cols)) return(NULL)
-  as.data.frame(cols, optional = TRUE, stringsAsFactors = FALSE)
+  out <- row_variables(spec$formula, spec$vars_data, n,
+                       all.vars(spec$formula[[3]]))
+  if (length(out)) out
 }
 
 # Internal: the model matrix as a data frame an engine's formula can read,
@@ -340,9 +394,25 @@ implied_design <- function(object) {
 # Internal: tidy(fit, "coefficients").
 #' @noRd
 tidy_coefficients <- function(x, conf_level = 0.95) {
-  if (!is.null(x$coefficients) && is.null(x$regression$X) &&
-      identical(conf_level, 0.95)) {
-    return(x$coefficients)
+  if (!is.null(x$coefficients) && is.null(x$regression$X)) {
+    if (identical(conf_level, 0.95)) return(x$coefficients)
+    # A broken line is continuous, so its table cannot be rebuilt by fitting
+    # each segment on its own, which is what the routes below do: asking for
+    # a 90% interval used to change the estimates.
+    if (inherits(x$fit, "segmented")) {
+      var <- x$regression$seg_z %||% ".t"
+      label <- if (is.null(x$regression$seg_z)) c(.t = "time") else
+        stats::setNames(var, var)
+      return(segmented_coefficients(x$fit, var, label, x$changepoints$cp,
+                                    nrow(x$data), conf_level))
+    }
+    if (identical(scalar_chr(x$method), "segmented")) {
+      cpt_abort("The interval for a broken line at another level needs the ",
+                "engine's fit, and this result was made with `keep_fit = ",
+                "FALSE`. The stored table is at 0.95.",
+                class = "capability_absent",
+                data = list(method = "segmented"))
+    }
   }
   if (!is.null(x$regression$X)) {
     y <- x$data$value
@@ -368,6 +438,7 @@ tidy_coefficients <- function(x, conf_level = 0.95) {
     })
     return(do.call(rbind, out))
   }
+  warn_no_design(x, "the coefficients are the segments' means")
   fam <- x$family %||% "gaussian"
   if (!fam %in% c("gaussian", "poisson", "binomial")) fam <- "gaussian"
   segment_coefficients(x$data$value, implied_design(x), x$changepoints$cp,
@@ -386,14 +457,21 @@ tidy_coefficients <- function(x, conf_level = 0.95) {
 #' @param model A formula. For a result from a formula fit it defaults to
 #'   that formula; for a series it defaults to \code{value ~ 1} (the
 #'   segment level), or \code{value ~ time} for a change in slope. The
-#'   series is available as \code{value}, its position as \code{time}, and
-#'   the time index (when the result carries one) as \code{index}.
+#'   series is available as \code{value} (and as \code{.y}), its position as
+#'   \code{time}, and the time index (when the result carries one) as
+#'   \code{index}. A covariate of yours with one of those names is used
+#'   instead of ours.
 #' @param data Optional data frame with one row per observation, supplying
 #'   covariates the model uses. For a formula fit the covariates are taken
 #'   from the result.
 #' @param engine The fitting function, called as \code{engine(model, data =
-#'   segment_rows, ...)}. Defaults to \code{stats::lm}; \code{stats::glm}
-#'   with a \code{family} works the same way.
+#'   segment_rows, ...)}. By default the model the detection itself used:
+#'   \code{stats::lm} for a Gaussian fit, and \code{stats::glm} with the
+#'   fit's family for \code{family = "poisson"}, \code{"binomial"},
+#'   \code{"exponential"} and \code{"gamma"}.
+#' @param coordinate For a multivariate result, the coordinate (a column name
+#'   or number) to model. Required there: a segment model describes one
+#'   series.
 #' @param ... Further arguments for \code{engine}.
 #' @return A \code{ggcpt_segment_models} tibble with one row per segment:
 #'   \code{segment}, \code{start}, \code{end}, \code{n} and \code{model} (a
@@ -416,10 +494,12 @@ tidy_coefficients <- function(x, conf_level = 0.95) {
 #' tidy(sm)
 #' glance(sm)
 cpt_segment_models <- function(fit, model = NULL, data = NULL,
-                               engine = stats::lm, ...) {
+                               engine = NULL, ..., coordinate = NULL) {
   if (!is_ggcpt(fit)) {
     cpt_abort("`fit` must be a ggcpt object.", class = "bad_argument")
   }
+  fit <- one_coordinate(fit, coordinate, "cpt_segment_models()")
+  engine <- engine %||% family_engine(fit$family)
   if (!is.function(engine)) {
     cpt_abort("`engine` must be a model-fitting function such as stats::lm.",
               class = "bad_argument")
@@ -427,11 +507,16 @@ cpt_segment_models <- function(fit, model = NULL, data = NULL,
   frame <- segment_model_frame(fit, data)
   if (is.null(model)) {
     model <- if (!is.null(fit$regression$formula)) {
-      stats::as.formula(paste0(".y ~ ", paste(deparse(
-        fit$regression$formula[[3]]), collapse = "")))
+      segment_formula(fit$regression, attr(fit$fit, "ggcpt_base"))
+    } else if (!is.null(fit$regression$X)) {
+      # Made from a matrix of covariates, or imported with a formula that was
+      # not read back.
+      design_formula(fit$regression$X)
     } else if (identical(scalar_chr(fit$change_in), "slope")) {
       value ~ time
     } else {
+      warn_no_design(fit, paste0("each segment's model is its mean (`value ",
+                                 "~ 1`; give `model` and `data` for yours)"))
       value ~ 1
     }
   }
@@ -447,7 +532,106 @@ cpt_segment_models <- function(fit, model = NULL, data = NULL,
   out <- tibble::tibble(segment = seg$seg_id, start = seg$start,
                         end = seg$end, n = seg$n, model = models)
   structure(out, class = c("ggcpt_segment_models", class(out)),
-            formula = model, method = scalar_chr(fit$method))
+            formula = model, method = scalar_chr(fit$method),
+            family = fit$family, own_time = !isTRUE(attr(frame, "user_time")),
+            columns = names(frame))
+}
+
+# Internal: the engine that fits the model the detection used. Least squares
+# on a count or a waiting time gave a prediction interval of -0.87 to 1.47
+# for a count.
+#' @noRd
+family_engine <- function(family) {
+  glm_with <- function(fam) {
+    function(formula, data, ...) {
+      stats::glm(formula, data = data, family = fam, ...)
+    }
+  }
+  switch(scalar_chr(family %||% "gaussian"),
+         poisson = glm_with(stats::poisson()),
+         binomial = glm_with(stats::binomial()),
+         exponential = , gamma = glm_with(stats::Gamma(link = "log")),
+         stats::lm)
+}
+
+# Internal: the formula of a regression fit, for a segment model. The
+# response on the result already has the offset taken out (see
+# apply_offset()), except for `segmented`, which fits the formula itself.
+#' @noRd
+segment_formula <- function(regression, base = NULL) {
+  f <- regression$formula
+  # Fits made before 0.9.0 keep a `.` as it was written.
+  if ("." %in% all.vars(f)) {
+    if (!is.null(regression$X)) return(design_formula(regression$X))
+    if (inherits(base, "lm")) f <- stats::formula(base)
+  }
+  out <- if (is.null(regression$seg_z)) {
+    tt <- stats::terms(f, data = regression$variables)
+    if (is.null(attr(tt, "offset"))) {
+      stats::as.formula(paste0(".y ~ ", paste(deparse(f[[3]]),
+                                              collapse = "")))
+    } else {
+      stats::reformulate(attr(tt, "term.labels"), response = ".y",
+                         intercept = attr(tt, "intercept") == 1L)
+    }
+  } else {
+    stats::as.formula(paste0(".y ~ ", paste(deparse(f[[3]]), collapse = "")))
+  }
+  environment(out) <- environment(f) %||% globalenv()
+  out
+}
+
+# Internal: the same model written on the columns of its design matrix.
+#' @noRd
+design_formula <- function(X) {
+  cols <- setdiff(colnames(X), "(Intercept)")
+  out <- stats::reformulate(if (length(cols)) paste0("`", cols, "`") else "1",
+                            response = ".y",
+                            intercept = "(Intercept)" %in% colnames(X))
+  environment(out) <- globalenv()
+  out
+}
+
+# Internal: a multivariate result as one of its coordinates, or a refusal
+# that names them. cpt_segment_models() and predict() used the first
+# coordinate and did not say so.
+#' @noRd
+one_coordinate <- function(fit, coordinate, what) {
+  wide <- fit$data_wide
+  if (n_coordinates(fit) <= 1L) {
+    if (!is.null(coordinate)) {
+      cpt_abort("`coordinate` chooses one series of a multivariate result, ",
+                "and this one has a single series.", class = "bad_argument")
+    }
+    return(fit)
+  }
+  cols <- setdiff(names(wide), c("index", "index_value"))
+  if (is.null(coordinate)) {
+    cpt_abort("`", what, "` describes one series, and this `",
+              scalar_chr(fit$method), "` result has ", length(cols),
+              ". Name one with `coordinate = ` (",
+              paste(utils::head(cols, 6), collapse = ", "),
+              if (length(cols) > 6L) ", ..." else "", ").",
+              class = "wrong_dimension",
+              data = list(coordinates = cols))
+  }
+  if (is.numeric(coordinate) && length(coordinate) == 1L &&
+      coordinate %in% seq_along(cols)) {
+    coordinate <- cols[coordinate]
+  }
+  if (!is.character(coordinate) || length(coordinate) != 1L ||
+      !coordinate %in% cols) {
+    cpt_abort("`coordinate` must be one of the result's coordinates: ",
+              paste(utils::head(cols, 10), collapse = ", "), ".",
+              class = "bad_argument")
+  }
+  fit$data$value <- wide[[coordinate]]
+  fit$data_wide <- NULL
+  fit$segments <- build_segments(fit$data$value, fit$changepoints$cp)
+  if (nrow(fit$changepoints)) {
+    fit$changepoints$cp_value <- fit$data$value[fit$changepoints$cp]
+  }
+  fit
 }
 
 # Internal: the data a segment model is fitted on: the series, its
@@ -455,10 +639,19 @@ cpt_segment_models <- function(fit, model = NULL, data = NULL,
 #' @noRd
 segment_model_frame <- function(fit, data = NULL) {
   n <- nrow(fit$data)
-  frame <- data.frame(value = fit$data$value, time = seq_len(n))
-  if (!is.null(fit$index)) frame$index <- fit$index
+  # The user's own variables first. `value`, `time` and `index` are names
+  # this function offers for the series, its position and its index, and a
+  # covariate may well be called one of them: `y ~ value` was fitted with
+  # the response as its own covariate (slope exactly 1), and `y ~ time` with
+  # the row number.
+  frame <- data.frame(.y = fit$data$value)
+  add <- function(tab) {
+    new <- setdiff(names(tab), names(frame))
+    if (length(new)) frame <<- cbind(frame, tab[, new, drop = FALSE])
+  }
   if (!is.null(fit$regression)) {
-    frame$.y <- fit$data$value
+    vars <- fit$regression$variables
+    if (is.data.frame(vars) && nrow(vars) == n) add(vars)
     if (!is.null(fit$regression$X)) {
       X <- fit$regression$X
       full <- matrix(NA_real_, nrow = n, ncol = ncol(X),
@@ -467,17 +660,9 @@ segment_model_frame <- function(fit, data = NULL) {
       full[rows, ] <- X
       covs <- as.data.frame(full, optional = TRUE)
       names(covs) <- colnames(X)
-      keep <- setdiff(names(covs), "(Intercept)")
-      frame <- cbind(frame, covs[, keep, drop = FALSE])
-      vars <- fit$regression$variables
-      if (is.data.frame(vars) && nrow(vars) == n) {
-        add <- setdiff(names(vars), names(frame))
-        if (length(add)) frame <- cbind(frame, vars[, add, drop = FALSE])
-      }
-    } else if (!is.null(fit$fit$model)) {
-      mf <- fit$fit$model
-      keep <- setdiff(names(mf), c(".y", names(frame)))
-      if (nrow(mf) == n) frame <- cbind(frame, mf[, keep, drop = FALSE])
+      add(covs[, setdiff(names(covs), "(Intercept)"), drop = FALSE])
+    } else if (!is.null(fit$fit$model) && nrow(fit$fit$model) == n) {
+      add(as.data.frame(fit$fit$model, optional = TRUE))
     }
   }
   if (!is.null(data)) {
@@ -486,9 +671,23 @@ segment_model_frame <- function(fit, data = NULL) {
                 "(", n, "); got ", if (is.data.frame(data)) nrow(data) else
                   class(data)[1], ".", class = "bad_argument")
     }
-    frame <- cbind(frame, data[, setdiff(names(data), names(frame)),
-                               drop = FALSE])
+    data <- as.data.frame(data)
+    if ("value" %in% names(data) && is.null(fit$regression) &&
+        !isTRUE(all.equal(as.numeric(data$value),
+                          as.numeric(fit$data$value)))) {
+      cpt_abort("`data` has a column called `value`, which is the name this ",
+                "function gives the series itself, and the two differ. ",
+                "Rename the column, or write the model on `.y`.",
+                class = "bad_argument")
+    }
+    add(data)
   }
+  user_time <- "time" %in% names(frame)
+  add(data.frame(value = fit$data$value, time = seq_len(n)))
+  if (!is.null(fit$index) && !"index" %in% names(frame)) {
+    frame$index <- fit$index
+  }
+  attr(frame, "user_time") <- user_time
   frame
 }
 
@@ -573,8 +772,12 @@ print.ggcpt_segment_models <- function(x, ...) {
 #' @param level Level of the prediction interval. Defaults to \code{0.95}.
 #' @param ... Further arguments for the model's \code{predict()} method.
 #' @return A tibble with \code{time} (when forecasting by horizon),
-#'   \code{.pred}, and \code{.lower}/\code{.upper} when the model supplies
-#'   a prediction interval.
+#'   \code{.pred}, and \code{.lower}/\code{.upper} when a prediction
+#'   interval exists: from the model for a Gaussian segment, from the
+#'   negative binomial predictive distribution for counts, and from the F
+#'   distribution for waiting times. Both of the latter carry the
+#'   uncertainty of the estimated rate. A binary outcome has a predicted
+#'   probability and no interval.
 #' @export
 #' @family segment models
 #' @examples
@@ -585,6 +788,12 @@ predict.ggcpt <- function(object, newdata = NULL, h = 1, segment = "last",
                           models = NULL, level = 0.95, ...) {
   validate_scalar(level, "level", min = 0, max = 1, min_open = TRUE,
                   max_open = TRUE)
+  if (is.null(models) && n_coordinates(object) > 1L) {
+    cpt_abort("A forecast is for one series, and this result has ",
+              n_coordinates(object), ". Pass `models = ",
+              "cpt_segment_models(fit, coordinate = ...)` for the one to ",
+              "forecast.", class = "wrong_dimension")
+  }
   models <- models %||% cpt_segment_models(object)
   if (!inherits(models, "ggcpt_segment_models")) {
     cpt_abort("`models` must come from cpt_segment_models().",
@@ -601,14 +810,32 @@ predict.ggcpt <- function(object, newdata = NULL, h = 1, segment = "last",
   }
   n <- nrow(object$data)
   by_horizon <- is.null(newdata)
-  if (by_horizon) {
+  # The variables a forecast has to be given. Another name in the formula is
+  # a constant (the knots of a spline) and the formula holds it.
+  uses <- tryCatch(all.vars(stats::delete.response(stats::terms(m))),
+                   error = function(e) character(0))
+  uses <- intersect(uses, attr(models, "columns") %||% uses)
+  if (!by_horizon) {
+    # A variable missing here was looked up in the session: a forecast from
+    # `time` without that column failed with "object is not a matrix", having
+    # found the function of that name.
+    absent <- setdiff(uses, names(newdata))
+    if (length(absent)) {
+      cpt_abort("`newdata` has no column ",
+                paste0("`", absent, "`", collapse = " or "), ", which the ",
+                "model for segment ", s, " uses",
+                if ("time" %in% absent && !isFALSE(attr(models, "own_time"))) {
+                  " (`time` is the position in the series)"
+                }, ".", class = "bad_argument",
+                data = list(variables = absent))
+    }
+  } else {
     validate_scalar(h, "h", min = 1)
     # A horizon supplies future positions only. A model on covariates needs
     # their future values, and asking for a horizon without them reached
     # the model's own predict() as "object 'z' not found".
-    uses <- tryCatch(all.vars(stats::delete.response(stats::terms(m))),
-                     error = function(e) character(0))
-    missing_vars <- setdiff(uses, "time")
+    missing_vars <- if (isFALSE(attr(models, "own_time"))) uses else
+      setdiff(uses, "time")
     if (length(missing_vars)) {
       cpt_abort("The model for segment ", s, " uses ",
                 paste0("`", missing_vars, "`", collapse = ", "), ", so a ",
@@ -619,11 +846,13 @@ predict.ggcpt <- function(object, newdata = NULL, h = 1, segment = "last",
     }
     newdata <- data.frame(time = n + seq_len(as.integer(h)))
   }
-  pred <- tryCatch(
+  pred <- if (!inherits(m, "glm")) tryCatch(
     stats::predict(m, newdata = newdata, interval = "prediction",
                    level = level, ...),
     error = function(e) NULL)
-  out <- if (is.matrix(pred)) {
+  out <- if (inherits(m, "glm")) {
+    predict_family(m, newdata, attr(models, "family"), level, s)
+  } else if (is.matrix(pred)) {
     tibble::tibble(.pred = unname(pred[, "fit"]),
                    .lower = unname(pred[, "lwr"]),
                    .upper = unname(pred[, "upr"]))
@@ -639,5 +868,38 @@ predict.ggcpt <- function(object, newdata = NULL, h = 1, segment = "last",
   if (by_horizon) out <- tibble::add_column(out, time = newdata$time,
                                             .before = 1)
   attr(out, "segment") <- s
+  out
+}
+
+# Internal: a forecast from a segment's generalised linear model, on the
+# response scale, with a predictive interval for one new observation. The
+# estimated rate is given a gamma distribution with the mean and variance
+# the fit reports, which makes the predictive distribution of a count
+# negative binomial, and that of a waiting time (relative to its mean) F.
+#' @noRd
+predict_family <- function(m, newdata, family, level, s) {
+  p <- tryCatch(
+    suppressWarnings(stats::predict(m, newdata = newdata, type = "response",
+                                    se.fit = TRUE)),
+    error = function(e) {
+      cpt_abort("Could not forecast from the model for segment ", s, ": ",
+                conditionMessage(e), class = "bad_argument", parent = e)
+    })
+  mu <- unname(as.numeric(p$fit))
+  se <- unname(as.numeric(p$se.fit))
+  out <- tibble::tibble(.pred = mu)
+  a <- c((1 - level) / 2, (1 + level) / 2)
+  fam <- scalar_chr(family %||% m$family$family)
+  if (identical(fam, "poisson")) {
+    size <- pmin(mu^2 / pmax(se^2, 1e-300), 1e8)
+    out$.lower <- stats::qnbinom(a[1], size = size, mu = mu)
+    out$.upper <- stats::qnbinom(a[2], size = size, mu = mu)
+  } else if (fam %in% c("exponential", "gamma")) {
+    shape <- if (identical(fam, "exponential")) 1 else
+      1 / summary(m)$dispersion
+    df2 <- 2 * shape * length(m$y)
+    out$.lower <- mu * stats::qf(a[1], 2 * shape, df2)
+    out$.upper <- mu * stats::qf(a[2], 2 * shape, df2)
+  }
   out
 }

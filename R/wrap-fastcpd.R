@@ -41,11 +41,23 @@
 #'   a numeric \code{penalty} here and translates the three names it shares
 #'   with \pkg{fastcpd}; see the penalty-semantics section of
 #'   \code{\link{cpt_penalty}()}.
-#' @return A \code{ggcpt} object. The engine's per-segment parameter
-#'   estimates (\code{thetas}) are kept as \code{$coefficients}, one row
-#'   per segment and parameter, for the families where they are
-#'   coefficients (the regressions and the intercept-only count, binary and
-#'   waiting-time models).
+#' @return A \code{ggcpt} object. \code{$coefficients} has one row per
+#'   segment and parameter for the families where the parameters are
+#'   coefficients: for a regression on \code{covariates}, estimated on each
+#'   segment, with standard errors; for \code{"lasso"} and for the
+#'   intercept-only count, binary and waiting-time models, the engine's own
+#'   estimates (\code{thetas}).
+#'
+#' @section Counts, waiting times and outcomes:
+#' The engine's costs for these families are approximations, and it puts a
+#' change a little late. Over 1,000 series of 200 observations with one
+#' change, the average error was 3.1 observations for 0/1 outcomes (a
+#' probability of 0.2, then 0.7), 3.2 for waiting times (a mean of 1, then
+#' 3) and 1.2 for counts (a mean of 3, then 6), where the exact split was
+#' out by 0.2, 1.2 and 0.3. Where the location matters, \code{"smuce"}
+#' reaches it for outcomes, and \code{"pelt"} for the other two. A
+#' bootstrap interval repeats the delay; a conformal one does not (see
+#' \code{\link{cpt_confint}()}).
 #' @references
 #' \insertRef{li2024fastcpd}{ggchangepoint}
 #' @export
@@ -195,6 +207,12 @@ fastcpd_wrapper <- function(x, family = c("mean", "variance", "meanvariance",
         paste0("x", seq_len(ncol(covariates)))
     res$coefficients <- fastcpd_thetas(fit, terms, res$changepoints$cp,
                                        length(data_vec))
+  }
+  # The same table with standard errors, and the design they come from. A
+  # lasso keeps the engine's estimates, which no refit gives.
+  if (!is.null(covariates) && family != "lasso") {
+    res <- attach_regression(res, covariates,
+                             if (family == "lm") "gaussian" else family)
   }
   res
 }

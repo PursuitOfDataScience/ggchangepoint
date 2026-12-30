@@ -10,23 +10,29 @@
 
 #' Match detected changepoints to known events
 #'
-#' Joins a table of real-world events to a detection result and reports all
-#' three outcomes: changepoints an event explains, changepoints no event
-#' explains, and events no changepoint found. Matching reuses the same
-#' tolerance rule as \code{\link{cpt_metrics}()} and
-#' \code{\link{cpt_consensus}()}, so the package has one notion of "close
-#' enough" throughout.
+#' Joins a table of real-world events to a detection result and reports
+#' every outcome: changepoints an event explains, changepoints no event
+#' explains, events no changepoint found, and events that lie outside the
+#' series. Matching reuses the same rule as \code{\link{cpt_metrics}()}: one
+#' event to one changepoint, as many pairs within \code{tolerance} as
+#' possible, and of those the closest. When two events are equally close,
+#' the one just after the changepoint is taken, because \code{cp} is the
+#' last observation \emph{before} the change.
 #'
 #' @param object A \code{ggcpt} object.
 #' @param events A data frame of events with a location column and a label
 #'   column. The location may be on the position scale or, when the result
 #'   carries a time index, on the index scale (dates, say); which one is
-#'   detected automatically from the column's type and reported. An event
-#'   whose location cannot be placed on the series (a missing value, text
-#'   that is not a number, or a date string against a \code{Date} index)
-#'   is left out of all three outcomes, with a warning that names it.
+#'   detected automatically from the column's type. A \code{Date} column is
+#'   accepted for a \code{POSIXct} index and the other way round (a date is
+#'   the start of that day in the index's time zone); dates for a result
+#'   without a time index are an error. An event whose location cannot be
+#'   read at all (a missing value, text that is not a number, or a date
+#'   string against a \code{Date} index) is left out of every outcome, with
+#'   a warning that names it.
 #' @param location Name of the location column. Defaults to the first column
-#'   whose type matches the result's index (or the first numeric column).
+#'   whose type matches the result's index, else the first date or time
+#'   column, else the first numeric one.
 #' @param label Name of the label column. Defaults to the first character or
 #'   factor column.
 #' @param tolerance Matching window in positions. Defaults to \code{5}.
@@ -41,22 +47,28 @@
 #'       (\code{cp}).}
 #'     \item{\code{undetected}}{events with no changepoint
 #'       (\code{event}, \code{event_value}, \code{event_position}).}
+#'     \item{\code{outside}}{events before the first observation, or a full
+#'       step or more after the last, in the same columns with
+#'       \code{event_position} \code{NA}. They are neither detected nor
+#'       missed: the series has nothing to say about them.}
 #'   }
 #'   \code{matched} and \code{unexplained} carry \code{cp_index}, the
 #'   changepoint on the original scale, when (and only when) the result
 #'   carries a time index, so \code{"cp_index" \%in\% names(x)} is the
 #'   test for it.
 #'
-#'   \code{tidy()} flattens those three slots into \strong{one} table with
-#'   a \code{status} column, and the row count is therefore the number of
-#'   changepoints \emph{plus} the number of events, not either one alone.
-#'   The three values are
+#'   \code{tidy()} flattens those slots into \strong{one} table with
+#'   a \code{status} column and one row per pair, unexplained changepoint
+#'   and unmatched event. The values are
 #'   \code{"matched"} (a pair: both \code{cp} and \code{event} filled,
 #'   with \code{distance}), \code{"unexplained_changepoint"} (a
 #'   changepoint with no event: \code{cp} filled, \code{event} and
-#'   \code{distance} \code{NA}) and \code{"undetected_event"} (an event
+#'   \code{distance} \code{NA}), \code{"undetected_event"} (an event
 #'   with no changepoint: \code{event} and \code{position} filled,
-#'   \code{cp} and \code{distance} \code{NA}).
+#'   \code{cp} and \code{distance} \code{NA}) and
+#'   \code{"event_outside_series"} (\code{position} \code{NA} as well).
+#'   The event's own location is in \code{event_value}, and
+#'   \code{cp_index} is there whenever the result has an index.
 #'
 #'   \strong{Filter on \code{status}, not on \code{is.na(cp)}.} An
 #'   \code{"unexplained_changepoint"} row has a non-missing \code{cp}, so
@@ -128,7 +140,8 @@ cpt_annotate_events <- function(object, events, location = NULL,
   # Two scales are possible: positions, or the result's own index. Deciding
   # by class rather than by magnitude means a Date column is never read as a
   # position, and a position column is never re-looked-up in a Date index.
-  on_index <- !is.null(idx) && identical(class(raw)[1], class(idx)[1]) &&
+  placed <- event_time_class(raw, idx, location)
+  on_index <- !is.null(idx) && identical(class(placed)[1], class(idx)[1]) &&
     !is.numeric(idx)
   if (!on_index && !is.null(idx) && is.numeric(idx) && is.numeric(raw) &&
       (min(raw, na.rm = TRUE) < 1 || max(raw, na.rm = TRUE) > n)) {
@@ -150,7 +163,7 @@ cpt_annotate_events <- function(object, events, location = NULL,
              "`events$", location, " <- match(events$", location,
              ", fit$data$index_value)`.", class = "warning")
   }
-  event_pos <- if (on_index && !is_numeric_like_index(idx)) {
+  if (on_index && !is_numeric_like_index(idx)) {
     # A character index is explicitly supported (see check_index_usable()),
     # and a character events column matches it on class -- but the nearest-
     # value lookup below is arithmetic. `as.numeric("Q1 2020")` is NA, so
@@ -159,19 +172,31 @@ cpt_annotate_events <- function(object, events, location = NULL,
     # is.na() filter, and the function reported zero matched events, zero
     # undetected events, and every changepoint unexplained. A label scale
     # has no nearest -- it has an exact position or none.
-    m <- match(as.character(raw), as.character(idx))
-    as.integer(m)
+    event_pos <- as.integer(match(as.character(raw), as.character(idx)))
+    off <- rep(FALSE, length(event_pos))
   } else if (on_index) {
-    vapply(raw, function(v) {
-      d <- abs(as.numeric(idx) - as.numeric(v))
-      if (all(is.na(d))) NA_integer_ else as.integer(which.min(d))
+    at <- as.numeric(idx)
+    val <- as.numeric(placed)
+    # An event before the first observation or more than one step after the
+    # last is not on this series. It used to be moved to the nearest end,
+    # so an event five years before the data began sat on position 1 and
+    # "explained" a changepoint at 5.
+    step <- if (n > 1L) stats::median(diff(at)) else 0
+    off <- !is.na(val) & (val < at[1] | val > at[n] + step |
+                            (step > 0 & val == at[n] + step))
+    event_pos <- vapply(val, function(v) {
+      if (is.na(v)) NA_integer_ else as.integer(which.min(abs(at - v)))
     }, integer(1))
   } else {
     # suppressWarnings(): text that is not a number is reported below with
     # the events it belongs to, not as base R's bare "NAs introduced by
     # coercion".
-    as.integer(round(suppressWarnings(as.numeric(raw))))
+    num <- round(suppressWarnings(as.numeric(raw)))
+    off <- !is.na(num) & (num < 1 | num > n)
+    num[off] <- NA
+    event_pos <- as.integer(num)
   }
+  event_pos[off] <- NA_integer_
 
   ev <- tibble::tibble(
     event = as.character(events[[label]]),
@@ -184,7 +209,8 @@ cpt_annotate_events <- function(object, events, location = NULL,
   # fit given `when = c("2020-03-01", "2020-04-15")` as text, both events
   # disappeared and the result read "0 events with no changepoint", with
   # only base R's coercion warning to go on.
-  lost <- is.na(ev$event_position)
+  outside <- ev[off, , drop = FALSE]
+  lost <- is.na(ev$event_position) & !off
   if (any(lost)) {
     why <- if (all(is.na(raw[lost]))) {
       "their location is missing"
@@ -197,12 +223,12 @@ cpt_annotate_events <- function(object, events, location = NULL,
       "their location is not a position in the series"
     }
     cpt_warn(sum(lost), " of ", nrow(ev), " event(s) could not be placed ",
-             "on the series and are left out of all three outcomes (",
+             "on the series and are left out of every outcome (",
              paste(utils::head(ev$event[lost], 3), collapse = ", "),
              if (sum(lost) > 3) ", ..." else "", "): ", why, ".",
              class = "dropped_input")
   }
-  ev <- ev[!lost, , drop = FALSE]
+  ev <- ev[!lost & !off, , drop = FALSE]
 
   cp <- object$changepoints$cp
   # Match on event ROW, not on event position.
@@ -223,7 +249,11 @@ cpt_annotate_events <- function(object, events, location = NULL,
   # position is not exotic -- two announcements in one week of a weekly
   # series, or any two that round to the same index in a monthly one.
   ev_rows <- seq_len(nrow(ev))
-  m <- match_event_rows(cp, ev$event_position, tolerance)
+  # Nearest first, and a tie goes to the event just after the changepoint:
+  # `cp` is the last observation of the old regime, so the first new one is
+  # where a change that takes effect on its date shows.
+  m <- match_locations(cp, ev$event_position, tolerance, lean = 0.25)
+  m <- data.frame(pred = as.integer(cp[m$pred]), row = m$truth)
 
   # `cp_index` is present only when the result carries a time index --
   # the same rule attach_index() uses for `$changepoints` and
@@ -267,22 +297,46 @@ cpt_annotate_events <- function(object, events, location = NULL,
 
   structure(
     list(matched = matched, unexplained = unexplained,
-         undetected = undetected, object = object, tolerance = tolerance,
-         on_index = on_index),
+         undetected = undetected, outside = outside, object = object,
+         tolerance = tolerance, on_index = on_index),
     class = "ggcpt_events"
   )
 }
 
-# Internal: pick the events column holding the location. A column of the
-# same class as the result's index wins; otherwise the first numeric one.
-# Internal: match_changepoints() keyed to event ROW rather than to the
-# position value.
-#
-# Same greedy rule -- changepoints scanned in increasing order, each taking
-# the earliest unclaimed event within `tolerance` -- but it returns the row
-# index of the event claimed, so two events at one position stay
-# distinguishable. See the note in cpt_annotate_events() for what went
-# wrong without it.
+# Internal: the events' location column on the clock of the result's index.
+# Dates and times are different classes with different units (days against
+# seconds), so a Date column against a POSIXct index failed the class test
+# and as.numeric() then read 2020-03-01 as row 18,322 of the series. A date
+# means the start of that day in the index's own time zone.
+#' @noRd
+event_time_class <- function(raw, idx, location) {
+  is_time <- function(v) inherits(v, c("Date", "POSIXct", "POSIXlt",
+                                       "yearmon", "yearqtr"))
+  if (!is_time(raw)) return(raw)
+  if (is.null(idx) || !is_time(idx)) {
+    cpt_abort("`", location, "` holds ", class(raw)[1], " values and the ",
+              "result ", if (is.null(idx)) "carries no time index" else
+                paste0("has a ", class(idx)[1], " index"),
+              ", so the events cannot be placed on it. Detect with ",
+              "`index =` (the dates of the observations), or give the ",
+              "events as positions.", class = "bad_argument")
+  }
+  if (identical(class(raw)[1], class(idx)[1])) return(raw)
+  if (inherits(idx, "POSIXct")) {
+    tz <- attr(idx, "tzone")[1] %||% ""
+    return(if (inherits(raw, "POSIXt")) as.POSIXct(raw) else
+      as.POSIXct(format(as.Date(raw)), tz = tz))
+  }
+  if (inherits(idx, "Date")) {
+    tz <- attr(raw, "tzone")[1] %||% ""
+    return(if (inherits(raw, "POSIXt")) as.Date(raw, tz = tz) else
+      as.Date(raw))
+  }
+  if (inherits(idx, "yearmon")) return(zoo::as.yearmon(raw))
+  if (inherits(idx, "yearqtr")) return(zoo::as.yearqtr(raw))
+  raw
+}
+
 # Internal: can this index be subtracted? Date/POSIXct/difftime and any
 # numeric index answer "nearest" meaningfully; a character or factor index
 # does not, and as.numeric() on one is silently all-NA.
@@ -292,23 +346,9 @@ is_numeric_like_index <- function(idx) {
                                      "yearmon", "yearqtr"))
 }
 
-#' @noRd
-match_event_rows <- function(pred, positions, tolerance) {
-  available <- rep(TRUE, length(positions))
-  out_pred <- integer(0)
-  out_row <- integer(0)
-  for (p in sort(pred)) {
-    cand <- which(available & abs(p - positions) <= tolerance)
-    if (length(cand) > 0) {
-      j <- cand[1]
-      out_pred <- c(out_pred, p)
-      out_row <- c(out_row, j)
-      available[j] <- FALSE
-    }
-  }
-  data.frame(pred = as.integer(out_pred), row = as.integer(out_row))
-}
-
+# Internal: pick the events column holding the location. A column of the
+# same class as the result's index wins, then any date or time column when
+# the index is one; otherwise the first numeric one.
 #' @noRd
 guess_event_column <- function(events, idx) {
   if (!is.null(idx)) {
@@ -317,6 +357,10 @@ guess_event_column <- function(events, idx) {
     }, logical(1))]
     if (length(same) > 0) return(same[1])
   }
+  times <- names(events)[vapply(events, inherits, logical(1),
+                                c("Date", "POSIXct", "POSIXlt", "yearmon",
+                                  "yearqtr"))]
+  if (length(times) > 0) return(times[1])
   num <- names(events)[vapply(events, is.numeric, logical(1))]
   if (length(num) == 0) {
     cpt_abort("Could not find a location column in `events`: none is numeric ",
@@ -338,6 +382,13 @@ print.ggcpt_events <- function(x, ...) {
       sep = "")
   cat("  Events with no changepoint:         ", nrow(x$undetected), "\n",
       sep = "")
+  # `$outside` is new in 0.9.0, so an object saved before it has none.
+  n_out <- NROW(x$outside)
+  if (n_out > 0) {
+    cat("  Events outside the series:          ", n_out, " (",
+        paste(utils::head(x$outside$event, 3), collapse = ", "),
+        if (n_out > 3) ", ...", ")\n", sep = "")
+  }
   if (nrow(x$matched) > 0) {
     cat("\nMatched:\n")
     print(x$matched, n = 10)
@@ -357,32 +408,42 @@ print.ggcpt_events <- function(x, ...) {
 #' @rdname cpt_annotate_events
 #' @export
 tidy.ggcpt_events <- function(x, ...) {
-  rows <- list()
-  if (nrow(x$matched) > 0) {
-    rows[[1]] <- tibble::tibble(status = "matched", cp = x$matched$cp,
-                                event = x$matched$event,
-                                position = x$matched$event_position,
-                                distance = x$matched$distance)
+  idx <- x$object$index
+  one <- function(status, cp, event, value, position, distance) {
+    k <- max(length(cp), length(event))
+    if (!k) return(NULL)
+    out <- tibble::tibble(status = rep(status, k), cp = cp %||% NA_integer_)
+    if (!is.null(idx)) {
+      out$cp_index <- if (is.null(cp)) rep(idx[NA_integer_], k) else idx[cp]
+    }
+    out$event <- event %||% NA_character_
+    out$event_value <- value %||% rep(x$undetected$event_value[NA_integer_], k)
+    out$position <- position
+    out$distance <- distance %||% NA_integer_
+    out
   }
-  if (nrow(x$unexplained) > 0) {
-    rows[[2]] <- tibble::tibble(status = "unexplained_changepoint",
-                                cp = x$unexplained$cp,
-                                event = NA_character_,
-                                position = x$unexplained$cp,
-                                distance = NA_integer_)
-  }
-  if (nrow(x$undetected) > 0) {
-    rows[[3]] <- tibble::tibble(status = "undetected_event",
-                                cp = NA_integer_,
-                                event = x$undetected$event,
-                                position = x$undetected$event_position,
-                                distance = NA_integer_)
-  }
+  rows <- list(
+    one("matched", x$matched$cp, x$matched$event, x$matched$event_value,
+        x$matched$event_position, x$matched$distance),
+    one("unexplained_changepoint", x$unexplained$cp, NULL, NULL,
+        x$unexplained$cp, NULL),
+    one("undetected_event", NULL, x$undetected$event,
+        x$undetected$event_value, x$undetected$event_position, NULL),
+    if (NROW(x$outside)) {
+      one("event_outside_series", NULL, x$outside$event,
+          x$outside$event_value, rep(NA_integer_, nrow(x$outside)), NULL)
+    }
+  )
   rows <- Filter(Negate(is.null), rows)
   if (length(rows) == 0) {
-    return(tibble::tibble(status = character(), cp = integer(),
-                          event = character(), position = integer(),
-                          distance = integer()))
+    out <- tibble::tibble(status = character(), cp = integer(),
+                          event = character(),
+                          event_value = x$undetected$event_value[0],
+                          position = integer(), distance = integer())
+    if (!is.null(idx)) {
+      out <- tibble::add_column(out, cp_index = idx[0], .after = "cp")
+    }
+    return(out)
   }
   do.call(rbind, rows)
 }
@@ -439,7 +500,11 @@ autoplot.ggcpt_events <- function(object, repel = NULL, ...) {
     ggplot2::labs(subtitle = paste0(nrow(object$unexplained),
                                     " changepoint(s) unexplained, ",
                                     nrow(object$undetected),
-                                    " event(s) undetected"))
+                                    " event(s) undetected",
+                                    if (NROW(object$outside)) {
+                                      paste0(", ", nrow(object$outside),
+                                             " outside the series")
+                                    }))
 }
 
 #' A reproducible report of a changepoint analysis
@@ -535,12 +600,19 @@ cpt_report <- function(object, format = c("md", "text", "gt", "json"),
                                               n = 50))), "")
 
   if (!is.null(object$regions)) {
-    out <- c(out, h("Significance regions"), "",
-             paste0("Each region contains at least one changepoint",
-                    if (!is.null(object$region_level)) {
-                      paste0(" at global level ",
-                             format(object$region_level))
-                    } else "", "."),
+    anomalous <- identical(object$region_kind, "anomaly")
+    out <- c(out, h(if (anomalous) "Anomalous windows" else
+      "Significance regions"), "",
+             if (anomalous) {
+               paste0("Each window is a stretch that differs from the ",
+                      "baseline; it starts and ends at a changepoint.")
+             } else {
+               paste0("Each region contains at least one changepoint",
+                      if (!is.null(object$region_level)) {
+                        paste0(" at global level ",
+                               format(object$region_level))
+                      } else "", ".")
+             },
              "",
              fenced(utils::capture.output(print(cpt_regions(object),
                                                 n = 50))), "")

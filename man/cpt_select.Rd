@@ -37,22 +37,19 @@ are used).}
 
 \item{method}{Detection method used to build the candidate ladder.
 Defaults to \code{"pelt"}. Taken from \code{x} when it is a
-\code{ggcpt}. The penalised methods (\code{"pelt"}, \code{"binseg"},
-\code{"segneigh"}, \code{"amoc"}, \code{"fpop"}) give a full nested
-ladder; the search-based methods tune themselves by an internal
-criterion and largely ignore \code{penalty}, so their ladder collapses
-to one or two rungs and the function warns.}
+\code{ggcpt}. Every rung is a segmentation the method itself returns;
+see the section on the ladder.}
 
 \item{criterion}{Which criterion selects \eqn{K}:
 \describe{
-  \item{\code{"bic"}}{Gaussian BIC over the ladder,
-    \eqn{n\log(\mathrm{RSS}/n) + (2K + 1)\log n}. The first term is
-    the Gaussian profile cost reported in the \code{cost} column
-    (\eqn{-2\log L} up to an additive constant, for a common
-    variance); the parameter count is \eqn{K} locations plus
-    \eqn{K + 1} segment means. Stated because the \code{value}
-    column is otherwise not reproducible: both the cost convention and
-    the parameter count vary between authors.}
+  \item{\code{"bic"}}{BIC over the ladder: the \code{cost} column
+    (\eqn{-2\log L} up to an additive constant) plus \eqn{\log n} for
+    each parameter, the \eqn{K} locations included. For a change in
+    mean that is \eqn{n\log(\mathrm{RSS}/n) + (2K + 1)\log n}:
+    \eqn{K} locations and \eqn{K + 1} segment means. The section on
+    the score gives the other change types. Stated because the
+    \code{value} column is otherwise not reproducible: both the cost
+    convention and the parameter count vary between authors.}
   \item{\code{"mbic"}}{the modified BIC of Zhang and Siegmund (2007),
     \eqn{3K\log n + \sum_i \log(l_i/n)} on the \strong{deviance}
     (\eqn{-2\log L}) scale, which is the scale the \code{cost} column
@@ -62,9 +59,10 @@ to one or two rungs and the function warns.}
     lengths \eqn{l_i} and so cannot be expressed by
     \code{cpt_penalty()}'s function of \eqn{n} and \eqn{k} alone.
     This is the one place in the package where the real
-    Zhang-Siegmund penalty is computed.}
-  \item{\code{"aic"}}{Gaussian AIC over the ladder,
-    \eqn{n\log(\mathrm{RSS}/n) + 2(2K + 1)}: the same cost and the
+    Zhang-Siegmund penalty is computed. It is derived for a change in
+    mean; where a segment has two parameters the \eqn{3} becomes
+    \eqn{4}, as in the \pkg{changepoint} package.}
+  \item{\code{"aic"}}{AIC over the ladder: the same cost and the
     same parameter count as \code{"bic"}, with \eqn{2} in place of
     \eqn{\log n}. That penalty does not grow with \eqn{n}, so it
     over-selects changepoints, often taking every rung offered: on a
@@ -83,13 +81,17 @@ to one or two rungs and the function warns.}
     consistency guarantee. It chooses \eqn{K} with that package's own
     least-squares estimator (a change in the \emph{mean}), not by
     re-running \code{method}, which then supplies the segmentation at
-    that \eqn{K}. Note that \code{cpss}, the authors' own
-    package, was removed from CRAN; \pkg{crossvalidationCP} is the
-    supportable route.}
-  \item{\code{"stability"}}{the \eqn{K} whose changepoints are
-    re-detected most often under within-segment bootstrap resampling.
-    A robustness criterion, not a model-selection one; use it to
-    cross-check the others. It \strong{cannot return} \eqn{K = 0}.}
+    that \eqn{K} (the least-squares one where \code{method} returns
+    none with \eqn{K} changepoints). Note that \code{cpss}, the
+    authors' own package, was removed from CRAN;
+    \pkg{crossvalidationCP} is the supportable route.}
+  \item{\code{"stability"}}{the largest \eqn{K} whose changepoints
+    are all re-detected, within five positions, in at least 95\% of
+    within-segment bootstrap replicates; where no \eqn{K} reaches
+    that, the one whose least stable changepoint does best. That
+    lowest re-detection rate is the \code{value} column. A robustness
+    criterion, not a model-selection one; use it to cross-check the
+    others. It \strong{cannot return} \eqn{K = 0}.}
 }
 \code{"bic"}, \code{"mbic"} and \code{"cv"} can return \eqn{K = 0};
 \code{"aic"} in principle can and in practice (measured at
@@ -109,21 +111,8 @@ the top of the ladder, and when \code{"crops_elbow"} or
 Defaults to \code{100}.}
 
 \item{change_in}{Passed to the detector, and inherited from \code{x}
-  when \code{x} is a \code{ggcpt} (an explicit value still wins).
-  Defaults to \code{"mean"}.
-
-  \strong{The three closed-form criteria assume a change in the mean
-  whatever this is set to.} \code{"bic"}, \code{"aic"} and
-  \code{"mbic"} all score the ladder with the Gaussian profile cost
-  \eqn{n\log(\mathrm{RSS}/n)} (the deviance for a change in mean with
-  a common variance), so on a \code{change_in = "var"} ladder the
-  \emph{candidates} come from the variance detector while the
-  \emph{score} does not, and splitting a segment whose mean did not move
-  barely reduces \eqn{\mathrm{RSS}}: the criterion will tend to choose
-  \eqn{K = 0} on a real variance change. Use \code{"stability"}
-  there, which scores by re-detection with the same \code{change_in} and
-  so carries no such assumption. \code{"cv"} does not help: its
-  estimator is a least-squares change in the mean as well.}
+when \code{x} is a \code{ggcpt} (an explicit value still wins).
+Defaults to \code{"mean"}.}
 
 \item{index}{Optional time index (a vector of dates, or a \code{ts},
 \code{xts}, \code{zoo} or \code{tsibble} passed as \code{x}), carried
@@ -135,8 +124,11 @@ changepoint on your scale rather than as a position. Inherited from
 \code{.Random.seed} is saved and restored, so a seeded call inside a
 simulation loop does not pin the loop's own stream.}
 
-\item{...}{Additional arguments passed to \code{\link{cpt_detect}()} when
-the ladder is built by repeated detection.}
+\item{...}{Additional arguments for \code{\link{cpt_detect}()}:
+\code{family}, \code{min_segment} and the engine's own. A fit passed
+as \code{x} brings the ones it was made with. \code{penalty} is what
+the ladder varies, so a value given here is used only where
+\code{criterion = "stability"} runs the detector again.}
 
 \item{object}{A \code{ggcpt_selection} object (for \code{autoplot()}).}
 
@@ -167,6 +159,51 @@ Five criteria are available, including the consistent sample-splitting
 cross-validation of Zou, Wang and Li (2020) and the segment-length mBIC of
 Zhang and Siegmund (2007).
 }
+\section{The ladder}{
+
+A rung is a segmentation the method returns, so what a ladder holds
+depends on the method:
+\itemize{
+  \item \code{"segneigh"}: the optimal segmentation with exactly
+    \eqn{K} changepoints, for every \eqn{K}.
+  \item \code{"binseg"} and \code{"binsegrcpp"}: the nested path of
+    binary segmentation, one split at a time.
+  \item The methods with a penalty (\code{"pelt"}, \code{"fpop"},
+    \code{"np"}, \code{"cpop"}, ...): every segmentation with up to
+    \code{k_max} changepoints that is returned as the penalty moves over
+    its range, found by interval subdivision as CROPS does (Haynes,
+    Eckley and Fearnhead 2017). Some values of \eqn{K} are optimal under
+    no penalty and are absent. The fit chosen from such a ladder records
+    the penalty that gives it, so tools that run it again find the same
+    changepoints.
+  \item \code{"amoc"}: no change, or its one change.
+  \item Methods that tune themselves in another way return one
+    segmentation; the function warns that there is nothing to choose.
+}
+}
+
+\section{The score}{
+
+The criteria score a candidate with the model it was found under. With
+\eqn{l_i} the length of segment \eqn{i}, the \code{cost} column is
+\itemize{
+  \item change in mean: \eqn{n\log(\mathrm{RSS}/n)}, \eqn{2K + 1}
+    parameters;
+  \item change in variance: \eqn{\sum_i l_i\log s_i^2} about the mean of
+    the series, \eqn{2K + 1} parameters;
+  \item change in mean and variance: the same about each segment's own
+    mean, \eqn{3K + 2} parameters;
+  \item change in slope: \eqn{n\log(\mathrm{RSS}/n)} of the best
+    continuous broken line, \eqn{2K + 2} parameters;
+  \item \code{family = "poisson"} and the others: minus twice that
+    family's log-likelihood, \eqn{2K + 1} parameters.
+}
+For any other change type (a change in distribution, say) the score is
+the one for a change in mean and the function warns;
+\code{criterion = "stability"} scores by re-detection and carries no
+such assumption. \code{"cv"} always looks for changes in the mean.
+}
+
 \examples{
 set.seed(2026)
 x <- c(rnorm(80), rnorm(80, 4), rnorm(80, 1))

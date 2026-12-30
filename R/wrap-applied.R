@@ -31,11 +31,20 @@
 #' here, that p-value is valid, because the location was not chosen from a
 #' larger model search.
 #'
+#' The p-values of \code{"buishand"} and \code{"snht"} are simulated: the
+#' engine draws \code{m} null series (20,000 by default) at every call, so
+#' the last digits move from one call to the next. A borderline series can
+#' therefore cross \code{alpha}; set \code{seed} to pin the answer or raise
+#' \code{m} to steady it. \code{"pettitt"} uses a formula and does not move.
+#'
 #' @param x A numeric vector.
 #' @param test Which test to run. Defaults to \code{"pettitt"}.
 #' @param alpha Significance level below which the changepoint is reported.
 #'   Defaults to \code{0.05}. A test that does not reject returns an empty
 #'   result rather than an unsupported location.
+#' @param seed Optional seed for the simulated p-values of
+#'   \code{"buishand"} and \code{"snht"}. The seed is scoped to this call:
+#'   \code{.Random.seed} is saved and restored.
 #' @param ... Additional arguments passed to the \pkg{trend} function.
 #' @return A \code{ggcpt} object with the test's \code{p_value} and
 #'   \code{statistic} on the changepoints tibble. The per-position test
@@ -54,7 +63,7 @@
 #' trend_wrapper(x, test = "snht")
 #' @family changepoint engines
 trend_wrapper <- function(x, test = c("pettitt", "buishand", "snht"),
-                          alpha = 0.05, ...) {
+                          alpha = 0.05, seed = NULL, ...) {
   need_pkg("trend")
   test <- cpt_match_arg(test)
   validate_scalar(alpha, "alpha", min = 0, max = 1,
@@ -80,6 +89,7 @@ trend_wrapper <- function(x, test = c("pettitt", "buishand", "snht"),
     }
   }
 
+  local_seed(seed)
   fit <- switch(test,
     pettitt = trend::pettitt.test(data_vec, ...),
     buishand = trend::br.test(data_vec, ...),
@@ -208,7 +218,7 @@ taylor_wrapper <- function(x, n_bootstraps = 1000, min_candidate_conf = 0.5,
   ci <- parse_taylor_ci(fit[[grep("^CI", names(fit))[1]]])
   ord <- order(cp)
 
-  ggcpt_build(
+  with_ci_level(ggcpt_build(
     data_vec, cp[ord],
     method = "taylor",
     change_in = "mean",
@@ -220,7 +230,7 @@ taylor_wrapper <- function(x, n_bootstraps = 1000, min_candidate_conf = 0.5,
       ci_upper = pmax(1L, pmin(ci$upper[ord] - 1L, n - 1L)),
       confidence = as.numeric(fit$change_conf)[ord]
     )
-  )
+  ), conf_level)
 }
 
 # Internal: ChangePointTaylor reports its interval as the string
@@ -307,6 +317,16 @@ bfast_wrapper <- function(x, frequency = 12,
   validate_scalar(max_iter, "max_iter", min = 1)
 
   yt <- if (stats::is.ts(x)) {
+    # A `ts` went straight to the engine, past every check: one missing value
+    # made sd() NA, the constant-series guard below read that as "flat", and
+    # a series with four breaks came back with none. The columns of an `mts`
+    # were laid end to end.
+    if (NCOL(x) > 1L) {
+      cpt_abort("Method `bfast` is univariate, but `x` has ", NCOL(x),
+                " columns. Pass one of them, e.g. `x[, 1]`.",
+                class = "wrong_dimension")
+    }
+    validate_data(as.numeric(x))
     x
   } else {
     validate_data(x)
@@ -368,7 +388,7 @@ bfast_wrapper <- function(x, frequency = 12,
   trend <- as.numeric(last$Tt)
   if (length(trend) != n) trend <- NULL
 
-  ggcpt_build(
+  with_ci_level(ggcpt_build(
     data_vec, cp,
     method = "bfast",
     change_in = change_in,
@@ -379,7 +399,7 @@ bfast_wrapper <- function(x, frequency = 12,
       list(ci_lower = ci_lower, ci_upper = ci_upper)
     },
     fitted = trend
-  )
+  ), 0.95)
 }
 
 # Internal: wbsts::wbs.lsw() with its one R-4.2-incompatible line fixed.
@@ -621,7 +641,7 @@ wbsts_wrapper <- function(x, n_intervals = 0, cstar = 0.75, lambda = 0.75,
 #'   list (\code{"mean_norm"}, \code{"meanvar_norm"}, \code{"poisson"},
 #'   \code{"l1"}, ...).
 #' @param max_segments Largest number of segments searched. Defaults to
-#'   \code{min(20, floor(n / 5))}.
+#'   \code{min(20, floor(n / 5))}, or \code{n_segments} when that is larger.
 #' @param n_segments Number of segments to report. When \code{NULL} (the
 #'   default) it is chosen by BIC over the nested family the engine returns.
 #' @param min_segment_length Minimum segment length. Defaults to \code{2}
@@ -655,8 +675,17 @@ binsegrcpp_wrapper <- function(x, change_in = c("mean", "meanvar"),
                            meanvar = "meanvar_norm")
   }
   user_max <- !is.null(max_segments)
+  # What decides the count: the caller, or the criterion below.
+  asked <- !is.null(n_segments)
+  if (asked) validate_scalar(n_segments, "n_segments", min = 1)
   if (!user_max) {
-    max_segments <- max(2L, min(20L, floor(n / 5)))
+    # The cap follows the request: `n_segments = 150` was answered with the
+    # default cap's 20 segments, and nothing said so.
+    max_segments <- max(2L, min(20L, floor(n / 5)), as.integer(n_segments))
+  } else if (asked && n_segments > max_segments) {
+    cpt_abort("`n_segments = ", n_segments, "` is more than `max_segments = ",
+              max_segments, "`. Raise `max_segments` or leave it out.",
+              class = "bad_argument")
   }
   validate_scalar(max_segments, "max_segments", min = 2)
   max_segments <- min(as.integer(max_segments), n)
@@ -677,6 +706,13 @@ binsegrcpp_wrapper <- function(x, change_in = c("mean", "meanvar"),
     # observations failed with "too many segments ... would require at
     # least 300 data", so the default now shrinks to what fits.
     fits <- max(1L, as.integer(floor(n / args$min.segment.length)))
+    if (asked && n_segments > fits) {
+      cpt_abort("`n_segments = ", n_segments, "` segments of at least ",
+                args$min.segment.length, " observation(s) do not fit in a ",
+                "series of ", n, ": at most ", fits, " do. Lower ",
+                "`n_segments`, or shorten `min_segment_length`.",
+                class = "bad_argument")
+    }
     if (!user_max) {
       max_segments <- min(max_segments, fits)
     } else if (max_segments > fits) {
@@ -748,8 +784,8 @@ binsegrcpp_wrapper <- function(x, change_in = c("mean", "meanvar"),
     data_vec, cp,
     method = "binsegrcpp",
     change_in = change_lab,
-    penalty = list(type = "BIC over nested family",
-                   value = as.numeric(n_segments)),
+    penalty = list(type = if (asked) "n_segments" else
+      "BIC over nested family", value = as.numeric(n_segments)),
     fit = fit,
     call = match.call()
   )

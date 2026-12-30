@@ -37,21 +37,23 @@ is the commonest mistake made with online detectors, including by
 retrospective plots that draw an alarm time as though it were a
 changepoint location.
 
-So a monitor is a different object from a segmentation. Five functions:
+So a monitor is a different object from a segmentation. Six functions:
 
 | Function | What it does |
 |---|---|
 | `cpt_monitor()` | build a stateful detector from a clean baseline |
 | `cpt_update()` | push new observations through it |
 | `alarms()` | the alarm log: when it fired, and on what statistic |
+| `cpt_confint()` | when the change behind each alarm began |
 | `cpt_delay()` | score it: detection delay and false alarms |
 | `cpt_replay()` | run a whole series through in one call |
 
 # 1. A monitor, one batch at a time
 
-Start from a baseline the detector may assume is in control. `edetector`
-and `ocd` estimate their reference mean and scale from it; `cpm` derives
-its own from a start-up period and so does not need one.
+Start from a baseline the detector may assume is in control: its mean and
+scale are what the stream is compared with. `cpm` derives its own from a
+start-up period and does not need one, and the others can do without
+([section 7](#none)).
 
 ```{r build}
 set.seed(2026)
@@ -69,8 +71,8 @@ mon <- cpt_update(mon, rnorm(120))
 mon
 ```
 
-Then a change arrives. The mean shifts by two standard deviations at
-observation 121 of the monitored stream, and the monitor sees it only one
+Then a change arrives. The mean shifts by two standard deviations after
+observation 120 of the monitored stream, and the monitor sees it only one
 observation at a time:
 
 ```{r change}
@@ -82,15 +84,17 @@ alarms(mon)
 The idiom is `mon <- cpt_update(mon, new_obs)`: the monitor is returned
 because it is stateful, and each call appends to the same alarm log. The
 `time` column counts observations fed to the monitor, so the baseline is
-not on the clock.
+not on the clock. `cp` is the monitor's estimate of the last observation
+before the change.
 
 # 2. Scoring: delay, not location
 
 `cpt_delay()` matches each alarm to the change it plausibly detected, and
-counts the rest as false alarms.
+counts the rest as false alarms. `truth` is the last observation before each
+change, the convention of the whole package.
 
 ```{r delay}
-d <- cpt_delay(mon, truth = 121)
+d <- cpt_delay(mon, truth = 120)
 d
 ```
 
@@ -100,11 +104,11 @@ are the alarms with no change behind them. **Average run length** is
 observations per false alarm: the in-control cost of running the monitor,
 and the quantity the thresholds are calibrated against.
 
-Note what happened to the *second* alarm. Only the first alarm after a
-change counts as the detection, so the later one is charged as a false
-alarm even though the shift causing it is real. That is the right
-accounting for a monitor whose job is to raise one flag per change, and
-it is also a hint about `relearn`, which section 6 returns to.
+Only the first alarm after a change counts as its detection. A monitor that
+keeps alarming about the same shift is charged with a false alarm each time,
+which is the right accounting for a tool whose job is to raise one flag per
+change. After an alarm the monitor therefore re-learns its baseline from the
+next 50 observations (`relearn`) before it watches again.
 
 `tidy()` and `glance()` give the same content as data:
 
@@ -146,7 +150,11 @@ original clock of `stream`:
 glance(cpt_delay(rep_e, truth = 200))
 ```
 
-# 4. The five methods
+The first alarm found the change at once. The second is a false alarm: at
+the default `alpha = 0.01` the guarantee is one per 100 observations or
+fewer, and this stream had 300. The next section is about choosing that rate.
+
+# 4. The six methods
 
 ## `edetector`: the default, governed by `alpha`
 
@@ -156,9 +164,8 @@ likelihood ratio with unit mean under the null; the running statistics are
 combined by **averaging**, which keeps $M_t - t$ a mean-zero martingale, so
 optional stopping gives $E_\infty[\tau] \ge 1/\alpha$, a finite-sample
 lower bound on the in-control average run length, with no calibration run.
-It is the one detector in this package implemented here rather than
-wrapped, because no R package implements e-detectors; `print()` labels it
-as such.
+No R package implements e-detectors, so it is implemented here, like the
+three charts below; `print()` labels them as such.
 
 `deltas` is the set of shift sizes mixed over, in baseline standard
 deviations, each taken in both directions. The mixture is a uniform
@@ -201,21 +208,19 @@ mon_cpm <- cpt_monitor("cpm", arl0 = 500)
 mon_cpm <- cpt_update(mon_cpm, rnorm(120))
 mon_cpm <- cpt_update(mon_cpm, rnorm(80, mean = 2))
 alarms(mon_cpm)
-glance(cpt_delay(mon_cpm, truth = 121))
+glance(cpt_delay(mon_cpm, truth = 120))
 ```
 
-`cpm` does the threshold comparison inside the engine, so `threshold` is
-`NA` in its alarm log rather than an invented number, and the `statistic`
-column is not informative for it either. The alarm *time* is the whole
-signal from `cpm`; the statistic trace is what `edetector` and `ocd`
-provide and `cpm` does not.
+Its threshold moves with the number of observations since the last restart,
+so the `threshold` in the alarm log is the one in force at that moment.
 
 ## `alpha` and `arl0` are alternative parameterisations, not two knobs
 
 `cpt_monitor()` exposes both because the two engines are calibrated in
 different currencies, and each ignores the other's. **`edetector` honours
-`alpha`** (its threshold is $1/\alpha$); **`cpm` honours `arl0`**. Setting
-`arl0` on an e-detector, or `alpha` on `cpm`, changes nothing.
+`alpha`** (its threshold is $1/\alpha$); **`cpm` and the charts honour
+`arl0`**. Setting `arl0` on an e-detector, or `alpha` on `cpm`, changes
+nothing.
 
 ```{r alpha, warning = TRUE}
 set.seed(5205)
@@ -256,6 +261,30 @@ autoplot(chart, plot_type = "control_chart")
 `k` tunes the CUSUM to a shift of `2 * k` standard deviations, `lambda` the
 EWMA's memory, and `limit` sets the limit directly.
 
+## `focus`: when you do not know the size of the change
+
+A CUSUM with `k = 0.5` is quickest for a shift of one standard deviation and
+slow for a shift of a quarter. `focus` [@romano2023focus] keeps the
+likelihood ratio for *every* size and every starting point, exactly, so
+there is no `k` to choose:
+
+```{r focus}
+set.seed(12)
+drift <- cpt_monitor("focus", baseline = rnorm(1000), arl0 = 1000)
+drift <- cpt_update(drift, c(rnorm(200), rnorm(300, 0.5)))
+alarms(drift)
+```
+
+It pays little for that. With every chart set to raise a false alarm within
+1,000 observations in 10% of streams, the median delay over 400 streams was
+
+| Shift | `focus` | `cusum`, `k = 0.5` | `cusum`, `k = 0.25` |
+|---|---|---|---|
+| 0.25 sd | 192 | 443 | 165 |
+| 0.5 sd | 53 | 54 | 44 |
+| 1 sd | 16 | 14 | 17 |
+| 2 sd | 5 | 5 | 8 |
+
 ## `ocd`: multivariate only
 
 `ocd`'s high-dimensional multiscale detector [@chen2022ocd] tracks a
@@ -279,7 +308,7 @@ mon_ocd <- cpt_monitor("ocd", baseline = base_mv, patience = 200,
 stream_mv <- rbind(matrix(rnorm(60 * 3), ncol = 3),
                    matrix(rnorm(60 * 3, mean = 1.2), ncol = 3))
 mon_ocd <- cpt_update(mon_ocd, stream_mv)
-glance(cpt_delay(mon_ocd, truth = 61))
+glance(cpt_delay(mon_ocd, truth = 60))
 ```
 
 Two practical notes. The statistic reported is `ocd`'s *normalised*
@@ -313,31 +342,35 @@ grid
 ```
 
 Ten replicates is a noisy estimate of a median, and the table above will
-wobble with the seed. A larger run of the same design (150 replicates per
-cell, repeated under two seeds) gives median detection delays of
-**7, 3 and 2** observations for `edetector` at shifts of 1, 2 and 3
-standard deviations, and **10, 5 and 4** for `cpm`. Two things are worth
-taking from that. Delay falls steeply in the shift size, so a monitor
-tuned on a large change will feel unusably slow on a small one. And the
-gap between the two detectors is real but modest where the change is
-small: two or three observations at 1 sigma, against inter-quartile
-ranges of [5, 12] and [7, 15] that overlap almost entirely, while
-`edetector` is clearly and consistently quicker once the change is
-obvious.
+wobble with the seed. A larger run of the same design (300 replicates per
+cell) gives median detection delays at shifts of 1, 2 and 3 standard
+deviations of
+
+| Method | 1 sd | 2 sd | 3 sd |
+|---|---|---|---|
+| `edetector` | 9 | 3 | 2 |
+| `cpm` | 11 | 5 | 4 |
+| `cusum` | 10 | 4 | 2 |
+| `ewma` | 11 | 4 | 2 |
+| `focus` | 12 | 3 | 2 |
+
+Delay falls steeply in the size of the shift. The differences between the
+methods are small beside the spread from one stream to the next: at one
+standard deviation the middle half of the delays runs from 6 to 18
+observations for `edetector` and from 8 to 16 for `cpm`. Choose by what you
+know about the change and by which error rate you want to set, not by speed.
 
 # 6. Assumptions: the thresholds are for independent observations
 
-Both calibrations (the e-detector's $1/\alpha$ bound and `cpm`'s `arl0`)
-assume the in-control observations are independent. Under the null on
-iid noise they hold up. Measured over 20 in-control streams of 2000
-observations at the defaults, `cpm` raises **3.0** false alarms on average
-against the 4 that `arl0 = 500` implies by construction, and `edetector`
-**11.5**. The spread matters as much as the mean, and is the reason to
-distrust a single stream: cpm's counts ranged from 0 to 7 across the 20
-(sd 2.0) and the e-detector's from 1 to 19 (sd 5.2), so agreement to within
-one alarm is not something one run can establish.
+Both calibrations (the e-detector's $1/\alpha$ bound and the `arl0` of the
+others) assume the in-control observations are independent. On independent
+noise they hold up. Over 200 in-control streams of 2,000 observations at the
+defaults, `cpm` raised **3.6** false alarms on average and `cusum` **4.2**,
+where `arl0 = 500` implies about four, and `edetector` **9.9**, half of what
+its bound allows. One stream says little: `cpm`'s counts ranged from 0 to 9
+and the e-detector's from 2 to 19.
 
-Serial dependence breaks both, and not gently. Autocorrelated noise
+Serial dependence breaks them all, and not gently. Autocorrelated noise
 wanders; a detector that reads a wander as a level shift alarms on it.
 
 ```{r assumptions}
@@ -358,12 +391,13 @@ data.frame(
 )
 ```
 
-Both inflate badly at $\rho = 0.7$, `cpm` by roughly **tenfold** in a
-larger run of the same comparison. Neither is broken (they are answering
-the question they were calibrated for), but a nominal `arl0 = 500` on
-autocorrelated data is not a 500-observation run length, and reporting it
-as one overstates the evidence behind every alarm. The options, in
-order of how much they ask of you:
+All of them inflate at $\rho = 0.7$. In the 2,000-observation streams above
+`cpm` went from 3.6 false alarms to 50, the CUSUM from 4.2 to 24 and the
+e-detector from 9.9 to 26. None is broken (they answer the question they
+were calibrated for), but a nominal `arl0 = 500` on autocorrelated data is
+not a 500-observation run length, and reporting it as one overstates the
+evidence behind every alarm. The options, in order of how much they ask of
+you:
 
 1. **Pre-whiten.** Fit an AR model to the baseline and monitor the
    residuals. Cheap, and it restores the calibration when the model is
@@ -376,23 +410,62 @@ order of how much they ask of you:
    that delivers the run length you want. This is the honest route when
    the noise model is not AR.
 
-Two further assumptions, worth stating because they are easy to miss.
-The baseline must be **clean**: `edetector` and `ocd` take their reference
-mean and scale from it, so a change inside the baseline is inherited as
-the in-control state and the real change afterwards may be invisible.
-And `relearn` (20 observations by default) is not cosmetic. A real change
-is *persistent*, so a monitor that restarts against the stale pre-change
-baseline alarms again on the very next observation and keeps alarming for
-the rest of the stream, reporting one change as hundreds, all but the
-first of which `cpt_delay()` counts as false alarms. Set `relearn = 0`
+Two further assumptions are easy to miss. The baseline must be **clean**: a
+change inside it is inherited as the in-control state, and the real change
+afterwards may be invisible. And `relearn` (50 observations by default) is
+not cosmetic. A real change is *persistent*, so a monitor that restarts
+against the stale pre-change baseline alarms again at once and keeps
+alarming for the rest of the stream, reporting one change as many, all but
+the first of which `cpt_delay()` counts as false alarms. Set `relearn = 0`
 only when you want to see every threshold crossing.
 
 ```{r relearn}
-nrow(alarms(cpt_replay(stream, method = "edetector", relearn = 20)))
+nrow(alarms(cpt_replay(stream, method = "edetector")))
 nrow(alarms(cpt_replay(stream, method = "edetector", relearn = 0)))
 ```
 
-# 7. What to report
+# 7. A short baseline, or none {#none}
+
+A monitor treats the mean and scale of its baseline as the truth. Estimated
+from few observations they are not, and the stream then looks wrong from the
+start. A CUSUM set to one false alarm per 500 observations raised one within
+the first 50 in 29% of in-control streams when its baseline had 20
+observations, and in 14% when it had 100. The average run length does not
+show this, because other baselines make the chart slower than it should be;
+@ramdas2026arl proposes 10% as the most such a chart may do.
+
+`self_start = TRUE` removes the problem. Each observation is compared with
+the ones before it, by a transformation that makes in-control normal data
+exactly standard normal however few came before [@hawkins1987selfstarting].
+In the same experiment 6% of streams alarmed. No baseline is needed, and the
+units do not matter:
+
+```{r self-start}
+set.seed(5207)
+temperature <- c(rnorm(150, 20, 4), rnorm(50, 26, 4))
+live <- cpt_monitor("cusum", self_start = TRUE)
+live <- cpt_update(live, temperature)
+alarms(live)
+```
+
+The price is paid by changes that come early, before there is much to compare
+with: half a standard deviation is then found later than with a long clean
+baseline, and larger shifts as fast.
+
+# 8. When did the change begin?
+
+An alarm comes after the change, by an unknown delay. `cpt_confint()` on a
+monitor gives a confidence set for the last observation before the change
+behind each alarm, valid although the alarm itself decided when to stop
+looking [@saha2026start]:
+
+```{r start-set}
+cpt_confint(live)
+```
+
+The change was after observation 150.
+
+# 9. What to report
 
 For an online analysis, the summary that belongs in a paper is
 `glance(cpt_delay(...))`: how many changes there were, how many were

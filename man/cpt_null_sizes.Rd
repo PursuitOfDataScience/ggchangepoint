@@ -3,11 +3,15 @@
 \docType{data}
 \name{cpt_null_sizes}
 \alias{cpt_null_sizes}
-\title{False alarms on pure noise at scale}
+\title{False alarms on pure noise, by length and kind of noise}
 \format{
-A tibble with one row per engine and length:
+A tibble with one row per engine, setting, kind of noise and
+  length:
 \describe{
-  \item{method}{the engine.}
+  \item{method, setting}{the engine and the setting of its noise-model
+    argument (\code{"default"} or the argument as written).}
+  \item{noise}{\code{"iid"}, \code{"heavy"}, \code{"ar1"} or
+    \code{"hetero"}.}
   \item{n}{the series length.}
   \item{reps}{replicates that ran.}
   \item{size}{share of replicates reporting at least one changepoint.}
@@ -21,13 +25,22 @@ A tibble with one row per engine and length:
 cpt_null_sizes
 }
 \description{
-Independent Gaussian noise with no changepoint anywhere, at 1,000 (50
-replicates), 10,000 (10) and 100,000 (6) observations, for the engines
-the runtime table shows finishing that length quickly. Every changepoint
-reported is a false alarm.
+Series without a changepoint, so every one reported is a false alarm.
+Independent Gaussian, heavy-tailed, AR(1) and heteroscedastic noise (as in
+\code{\link{cpt_noise_benchmark}}; the heteroscedastic series does change,
+in variance and not in mean) at 300, 1,000 and 5,000 observations, and
+independent noise at 10,000 and 100,000 too. Up to 50 replicates at the
+first two lengths, then 20, 10 and 6, with fewer for slow engines and
+none where the runtime table shows an engine would not finish.
+}
+\details{
+A rate measured at one length does not carry over to another: under
+correlated noise most engines raise false alarms in proportion to the
+length. \code{\link{cpt_recommend}()} and \code{\link{cpt_assumptions}()}
+read the rate at the length of your series from this table.
 }
 \examples{
-subset(cpt_null_sizes, n == max(n))
+subset(cpt_null_sizes, method == "pelt" & noise == "ar1")
 }
 \seealso{
 Other measurement tables: 

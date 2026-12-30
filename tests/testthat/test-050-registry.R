@@ -53,14 +53,17 @@ test_that("cpt_methods reports capabilities and installation status", {
 
 test_that("planned methods are named, not denied", {
   pl <- ggchangepoint:::planned_methods()
-  # Three wait on CRAN. hdbinseg is on CRAN again but needs R >= 4.5, so
-  # `sbs` waits on a wrapper instead, and says which release.
-  expect_true(all(pl$target_release[pl$method != "sbs"] == "when on CRAN"))
-  expect_identical(pl$target_release[pl$method == "sbs"], "0.9.0")
-  expect_error(cpt_detect(x_step, method = "robust"), "planned but not wired")
-  expect_error(cpt_detect(x_step, method = "sbs"), "hdbinseg")
-  expect_error(cpt_detect(x_step, method = "sbs"), "planned for 0.9.0")
-  expect_error(cpt_detect(x_step, method = "focus"), "available from CRAN")
+  expect_true(all(pl$target_release == "when on CRAN"))
+  expect_error(cpt_detect(x_step, method = "changeforest"),
+               "planned but not wired")
+  expect_error(cpt_detect(x_step, method = "changeforest"),
+               "available from CRAN")
+  # A chart is not a detector, and the refusal says where it lives; nor is
+  # a loss.
+  expect_error(cpt_detect(x_step, method = "focus"), "cpt_monitor(\"focus\")",
+               fixed = TRUE, class = "ggchangepoint_unknown_method")
+  expect_error(cpt_detect(x_step, method = "robust"), "robust_k",
+               class = "ggchangepoint_unknown_method")
 })
 
 test_that("as_ggcpt enforces the same contract as a wrapper", {
@@ -129,7 +132,7 @@ test_that("registration refuses to shadow or mislabel", {
                "built-in method")
   expect_error(cpt_register_method("gfpop", function(x, ...) 1),
                "built-in method")
-  expect_error(cpt_register_method("focus", function(x, ...) 1),
+  expect_error(cpt_register_method("changeforest", function(x, ...) 1),
                "planned built-in")
   expect_error(cpt_register_method("bad", "not a function"),
                "must be a function")
@@ -189,7 +192,8 @@ test_that("engine bundles resolve to real packages", {
   # Every Suggests engine must be reachable through some bundle, or
   # cpt_install_engines() cannot install it.
   missing_from_bundles <- setdiff(
-    setdiff(engine_pkgs, c("changepoint", "changepoint.np", "ecp")),
+    setdiff(engine_pkgs, c("changepoint", "changepoint.np", "ecp",
+                           "ggchangepoint")),
     in_bundles
   )
   expect_equal(missing_from_bundles, character(0))

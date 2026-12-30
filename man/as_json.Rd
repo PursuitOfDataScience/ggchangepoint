@@ -26,8 +26,9 @@ without it the output is the answer alone, a few hundred bytes.}
 \item{assumptions}{Include \code{\link{cpt_assumptions}()}? Defaults to
 \code{TRUE}.}
 
-\item{digits}{Significant digits for numbers. Defaults to \code{NA}, the
-full precision needed for an exact round trip.}
+\item{digits}{Significant digits for numbers. Defaults to \code{NA},
+which writes each number with the digits it takes to read back the same
+number.}
 }
 \value{
 A single string of class \code{"json"}.
@@ -37,26 +38,38 @@ The whole result as JSON, under a documented and versioned schema, for
 software that consumes changepoint results rather than a person reading
 them.
 }
-\section{Schema 1.0.0}{
+\section{Schema 1.1.0}{
 
 One object with these fields. Every field is always present; one that
 does not apply is \code{null}, so a reader never has to test for a key.
+Version 1.1.0 added \code{engine_args}, \code{regression},
+\code{details}, \code{columns} and \code{data$index_number} to 1.0.0,
+whose fields are unchanged.
 \describe{
   \item{\code{schema}, \code{schema_version}}{\code{"ggchangepoint.ggcpt"}
-    and the version, \code{"1.0.0"}.}
+    and the version, \code{"1.1.0"}.}
   \item{\code{method}, \code{engine}, \code{engine_version},
     \code{ggchangepoint_version}, \code{r_version}, \code{created}}{what
     produced the result, and when (ISO 8601).}
   \item{\code{change_in}, \code{family}}{what was detected, and the
     distribution family if one was asked for.}
-  \item{\code{penalty}}{\code{{"type", "value"}}.}
+  \item{\code{penalty}}{\code{{"type", "value"}}, and \code{"target"} and
+    \code{"noise"} for a penalty from \code{\link{cpt_calibrate}()}.}
+  \item{\code{engine_args}}{\code{{"values", "per_observation",
+    "not_recovered"}}: the engine arguments the fit was made with, and
+    the names of those that hold one value per observation or have no
+    JSON form, which are not written. A value that is not a plain number,
+    string, flag or array of them is \code{{"type", "value", "names",
+    "dim"}}.}
   \item{\code{cp_convention}}{\code{"left"}: a changepoint is the last
     observation of its segment.}
   \item{\code{n}}{the series length.}
-  \item{\code{index}}{\code{{"class", "label", "tz"}} of the time
-    index, or \code{null}. Dates are written as ISO 8601 strings and
-    timestamps with their offset; \code{tz} is a timestamp index's time
-    zone (\code{null} otherwise).}
+  \item{\code{index}}{\code{{"class", "label", "tz", "attributes"}} of
+    the time index, or \code{null}. Dates are written as ISO 8601
+    strings and timestamps with their offset; \code{tz} is a timestamp
+    index's time zone (\code{null} otherwise). \code{attributes} is what
+    rebuilds a \code{yearmon}, \code{yearweek} or \code{difftime} index
+    from \code{data$index_number}.}
   \item{\code{changepoints}}{an array of objects, one per changepoint:
     \code{cp} (position) and \code{cp_value}, with \code{cp_index} when
     there is an index, and every engine-specific column
@@ -65,16 +78,26 @@ does not apply is \code{null}, so a reader never has to test for a key.
     \code{n}, \code{param_estimate}.}
   \item{\code{regions}, \code{coefficients}, \code{constraints}}{the
     optional slots, as arrays of objects (or an object), or \code{null}.}
+  \item{\code{columns}}{for each of those tables, the name and type of
+    its columns, so a table without rows keeps them.}
+  \item{\code{regression}}{for a fit with covariates: the formula as
+    text, the names of its response and terms, the design matrix and the
+    variables. Written with the data.}
+  \item{\code{details}}{what else the engine reported: the level of the
+    significance regions, thresholds used, the baseline anomalies are
+    measured from, the run time.}
   \item{\code{diagnostics}}{\code{residual_dependence} (Ljung-Box
     \code{p_value}, \code{lag}, \code{acf1}), \code{na_omitted} and
     \code{expected_false_positives} where recorded.}
   \item{\code{assumptions}}{the \code{cpt_assumptions()} rows, or
     \code{null}.}
   \item{\code{call}}{the call that made the result, as text.}
-  \item{\code{data}}{\code{{"index", "value", "fitted",
-    "coordinates"}} arrays, or \code{null}. \code{coordinates} is an
-    object with one array per coordinate of a multivariate result
-    (\code{null} for a single series), whose first is \code{value}.}
+  \item{\code{data}}{\code{{"index", "index_number", "value",
+    "fitted", "coordinates"}} arrays, or \code{null}.
+    \code{coordinates} is an object with one array per coordinate of a
+    multivariate result (\code{null} for a single series), whose first is
+    \code{value}. \code{index_number} is the number R stores for each
+    entry of the index, where the text alone would not give it back.}
 }
 }
 

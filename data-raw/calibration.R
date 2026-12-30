@@ -11,9 +11,11 @@
 #   MEASURE_CORES=16 Rscript data-raw/calibration.R
 # then `Rscript data-raw/build_measured_data.R`, which turns
 # data-raw/measurements/calibration.csv into the cpt_calibration data set.
-# CALIBRATION_REPS (default 2000) sets the replicates per cell; the
-# bootstrap cell uses half as many and the two monitor cells a fifth, each
-# replicate there being a long computation.
+# CALIBRATION_REPS (default 2000) sets the replicates per cell; cells whose
+# replicates are long computations use fewer. CALIBRATION_ONLY, a pattern,
+# runs only the cells whose guarantee matches it and leaves the other rows of
+# the CSV alone (every cell has its own seeds, so the rows are the same as in
+# a full run).
 suppressMessages(library(parallel))
 cores <- as.integer(Sys.getenv("MEASURE_CORES", "1"))
 reps <- as.integer(Sys.getenv("CALIBRATION_REPS", "2000"))
@@ -30,9 +32,9 @@ quiet <- function(expr) suppressWarnings(suppressMessages(expr))
 # changepoint lands within 20 of the truth, and the interval of the nearest
 # one is scored. `interval(x)` returns the changepoints with ci_lower and
 # ci_upper.
-coverage_cell <- function(interval) {
+coverage_cell <- function(interval, noise = stats::rnorm, shift = 1.5) {
   function(r) {
-    x <- c(stats::rnorm(100), stats::rnorm(100, 1.5))
+    x <- noise(200) + rep(c(0, shift), each = 100)
     ci <- tryCatch(quiet(interval(x, r)), error = function(e) NULL)
     if (is.null(ci) || !nrow(ci)) return(NA)
     j <- which.min(abs(ci$cp - 100))
@@ -135,7 +137,8 @@ cells <- list(
        })),
   list(guarantee = "cpt_test_null() size",
        call = "cpt_test_null(x)",
-       setting = "CUSUM, Kolmogorov limit, Gaussian noise, n = 200",
+       setting = paste("CUSUM on the long-run standard deviation, Gaussian",
+                       "noise, n = 200"),
        nominal = 0.05, kind = "size",
        fun = size_cell(function(r) cpt_test_null(stats::rnorm(200))$p_value)),
   list(guarantee = "cpt_test_null() size",
@@ -283,14 +286,228 @@ cells <- list(
        })
 )
 
+# ---- 0.9.0 --------------------------------------------------------------------
+# A penalty calibrated on a series without a change, and the same series
+# detected with it: the share in which a changepoint is reported.
+noise_of <- function(ar = NULL, df = NULL) {
+  shock <- if (is.null(df)) stats::rnorm else function(k) stats::rt(k, df)
+  if (is.null(ar)) return(shock)
+  function(k) as.numeric(stats::arima.sim(list(ar = ar), k, rand.gen =
+                                            function(m, ...) shock(m)))
+}
+calibrated_cell <- function(noise, n, text) {
+  list(guarantee = "cpt_calibrate() false-alarm rate",
+       call = "cpt_detect(x, penalty = cpt_calibrate(x))",
+       setting = paste0("pelt, target 0.05, B = 199, ", text, ", n = ",
+                        format(n, big.mark = ",")),
+       nominal = 0.05, kind = "size", reps = ceiling(reps / 5), chunk = 5L,
+       fun = function(r) {
+         x <- noise(n)
+         p <- quiet(cpt_calibrate(x, seed = r))
+         nrow(quiet(cpt_detect(x, penalty = p))$changepoints) > 0
+       })
+}
+cells <- c(cells, unlist(lapply(c(200, 1000), function(n) list(
+  calibrated_cell(noise_of(), n, "independent N(0, 1)"),
+  calibrated_cell(noise_of(df = 3), n, "independent t(3)"),
+  calibrated_cell(noise_of(ar = 0.4), n, "AR(1) noise at 0.4"),
+  calibrated_cell(noise_of(ar = 0.7), n, "AR(1) noise at 0.7")
+)), recursive = FALSE))
+
+# A lower bound on the number of changes: how often it is above the truth.
+count_cell <- function(draw, truth, text) {
+  list(guarantee = "cpt_count_bound() exceeds the truth",
+       call = "cpt_count_bound(x)",
+       setting = paste0("95% bound, ", text, ", n = 200"),
+       nominal = 0.05, kind = "size",
+       fun = function(r) quiet(cpt_count_bound(draw(), seed = r))$bound > truth)
+}
+cells <- c(cells, list(
+  count_cell(function() stats::rnorm(200), 0, "no change, N(0, 1)"),
+  count_cell(function() stats::rt(200, 2), 0, "no change, t(2)"),
+  count_cell(function() stats::rcauchy(200), 0, "no change, Cauchy"),
+  count_cell(function() stats::rpois(200, 2), 0,
+             "no change, Poisson(2) with ties"),
+  count_cell(function() stats::rnorm(200) + rep(c(0, 2, 0, 2), each = 50), 3,
+             "three changes of 2 sd, N(0, 1)")
+))
+
+# The chance that a stream in control has raised an alarm early. An average
+# run length says nothing about it: a chart can average 500 because it is
+# often silent for thousands and often wrong at once. The most a chart that
+# deserves its average may do is n / b by observation n (Ramdas 2026).
+early_cell <- function(make, by, call, text) {
+  list(guarantee = "cpt_monitor() false alarm by observation n",
+       call = call,
+       setting = paste0(text, ", in-control N(0, 1), n = ", by),
+       nominal = by / 500, kind = "early_alarm",
+       fun = function(r) {
+         mon <- quiet(cpt_update(quiet(make()), stats::rnorm(by)))
+         nrow(alarms(mon)) > 0
+       })
+}
+self_starting <- list(
+  list(method = "cusum", args = list(arl0 = 500), text = "arl0 = 500"),
+  list(method = "ewma", args = list(arl0 = 500), text = "arl0 = 500"),
+  list(method = "focus", args = list(arl0 = 500), text = "arl0 = 500"),
+  list(method = "edetector", args = list(alpha = 1 / 500),
+       text = "alpha = 1 / 500"))
+cells <- c(cells, unlist(lapply(self_starting, function(m) {
+  lapply(c(50, 200, 250), function(by) {
+    early_cell(function() {
+      do.call(cpt_monitor, c(list(m$method, self_start = TRUE), m$args))
+    }, by, sprintf("cpt_monitor(\"%s\", %s, self_start = TRUE)", m$method,
+                   m$text), "no baseline")
+  })
+}), recursive = FALSE), lapply(c(20, 100), function(size) {
+  early_cell(function() {
+    cpt_monitor("cusum", baseline = stats::rnorm(size), arl0 = 500)
+  }, 50, "cpt_monitor(\"cusum\", baseline = b, arl0 = 500)",
+  paste("a baseline of", size))
+}))
+
+# When did the change behind an alarm start? Coverage of the set, over the
+# streams whose first alarm came after the change.
+start_cell <- function(noise, text) {
+  list(guarantee = "cpt_confint() start of the change behind an alarm",
+       call = "cpt_confint(<cpt_monitor>)",
+       setting = paste0("CUSUM with a baseline of 100, a ",
+                        "shift of 1 sd after 150, ", text),
+       nominal = 0.95, kind = "coverage", reps = ceiling(reps / 2),
+       fun = function(r) {
+         mon <- quiet(cpt_monitor("cusum", baseline = noise(100),
+                                  arl0 = 500))
+         mon <- quiet(cpt_update(mon, noise(350) +
+                                   rep(c(0, 1), c(150, 200))))
+         a <- alarms(mon)$time
+         if (!length(a) || a[1] <= 150) return(NA)
+         ci <- quiet(cpt_confint(mon, alarm = 1))
+         isTRUE(ci$ci_lower <= 150 && 150 <= ci$ci_upper)
+       })
+}
+cells <- c(cells, list(
+  start_cell(stats::rnorm, "N(0, 1)"),
+  start_cell(function(n) stats::rt(n, 3) / sqrt(3), "t(3) at unit variance"),
+  start_cell(function(n) stats::rexp(n) - 1, "exponential, skewed")
+))
+
+# The scales of cpt_test_null() and cpt_test_at() off independent Gaussian
+# noise, which is where the scale of 0.8.0 failed.
+null_cell <- function(noise, call, text, fun, nominal = 0.05, n_rep = reps) {
+  list(guarantee = sub("[(].*", "() size", call), call = call,
+       setting = text, nominal = nominal, kind = "size", reps = n_rep,
+       fun = size_cell(function(r) fun(noise(), r)$p_value))
+}
+ar3 <- noise_of(ar = 0.3)
+ar6 <- noise_of(ar = 0.6)
+cells <- c(cells, list(
+  null_cell(function() stats::rt(200, 3), "cpt_test_null(x)",
+            "CUSUM on the long-run standard deviation, t(3) noise, n = 200",
+            function(x, r) cpt_test_null(x)),
+  null_cell(function() ar3(200), "cpt_test_null(x)",
+            paste("CUSUM on the long-run standard deviation, AR(1) noise at",
+                  "0.3, n = 200"),
+            function(x, r) cpt_test_null(x)),
+  null_cell(function() ar6(200), "cpt_test_null(x)",
+            paste("CUSUM on the long-run standard deviation, AR(1) noise at",
+                  "0.6, n = 200"),
+            function(x, r) cpt_test_null(x)),
+  null_cell(function() ar6(200), "cpt_test_null(x, variance = \"selfnorm\")",
+            "self-normalised CUSUM, AR(1) noise at 0.6, n = 200",
+            function(x, r) cpt_test_null(x, variance = "selfnorm")),
+  null_cell(function() ar6(200), "cpt_test_null(x, variance = \"segment\")",
+            paste("CUSUM on the independent-noise standard deviation, AR(1)",
+                  "noise at 0.6, n = 200, where it does not apply"),
+            function(x, r) cpt_test_null(x, variance = "segment")),
+  null_cell(function() ar6(100),
+            "cpt_test_at(x, when = 51, variance = \"longrun\")",
+            "long-run standard error, AR(1) noise at 0.6, n = 100",
+            function(x, r) cpt_test_at(x, when = 51, variance = "longrun"))
+))
+
+# A kernel cost calibrated by permutation is exact whatever the data are.
+kernel_cell <- function(draw, text, input = "x") {
+  list(guarantee = "cpt_detect() false-alarm rate, kernel",
+       call = sprintf("cpt_detect(%s, method = \"kernel\")", input),
+       setting = paste0("99 permutations, level 0.05, ", text, ", n = 100"),
+       nominal = 0.05, kind = "size",
+       fun = function(r) {
+         nrow(quiet(cpt_detect(draw(), method = "kernel",
+                               seed = r))$changepoints) > 0
+       })
+}
+letters_of <- function(n) {
+  t(stats::rmultinom(n, 40, rep(c(3, 2, 1), length.out = 26)))
+}
+cells <- c(cells, list(
+  kernel_cell(function() stats::rt(100, 2), "t(2) noise"),
+  kernel_cell(function() matrix(stats::rnorm(1000), 100),
+              "ten coordinates of N(0, 1)", "X"),
+  kernel_cell(function() stats::dist(letters_of(100)),
+              "distances between letter counts in strings of 40", "d"),
+
+  # Forty series, each with one change at a place of its own.
+  list(guarantee = "cpt_panel() event by coincidence",
+       call = "cpt_panel(X, pooling = \"none\")",
+       setting = paste("199 random shifts; 40 series of 200, each with a",
+                       "change of 3 sd at a random place of its own"),
+       nominal = 0.05, kind = "size", chunk = 5L,
+       fun = function(r) {
+         at <- sample(20:180, 40, replace = TRUE)
+         X <- vapply(at, function(a) {
+           stats::rnorm(200) + rep(c(0, 3), c(a, 200 - a))
+         }, numeric(200))
+         colnames(X) <- paste0("s", 1:40)
+         ev <- quiet(cpt_panel(X, pooling = "none", n_shift = 199,
+                               seed = r))$common
+         stopifnot("p_value" %in% names(ev))
+         any(ev$p_value <= 0.05)
+       }),
+
+  # The screen where the series are correlated in time.
+  list(guarantee = "cpt_screen() false discovery rate",
+       call = "cpt_screen(panel, test = \"cusum\")",
+       setting = paste("CUSUM on the long-run standard deviation,",
+                       "Benjamini-Hochberg; 100 series of 500 with AR(1)",
+                       "noise at 0.4, ten with a shift of 1 sd"),
+       nominal = 0.05, kind = "false_discovery_rate", reps = ceiling(reps / 5),
+       chunk = 5L,
+       fun = function(r) {
+         ar4 <- noise_of(ar = 0.4)
+         pn <- lapply(1:100, function(i) {
+           ar4(500) * sqrt(1 - 0.4^2) +
+             if (i <= 10) rep(c(0, 1), each = 250) else 0
+         })
+         names(pn) <- paste0("s", 1:100)
+         s <- quiet(cpt_screen(pn, test = "cusum"))
+         fl <- as.integer(sub("s", "", s$series[s$flagged]))
+         if (!length(fl)) 0 else mean(fl > 10)
+       }),
+
+  # A conformal set by rank, where the Gaussian score is long.
+  list(guarantee = "cpt_confint() location set",
+       call = paste0("cpt_confint(fit, method = \"conformal\", ",
+                     "score = \"rank\")"),
+       setting = paste("CONCH on a rank score, B = 199, located by Pettitt's",
+                       "test, t(2) noise, one change of 2, n = 200"),
+       nominal = 0.95, kind = "coverage", reps = ceiling(reps / 2),
+       fun = coverage_cell(function(x, r) {
+         at <- cpt_test_null(x, method = "pettitt")$location
+         cpt_confint(as_ggcpt(at, x), method = "conformal", score = "rank",
+                     B = 199, seed = r)
+       }, noise = function(n) stats::rt(n, 2), shift = 2))
+))
+
 # Each cell draws from its own stream (seed 10000 * cell + replicate), so
 # the rows are independent measurements, and the replicates are spread over
 # the workers in chunks: six cells take minutes per hundred replicates and
 # the rest seconds.
 t_start <- Sys.time()
-chunk <- 50L
-tasks <- do.call(rbind, lapply(seq_along(cells), function(i) {
+only <- Sys.getenv("CALIBRATION_ONLY", ".")
+chosen <- grep(only, vapply(cells, `[[`, "", "guarantee"))
+tasks <- do.call(rbind, lapply(chosen, function(i) {
   n_rep <- cells[[i]]$reps %||% reps
+  chunk <- cells[[i]]$chunk %||% 50L
   starts <- seq(1L, n_rep, by = chunk)
   data.frame(cell = i, from = starts, to = pmin(starts + chunk - 1L, n_rep))
 }))
@@ -301,15 +518,15 @@ values <- mclapply(seq_len(nrow(tasks)), function(k) {
     as.numeric(cl$fun(r))
   }, numeric(1))
 }, mc.cores = cores, mc.preschedule = FALSE)
-rows <- lapply(seq_along(cells), function(i) {
+rows <- lapply(chosen, function(i) {
   cl <- cells[[i]]
   v <- unlist(values[tasks$cell == i])
   ok <- v[is.finite(v)]
   realised <- if (length(ok)) mean(ok) else NA_real_
-  # Coverage and size are proportions; a run length and a false discovery
-  # proportion are averages of something else.
-  mcse <- if (length(ok) < 2) NA_real_ else if (cl$kind %in% c("coverage",
-                                                                "size")) {
+  # Coverage, size and early alarms are proportions; a run length and a false
+  # discovery proportion are averages of something else.
+  mcse <- if (length(ok) < 2) NA_real_ else if (cl$kind %in% c(
+    "coverage", "size", "early_alarm")) {
     sqrt(realised * (1 - realised) / length(ok))
   } else {
     stats::sd(ok) / sqrt(length(ok))
@@ -319,6 +536,14 @@ rows <- lapply(seq_along(cells), function(i) {
              mcse = mcse, reps = length(ok), attempted = length(v))
 })
 tab <- do.call(rbind, rows)
+if (length(chosen) < length(cells)) {
+  old <- utils::read.csv(file.path(out_dir, "calibration.csv"))
+  key <- function(d) paste(d$guarantee, d$call, d$setting)
+  tab <- rbind(old[!key(old) %in% key(tab), names(tab)], tab)
+  want <- vapply(cells, function(cl) paste(cl$guarantee, cl$call, cl$setting),
+                 "")
+  tab <- tab[order(match(key(tab), want)), ]
+}
 utils::write.csv(tab, file.path(out_dir, "calibration.csv"), row.names = FALSE)
 message("wrote ", nrow(tab), " calibration cells in ",
         format(round(difftime(Sys.time(), t_start, units = "mins"), 1)))

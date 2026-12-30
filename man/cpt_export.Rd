@@ -32,8 +32,12 @@ and change type to record on the rebuilt result. Defaults to
 }
 \value{
 \code{cpt_export()} returns \code{file}, invisibly.
-  \code{cpt_import()} returns a \code{ggcpt} object; the engine's own
-  \code{$fit} is not stored in either format, so it is \code{NULL}.
+  \code{cpt_import()} returns a \code{ggcpt} object. From JSON it has
+  everything the exported one had except the engine's own objects
+  (\code{$fit}, and \code{$pieces} of a fit with \code{fixed}
+  changepoints), which are not stored, and a formula that calls a
+  function of your own or names an object outside the data, which is not
+  read back; its design matrix is.
 }
 \description{
 \code{cpt_export()} writes a result where software in any language can

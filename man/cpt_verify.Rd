@@ -27,12 +27,17 @@ the same. Defaults to \code{0}: an exact match.}
 \value{
 A \code{ggcpt_verification} object: a list with \code{verified}
   (\code{TRUE} when every changepoint reproduces within
-  \code{tolerance}), \code{then} and \code{now} (the two sets of
+  \code{tolerance}; \code{NA} when they do not but the method draws
+  random numbers and was run without a \code{seed}, so that no re-run
+  could tell a changed engine from different draws), \code{then} and
+  \code{now} (the two sets of
   locations), \code{added} and \code{removed} (locations in one set with
   no partner in the other), \code{versions} (a tibble with
   \code{component}, \code{then}, \code{now} and \code{changed}),
-  \code{not_recovered} (call arguments that could not be replayed) and
-  \code{refit}, the new \code{ggcpt}. With a \code{print()} method.
+  \code{not_recovered} (call arguments that could not be replayed),
+  \code{unseeded} (does the method take a \code{seed} that the fit was
+  not given?) and \code{refit}, the new \code{ggcpt}. With a
+  \code{print()} method.
 }
 \description{
 A result records which version of its engine produced it (see
@@ -50,7 +55,8 @@ so. This is the check to run when re-opening an analysis, and before
 quoting an old result as current.
 
 
-The re-run uses the series stored on the result, its method, the change
+The re-run uses the series stored on the result (and the covariates of a
+regression), its method, the change
 type it can be asked for, its penalty and family, the missing-value
 handling and constraints it recorded (\code{na_action}, \code{fixed},
 \code{within}, \code{min_segment}, \code{min_effect}), and every engine

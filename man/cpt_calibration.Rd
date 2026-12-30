@@ -10,12 +10,16 @@ A tibble with one row per guarantee and setting:
   \item{guarantee}{what is promised, and by which function.}
   \item{call}{the call that was measured.}
   \item{setting}{the data and the options it was measured on.}
-  \item{kind}{\code{"coverage"}, \code{"size"} (for
+  \item{kind}{\code{"coverage"}, \code{"size"} (the share of series
+    without a change in which one is reported; for
     \code{\link{cpt_attribute}()}, the family-wise error over the
-    coordinates that did not change), \code{"run_length"} or
-    \code{"false_discovery_rate"}.}
-  \item{nominal}{the promised value: a confidence level, a test's level
-    or an average run length (for the e-detector, a lower bound).}
+    coordinates that did not change; for \code{\link{cpt_count_bound}()},
+    the share in which the bound is above the truth), \code{"run_length"},
+    \code{"early_alarm"} (the share of streams in control with an alarm by
+    observation \eqn{n}) or \code{"false_discovery_rate"}.}
+  \item{nominal}{the promised value: a confidence level, a test's level,
+    an average run length \eqn{b} (for the e-detector, a lower bound) or,
+    for an early alarm, the most allowed, \eqn{n / b}.}
   \item{realised}{the measured value.}
   \item{mcse}{its Monte Carlo standard error.}
   \item{reps}{replicates that counted (for coverage, those that detected
@@ -32,14 +36,21 @@ cpt_calibration
 The calibration suite: every guarantee the documentation states that a
 simulation can check, with the realised value and its Monte Carlo
 standard error. Location intervals and sets are scored for coverage
-(conditional on a changepoint landing within 20 positions of the truth),
-tests for their size at 5\% on data with no change (\code{cpt_panel()}'s
-support test on a series that did not change), monitors for their
-in-control run length, and the panel screen and \code{cpt_panel()}'s
-support calls for their false discovery rate. The row for
-\code{cpt_test()} at a location the
-data chose is there to show what \code{selection_adjusted = FALSE}
-means: its nominal 5\% is not what it delivers.
+(conditional on a changepoint landing within 20 positions of the truth,
+or, for the start of a change behind an alarm, on the alarm coming after
+it), tests and calibrated detectors for how often they report a change on
+data without one (\code{cpt_panel()}'s support test on a series that did
+not change), monitors for their in-control run length and for how often
+they have raised a false alarm early, and the panel screen and
+\code{cpt_panel()}'s support calls for their false discovery rate.
+}
+\details{
+Guarantees that claim to survive heavy tails or autocorrelation are
+measured there too. Three rows are there to show what goes wrong, not
+right: \code{cpt_test()} at a location the data chose
+(\code{selection_adjusted = FALSE}), \code{cpt_test_null()} with
+\code{variance = "segment"} on autocorrelated noise, and a CUSUM chart
+with a baseline of 20.
 }
 \examples{
 cpt_calibration[, c("call", "nominal", "realised", "mcse")]

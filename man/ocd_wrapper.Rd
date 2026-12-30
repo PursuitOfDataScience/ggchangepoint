@@ -94,11 +94,8 @@ second.
 \donttest{
 set.seed(2026)
 X <- rbind(matrix(rnorm(60 * 3), 60), matrix(rnorm(40 * 3, 3), 40))
-# `mc_reps = 2`, not the default 100 and not the 5 this example used to
-# pass: the calibration is linear in `mc_reps` and is nearly all of the
-# cost, so 5 measured 9.7 s here against CRAN's 5 s budget and 2
-# measures 3.8 s for the same answer. Neither is a calibration you
-# would trust (see the timing section above).
+# Two Monte Carlo runs keep the example short. Leave `mc_reps` at its
+# default for thresholds to rely on (see the timing section above).
 res <- ocd_wrapper(X, mc_reps = 2)
 res$changepoints
 }
@@ -135,6 +132,7 @@ Other changepoint engines:
 \code{\link{idetect_wrapper}()},
 \code{\link{inspect_wrapper}()},
 \code{\link{kcp_wrapper}()},
+\code{\link{kernel_wrapper}()},
 \code{\link{kwc_wrapper}()},
 \code{\link{mcp_wrapper}()},
 \code{\link{mosum_wrapper}()},
@@ -143,6 +141,7 @@ Other changepoint engines:
 \code{\link{npmojo_wrapper}()},
 \code{\link{nsp_wrapper}()},
 \code{\link{pilliat_wrapper}()},
+\code{\link{sbs_wrapper}()},
 \code{\link{segmented_wrapper}()},
 \code{\link{smuce_wrapper}()},
 \code{\link{sn_wrapper}()},
@@ -153,6 +152,7 @@ Other changepoint engines:
 \code{\link{var_wrapper}()},
 \code{\link{wbs2_wrapper}()},
 \code{\link{wbs_wrapper}()},
-\code{\link{wbsts_wrapper}()}
+\code{\link{wbsts_wrapper}()},
+\code{\link{wcm_wrapper}()}
 }
 \concept{changepoint engines}

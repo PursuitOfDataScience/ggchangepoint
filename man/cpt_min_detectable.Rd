@@ -30,7 +30,8 @@ cpt_min_detectable(
 \method{print}{ggcpt_min_detectable}(x, ...)
 }
 \arguments{
-\item{n}{Series length.}
+\item{n}{Series length. A vector is answered length by length, which is
+the question "how much longer would I have to measure?".}
 
 \item{sigma}{Noise standard deviation. Defaults to \code{1}.}
 
@@ -64,7 +65,7 @@ a flat line into one rising by \code{jump * sigma} over the series.}
 
 \item{location}{Changepoint position, as a fraction of \code{n} in
 \eqn{(0, 1)} or an integer position. Defaults to \code{0.5}. A vector
-runs one scenario per value.}
+is answered value by value, at every \code{n}.}
 
 \item{noise}{Noise model, passed to \code{\link{cpt_simulate}()}.}
 
@@ -87,9 +88,13 @@ simulation loop does not pin the loop's own stream.}
 }
 \value{
 A list with \code{jump} (the smallest change reaching
-  \code{power}), \code{achieved_power}, \code{mc_se}, and the
-  \code{trace} of evaluations, with \code{print()} and \code{tidy()}
-  (one row) methods.
+  \code{power}), \code{achieved_power}, \code{mc_se}, \code{n},
+  \code{location}, \code{note} (why there is no answer inside
+  \code{range}, or \code{NULL}) and the \code{trace} of evaluations. With
+  several values of \code{n} or \code{location} each of these has one
+  element per scenario, and \code{trace} says which scenario each
+  evaluation belongs to. With \code{print()} and \code{tidy()} (one row
+  per scenario) methods.
 }
 \description{
 Inverts \code{\link{cpt_power}()}: searches for the change size at which
@@ -98,9 +103,8 @@ power curve, and the number that belongs in a pre-registration.
 }
 \examples{
 \donttest{
-# n_sim = 10, max_iter = 3: the search is n_sim detector fits per
-# iteration, and n_sim = 30 with max_iter = 4 measured 5.4 s against
-# CRAN's 5 s example budget. Raise both for a usable answer.
+# The search makes n_sim fits per iteration. These settings keep the
+# example short; leave both at their defaults for a usable answer.
 cpt_min_detectable(n = 200, n_sim = 10, max_iter = 3, seed = 1)
 }
 }

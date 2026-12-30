@@ -17,7 +17,8 @@
 #'   \code{log(n)} and \code{10 * log(n)}.
 #' @param ... Additional arguments passed to the underlying
 #'   \code{changepoint::cpt.mean()}, \code{cpt.var()}, or
-#'   \code{cpt.meanvar()} call.
+#'   \code{cpt.meanvar()} call, and \code{na_action = "omit"} for a series
+#'   with missing values, as in \code{\link{cpt_detect}()}.
 #' @return A \code{ggcpt_path} object: a list with a \code{solutions} tibble
 #'   (one row per distinct segmentation: \code{penalty}, \code{n_cpts},
 #'   \code{cost}, and a \code{cpts} list-column), the \code{data}, and
@@ -49,7 +50,8 @@ cpt_crops <- function(x, change_in = c("mean", "var", "meanvar"),
   # raw "formal argument \"penalty\" matched by multiple actual arguments",
   # which names neither this function nor what to use instead. Same
   # treatment as the fifty wrappers get.
-  reject_managed_args(list(...), "crops", c(
+  dots <- list(...)
+  reject_managed_args(dots, "crops", c(
     penalty = paste("CROPS *is* the penalty regime this function runs; a",
                     "single penalty value is what `cpt_detect()` takes"),
     method = paste("the penalty path is computed by PELT; the other search",
@@ -68,19 +70,20 @@ cpt_crops <- function(x, change_in = c("mean", "var", "meanvar"),
       change_in <- scalar_chr(x$change_in)
     }
     x <- x$data$value
-    # A fit made with `na_action = "omit"` keeps its gaps: the sweep runs on
-    # the observed values, and its segmentations come back in the original
-    # positions. It used to stop at "`x` must be finite".
-    if (anyNA(x)) {
-      full_series <- x
-      obs_pos <- which(!is.na(x))
-      x <- x[obs_pos]
-    }
+    dots$na_action <- "omit"
   }
   change_in <- cpt_match_arg(change_in)
 
-  validate_data(x)
+  validate_for_detect(x, dots, c("error", "omit"))
+  dots$na_action <- NULL
   data_vec <- as_uni_vector(x, "crops")
+  # The sweep runs on the observed values of a series with gaps, and its
+  # segmentations come back in the original positions.
+  if (anyNA(data_vec)) {
+    full_series <- data_vec
+    obs_pos <- which(!is.na(data_vec))
+    data_vec <- data_vec[obs_pos]
+  }
   n <- length(data_vec)
 
   if (is.null(pen_min)) pen_min <- log(n)
@@ -100,8 +103,9 @@ cpt_crops <- function(x, change_in = c("mean", "var", "meanvar"),
 
   # The CROPS run prints progress; keep the console clean.
   utils::capture.output(
-    fit <- cpt_fun(data_vec, method = "PELT", penalty = "CROPS",
-                   pen.value = c(pen_min, pen_max), ...)
+    fit <- do.call(cpt_fun, c(list(data_vec, method = "PELT",
+                                   penalty = "CROPS",
+                                   pen.value = c(pen_min, pen_max)), dots))
   )
 
   pens <- as.numeric(changepoint::pen.value.full(fit))

@@ -227,6 +227,18 @@ as_ggcpt <- function(cp, x, fitted = NULL, method = "custom",
     if (!is.list(extra) || is.null(names(extra)) || any(!nzchar(names(extra)))) {
       cpt_abort("`extra` must be a named list.", class = "bad_argument")
     }
+    # These columns are the result itself, and one of the same name in
+    # `extra` replaced it: `extra = list(cp = ...)` moved the changepoints.
+    taken <- intersect(names(extra), c("cp", "cp_value", "cp_index",
+                                       "ci_lower", "ci_upper"))
+    if (length(taken)) {
+      cpt_abort("`extra` cannot name ", paste0("`", taken, "`",
+                                               collapse = ", "),
+                ": the result has ", if (length(taken) > 1L) "columns" else
+                  "a column", " of that name already. Use another name, or `ci` ",
+                "and `index` for the interval and the time stamps.",
+                class = "bad_argument")
+    }
     bad <- names(extra)[lengths(extra) != length(cp)]
     if (length(bad) > 0) {
       cpt_abort("Every element of `extra` must have one value per changepoint ",

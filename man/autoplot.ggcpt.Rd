@@ -19,7 +19,7 @@
   index = NULL,
   labels = NULL,
   type = c("series", "statistic", "path", "scale_space", "diagnostics", "counterfactual",
-    "attribution"),
+    "attribution", "distance", "heatmap"),
   ...
 )
 }
@@ -53,8 +53,9 @@ the significance regions of \code{\link{nsp_wrapper}()} (each band
 contains at least one changepoint at the stated global level; it is
 not a confidence interval around a point estimate) or the anomalies of
 \code{\link{capa_wrapper}()} (collective anomalies shaded, point
-anomalies ringed). Defaults to \code{TRUE} when the result carries
-regions, and is ignored otherwise.}
+anomalies ringed; for a multivariate result, on the coordinates they
+affect). Defaults to \code{TRUE} when the result carries regions, and
+is ignored otherwise.}
 
 \item{cptline_alpha}{Alpha for changepoint lines. Defaults to \code{1}.}
 
@@ -64,7 +65,9 @@ regions, and is ignored otherwise.}
 
 \item{cptline_linewidth}{Linewidth for changepoint lines. Defaults to \code{0.5}.}
 
-\item{show_points}{Logical. Whether to draw data points. Auto-off above 500 obs.}
+\item{show_points}{Logical. Whether to draw data points. Defaults to
+\code{TRUE} for a single series of up to 500 observations, and to
+\code{FALSE} for a longer or a multivariate one.}
 
 \item{show_line}{Logical. Whether to draw the line. Defaults to \code{TRUE}.}
 
@@ -81,7 +84,11 @@ labels becomes a picture rather than a table. Not drawn for a
 multivariate result, which warns instead.}
 
 \item{type}{Which view to draw. \code{"series"} (default) is the series
-with its changepoints; \code{"statistic"} and \code{"path"} delegate
+with its changepoints; \code{"heatmap"} is a multivariate result with
+one row per coordinate, each in its own noise standard deviations from
+its median, and is what a result of more than 24 coordinates draws
+unless \code{type = "series"} is asked for; \code{"statistic"} and
+\code{"path"} delegate
 to \code{\link{ggcpt_statistic}()} and
 \code{\link{ggcpt_solution_path}()}, which error with the list of
 supporting engines when this one does not expose the internals.
@@ -93,10 +100,17 @@ segment boundaries (structure left behind), their autocorrelation per
 segment (the independence most engines assume), a normal Q-Q plot per
 segment (the Gaussian cost) and the spread of each segment (a constant
 variance); \code{\link{cpt_gof}()} gives the same checks as numbers.
+For a multivariate result it draws one coordinate, the first unless
+\code{coordinate} names another.
 \code{"counterfactual"} draws the series against the segment before
-each change carried forward (\code{\link{cpt_counterfactual}()}), and
+each change carried forward (\code{\link{cpt_counterfactual}()}),
 \code{"attribution"} the coordinates certified to have changed at each
-changepoint of a multivariate result (\code{\link{cpt_attribute}()}).}
+changepoint of a multivariate result (\code{\link{cpt_attribute}()}),
+and \code{"distance"} the matrix of distances between observations with
+the segments outlined: the distances a \code{\link{kernel_wrapper}()}
+fit was given, and Euclidean ones for any other result. A segment that
+holds together is a pale square on the diagonal, and a pale rectangle
+off it joins two segments that are alike.}
 
 \item{...}{Unknown arguments are ignored with a warning, except when
 \code{type} is not \code{"series"}, in which case they are passed to
@@ -111,7 +125,8 @@ as a line (with optional points), changepoints are shown as vertical lines,
 and (optionally) fitted segment levels, the engine's fitted signal, and
 changepoint-location confidence intervals are overlaid. Multivariate
 results (from \code{ecp}, \code{inspect}, \code{geomcp}, ...) are drawn as
-faceted small-multiples with shared changepoint rules.
+faceted small-multiples with shared changepoint rules, or as a heatmap
+when there are more than 24 coordinates.
 }
 \examples{
 set.seed(2026)

@@ -421,19 +421,15 @@ hdcov_wrapper <- function(x, threshold = NULL, alpha = 0.05, n_perm = 20,
   cp <- cp[keep]; cusum <- cusum[keep]
   ord <- order(cp)
 
-  # Enforce the minimum spacing the engine does not, measured from the last
-  # changepoint KEPT. Comparing each one with its immediate predecessor
-  # over-enforced it: 10, 14, 18 at `delta = 5` kept only 10, although 18 is
-  # 8 from it, because 18 was compared with the 14 already dropped.
+  # Enforce the minimum spacing the engine does not. The strongest
+  # changepoint is kept first and the ones closer to it than `delta` go;
+  # scanning from the left instead kept whichever came first, so a weak
+  # candidate at 45 displaced the change at 50.
   cp_s <- cp[ord]; cu_s <- cusum[ord]
   if (length(cp_s) > 1) {
     keep2 <- rep(FALSE, length(cp_s))
-    last <- -Inf
-    for (i in seq_along(cp_s)) {
-      if (cp_s[i] - last >= delta) {
-        keep2[i] <- TRUE
-        last <- cp_s[i]
-      }
+    for (i in order(-ifelse(is.na(cu_s), -Inf, cu_s), cp_s)) {
+      keep2[i] <- all(abs(cp_s[keep2] - cp_s[i]) >= delta)
     }
     cp_s <- cp_s[keep2]; cu_s <- cu_s[keep2]
   }
@@ -494,7 +490,7 @@ hdcov_wrapper <- function(x, threshold = NULL, alpha = 0.05, n_perm = 20,
 #'   The changepoints are estimated from the networks themselves, not from
 #'   the summary.
 #' @references
-#' \insertRef{yu2021network}{ggchangepoint}
+#' \insertRef{wang2021network}{ggchangepoint}
 #' @export
 #' @examplesIf requireNamespace("changepoints", quietly = TRUE)
 #' set.seed(2026)
@@ -558,15 +554,22 @@ network_wrapper <- function(x, copy2 = NULL, n_intervals = 100,
   }
 
   if (is.null(copy2)) {
-    cpt_inform("No independent second observation supplied: splitting each ",
-               "edge at random to build one. See the \"When you have only one ",
-               "copy\" section of ?network_wrapper.")
-    # Binomial thinning is exact for binary and count networks: each edge is
-    # assigned to one copy with probability one half, and the two copies are
-    # independent given the total. For continuous weights there is no exact
-    # thinning, so fall back to halving with symmetric noise, which at least
-    # preserves the mean.
+    # Binomial thinning gives each unit of an edge to one copy or the other
+    # with probability one half. For Poisson counts the two copies are then
+    # exactly independent; for 0/1 edges they are not quite (both cannot
+    # hold the same edge). Continuous weights have no thinning, so they are
+    # halved with symmetric noise, which preserves the mean.
     is_count <- all(abs(X - round(X)) < 1e-8) && all(X >= 0)
+    cpt_inform("No independent second observation supplied, so one is made ",
+               "from `x`: ", if (is_count) {
+                 paste0("every edge count is split at random between two ",
+                        "copies (binomial thinning)")
+               } else {
+                 paste0("the edge weights are not counts, so each is halved ",
+                        "and noise is added to one half and taken from the ",
+                        "other")
+               }, ". See the \"When you have only one copy\" section of ",
+               "?network_wrapper.")
     if (is_count) {
       A <- matrix(stats::rbinom(length(X), size = as.integer(round(X)),
                                 prob = 0.5), nrow = n)

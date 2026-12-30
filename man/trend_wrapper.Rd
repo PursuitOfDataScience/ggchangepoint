@@ -4,7 +4,13 @@
 \alias{trend_wrapper}
 \title{Classical single-changepoint tests (Pettitt, Buishand, SNHT)}
 \usage{
-trend_wrapper(x, test = c("pettitt", "buishand", "snht"), alpha = 0.05, ...)
+trend_wrapper(
+  x,
+  test = c("pettitt", "buishand", "snht"),
+  alpha = 0.05,
+  seed = NULL,
+  ...
+)
 }
 \arguments{
 \item{x}{A numeric vector.}
@@ -14,6 +20,10 @@ trend_wrapper(x, test = c("pettitt", "buishand", "snht"), alpha = 0.05, ...)
 \item{alpha}{Significance level below which the changepoint is reported.
 Defaults to \code{0.05}. A test that does not reject returns an empty
 result rather than an unsupported location.}
+
+\item{seed}{Optional seed for the simulated p-values of
+\code{"buishand"} and \code{"snht"}. The seed is scoped to this call:
+\code{.Random.seed} is saved and restored.}
 
 \item{...}{Additional arguments passed to the \pkg{trend} function.}
 }
@@ -38,6 +48,13 @@ they measure it:
 Each reports a location \emph{and} a p-value, and, unlike most engines
 here, that p-value is valid, because the location was not chosen from a
 larger model search.
+}
+\details{
+The p-values of \code{"buishand"} and \code{"snht"} are simulated: the
+engine draws \code{m} null series (20,000 by default) at every call, so
+the last digits move from one call to the next. A borderline series can
+therefore cross \code{alpha}; set \code{seed} to pin the answer or raise
+\code{m} to steady it. \code{"pettitt"} uses a formula and does not move.
 }
 \examples{
 \dontshow{if (requireNamespace("trend", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
@@ -82,6 +99,7 @@ Other changepoint engines:
 \code{\link{idetect_wrapper}()},
 \code{\link{inspect_wrapper}()},
 \code{\link{kcp_wrapper}()},
+\code{\link{kernel_wrapper}()},
 \code{\link{kwc_wrapper}()},
 \code{\link{mcp_wrapper}()},
 \code{\link{mosum_wrapper}()},
@@ -91,6 +109,7 @@ Other changepoint engines:
 \code{\link{nsp_wrapper}()},
 \code{\link{ocd_wrapper}()},
 \code{\link{pilliat_wrapper}()},
+\code{\link{sbs_wrapper}()},
 \code{\link{segmented_wrapper}()},
 \code{\link{smuce_wrapper}()},
 \code{\link{sn_wrapper}()},
@@ -100,6 +119,7 @@ Other changepoint engines:
 \code{\link{var_wrapper}()},
 \code{\link{wbs2_wrapper}()},
 \code{\link{wbs_wrapper}()},
-\code{\link{wbsts_wrapper}()}
+\code{\link{wbsts_wrapper}()},
+\code{\link{wcm_wrapper}()}
 }
 \concept{changepoint engines}

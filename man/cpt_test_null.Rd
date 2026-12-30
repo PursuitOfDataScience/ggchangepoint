@@ -4,7 +4,12 @@
 \alias{cpt_test_null}
 \title{Test for a change anywhere in a series}
 \usage{
-cpt_test_null(x, method = c("cusum", "pettitt", "supF"), index = NULL)
+cpt_test_null(
+  x,
+  method = c("cusum", "pettitt", "supF"),
+  index = NULL,
+  variance = c("longrun", "segment", "selfnorm")
+)
 }
 \arguments{
 \item{x}{A numeric series, or a \code{ggcpt} fit (its series is used).}
@@ -14,8 +19,7 @@ cpt_test_null(x, method = c("cusum", "pettitt", "supF"), index = NULL)
   \item{\code{"cusum"}}{(the default) the CUSUM test for a change in
     mean: the largest standardised cumulative-sum deviation, referred to
     the Kolmogorov distribution of the supremum of a Brownian bridge.
-    The noise scale is estimated from first differences, which a change
-    barely affects.}
+    \code{variance} says how the noise is measured.}
   \item{\code{"pettitt"}}{Pettitt's rank test, distribution-free, for a
     shift in location (approximate p-value).}
   \item{\code{"supF"}}{Andrews' sup-F structural change test for a
@@ -23,23 +27,59 @@ cpt_test_null(x, method = c("cusum", "pettitt", "supF"), index = NULL)
 }}
 
 \item{index}{Optional time index for a bare series.}
+
+\item{variance}{The noise scale of the CUSUM test:
+\describe{
+  \item{\code{"longrun"}}{(the default) the long-run variance, which is
+    what the CUSUM of autocorrelated noise varies by. It is estimated
+    from an autoregression of up to order five, fitted to the residuals
+    around the series' own levels.}
+  \item{\code{"segment"}}{the variance around those levels, for
+    independent observations.}
+  \item{\code{"selfnorm"}}{no estimate at all: the statistic is divided
+    by the variability of the cumulative sums on either side of the
+    split (Shao and Zhang, 2010), from which the noise scale and its
+    dependence cancel.}
+}}
 }
 \value{
 A tibble with one row: \code{method}, \code{statistic},
   \code{p_value}, \code{location} (where the statistic peaks: the most
-  likely changepoint, reported for orientation only), \code{n} and
-  \code{selection_adjusted} (\code{TRUE}).
+  likely changepoint, reported for orientation only), \code{n},
+  \code{selection_adjusted} (\code{TRUE}), \code{variance} (\code{NA}
+  for the tests that take none) and \code{autocorrelation} (at lag one,
+  around the series' own levels), plus \code{location_index} when there
+  is a time index.
 }
 \description{
 A test of the global null hypothesis "the series has no changepoint",
 the question an empty detection raises. Nothing is located first, so
 nothing is selected, and the p-value means what it says.
 }
-\section{Assumptions}{
+\section{How well it holds its level}{
 
-All three assume independent observations. Under positive
-autocorrelation they reject too often, which is the same failure the
-detectors share; see \code{\link{cpt_assumptions}()}.
+How often each test rejected at a nominal 5\% in 2,000 series without a
+change:
+\itemize{
+  \item Independent observations, normal or with the heavy tails of a
+    \eqn{t} distribution on two or three degrees of freedom: between 2\%
+    and 6\% for every test, at every length from 30 to 600. A standard
+    deviation that doubles half way raises that to at most 8\%, and to
+    10\% for \code{"supF"}.
+  \item Autocorrelated observations, 200 of them with a lag-one
+    correlation of 0.6: 6\% for \code{variance = "longrun"} and 7\% for
+    \code{"selfnorm"}, against 68\% for \code{"segment"}, 58\% for
+    \code{"pettitt"} and 65\% for \code{"supF"}. Those three warn (class
+    \code{ggchangepoint_dependence}) when the series looks dependent.
+  \item Short series leave little to measure the dependence by: with 60
+    such observations \code{"longrun"} rejected 16\% and
+    \code{"selfnorm"} 13\%. Below about 100 correlated observations ask
+    for a smaller p-value than usual.
+}
+\code{"selfnorm"} sees only a change that lasts. A shift of three
+standard deviations over the middle third of the series was never found
+by it, at any length, where the other tests found it nearly always: the
+return raises the variability it divides by.
 }
 
 \examples{
@@ -51,6 +91,11 @@ cpt_test_null(shifted, method = "pettitt")
 cpt_test_null(shifted, method = "supF")
 \dontshow{\}) # examplesIf}
 }
+\references{
+\insertRef{shao2010testing}{ggchangepoint}
+
+\insertRef{andrews1993tests}{ggchangepoint}
+}
 \seealso{
 \code{\link{cpt_null_power}()} for what an empty answer could
   have detected, \code{\link{cpt_test_at}()} for a pre-specified date.
@@ -61,6 +106,7 @@ Other inference:
 \code{\link{cpt_attribute}()},
 \code{\link{cpt_attribute_event}()},
 \code{\link{cpt_confint_coverage}()},
+\code{\link{cpt_count_bound}()},
 \code{\link{cpt_effect}()},
 \code{\link{cpt_gof}()},
 \code{\link{cpt_k_weights}()},

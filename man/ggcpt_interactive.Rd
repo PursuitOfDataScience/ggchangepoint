@@ -44,7 +44,7 @@ ggcpt_interactive(res)
 }
 \seealso{
 Other plotting: 
-\code{\link{ggcpt_compare_table}()},
+\code{\link{ggcpt_compare}()},
 \code{\link{ggcpt_eval}()},
 \code{\link{ggcptplot}()},
 \code{\link{ggecpplot}()}

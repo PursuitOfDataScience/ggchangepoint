@@ -24,7 +24,8 @@
 #' @param model,data,engine,... Passed to \code{\link{cpt_segment_models}()}:
 #'   the model fitted to each segment (by default its level, its line for a
 #'   change in slope, or the formula of a formula fit), covariates it uses,
-#'   and the fitting function.
+#'   and the fitting function (by default the one the fit's \code{family}
+#'   calls for: a Poisson model for counts, and so on).
 #' @param level Level of the prediction interval around the counterfactual.
 #'   Defaults to \code{0.95}.
 #'
@@ -43,11 +44,13 @@
 #'   change it belongs to), \code{position}, \code{index} (the time index,
 #'   or the position when there is none), \code{observed},
 #'   \code{counterfactual}, \code{lower} and \code{upper} (the prediction
-#'   interval, \code{NA} when the model supplies none) and \code{effect}
-#'   (\code{observed - counterfactual}). \code{autoplot()} draws the series
-#'   with each counterfactual and its band; \code{glance()} gives one row
-#'   per change with the mean and cumulative effect; \code{print()} and
-#'   \code{tidy()} work as usual.
+#'   interval, as \code{\link{predict.ggcpt}()} gives it; \code{NA} where
+#'   there is none, as for a binary outcome) and \code{effect}
+#'   (\code{observed - counterfactual}, \code{NA} at a gap in the series).
+#'   \code{autoplot()} draws the series with each counterfactual and its
+#'   band; \code{glance()} gives one row per change with the number of
+#'   observations and their mean and cumulative effect (a gap adds nothing
+#'   to either); \code{print()} and \code{tidy()} work as usual.
 #' @seealso \code{\link{cpt_effect}()}, \code{\link{cpt_segment_models}()},
 #'   \code{\link{predict.ggcpt}()}.
 #' @export
@@ -60,7 +63,7 @@
 #' glance(cf)
 #' ggplot2::autoplot(cf)
 cpt_counterfactual <- function(fit, model = NULL, data = NULL,
-                               engine = stats::lm, level = 0.95, ...) {
+                               engine = NULL, level = 0.95, ...) {
   if (!is_ggcpt(fit)) {
     cpt_abort("`fit` must be a ggcpt object.", class = "bad_argument")
   }
@@ -80,7 +83,8 @@ cpt_counterfactual <- function(fit, model = NULL, data = NULL,
     after <- seq.int(seg$start[s + 1L], seg$end[s + 1L])
     m <- models$model[[s]]
     pred <- if (is.null(m)) NULL else
-      counterfactual_predict(m, frame[after, , drop = FALSE], level)
+      counterfactual_predict(m, frame[after, , drop = FALSE], level,
+                             fit$family)
     if (is.null(pred)) {
       failed <- c(failed, seg$end[s])
       next
@@ -107,9 +111,18 @@ cpt_counterfactual <- function(fit, model = NULL, data = NULL,
 }
 
 # Internal: predict a pre-change segment model over the rows after the
-# change, with a prediction interval where the model gives one.
+# change, with a prediction interval where the model gives one. A count was
+# carried forward by least squares, with an interval that went below zero.
 #' @noRd
-counterfactual_predict <- function(m, newdata, level) {
+counterfactual_predict <- function(m, newdata, level, family = NULL) {
+  if (inherits(m, "glm")) {
+    p <- tryCatch(predict_family(m, newdata, family, level, 0L),
+                  error = function(e) NULL)
+    if (is.null(p) || nrow(p) != nrow(newdata)) return(NULL)
+    none <- rep(NA_real_, nrow(p))
+    return(list(fit = p$.pred, lwr = p[[".lower"]] %||% none,
+                upr = p[[".upper"]] %||% none))
+  }
   pred <- tryCatch(suppressWarnings(stats::predict(
     m, newdata = newdata, interval = "prediction", level = level)),
     error = function(e) NULL)
@@ -165,15 +178,19 @@ tidy.ggcpt_counterfactual <- function(x, ...) {
 glance.ggcpt_counterfactual <- function(x, ...) {
   d <- tibble::as_tibble(x)
   cps <- unique(d$cp)
+  # Over the observations there are: one gap made both effects NA.
+  seen <- d[!is.na(d$effect), , drop = FALSE]
+  over <- function(f, none) vapply(cps, function(k) {
+    e <- seen$effect[seen$cp == k]
+    if (length(e)) f(e) else none
+  }, none)
   tibble::tibble(
     cp = cps,
-    n = vapply(cps, function(k) sum(d$cp == k), integer(1)),
-    mean_effect = vapply(cps, function(k) mean(d$effect[d$cp == k]),
-                         numeric(1)),
-    cumulative_effect = vapply(cps, function(k) sum(d$effect[d$cp == k]),
-                               numeric(1)),
+    n = over(length, 0L),
+    mean_effect = over(mean, NA_real_),
+    cumulative_effect = over(sum, NA_real_),
     share_outside = vapply(cps, function(k) {
-      r <- d[d$cp == k, , drop = FALSE]
+      r <- seen[seen$cp == k, , drop = FALSE]
       ok <- !is.na(r$lower) & !is.na(r$upper)
       if (!any(ok)) return(NA_real_)
       mean(r$observed[ok] < r$lower[ok] | r$observed[ok] > r$upper[ok])
@@ -188,7 +205,7 @@ autoplot.ggcpt_counterfactual <- function(object, ...) {
   series <- attr(object, "series")
   d <- tibble::as_tibble(object)
   p <- ggplot2::ggplot(series, ggplot2::aes(x = index, y = value)) +
-    ggplot2::geom_line(colour = "grey35")
+    ggplot2::geom_line(colour = "grey35", na.rm = TRUE)
   if (nrow(d)) {
     d$.change <- factor(d$cp)
     if (any(!is.na(d$lower))) {

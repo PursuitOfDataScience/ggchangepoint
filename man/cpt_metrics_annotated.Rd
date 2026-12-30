@@ -18,10 +18,8 @@ cpt_metrics_annotated(pred, annotations, n = NULL, margin = 5)
 }
 \value{
 A tibble with one row: \code{n}, \code{n_annotators},
-  \code{n_pred}, and the \strong{four} metrics this averages:
-  \code{precision}, \code{recall}, \code{f1} and \code{covering}.
-  Each is a plain unweighted mean of the per-annotator value from
-  \code{\link{cpt_metrics}()}, over all \code{n_annotators} of them.
+  \code{n_pred}, \code{precision}, \code{recall}, \code{f1} and
+  \code{covering}.
 
   \strong{This is a narrower table than \code{\link{cpt_metrics}()}
   returns}, so a call moved from one to the other loses columns:
@@ -41,19 +39,47 @@ A tibble with one row: \code{n}, \code{n_annotators},
   \code{\link{cpt_metrics}()} and combine them yourself if you want
   them, so the divisor is yours to choose.
 
-  \code{covering} and \code{f1} are the pair the Turing Change Point
-  Dataset benchmark reports, which is why they are the ones averaged
-  here; \code{precision} and \code{recall} come along as F1's parts.
+  \code{covering} and \code{f1} are the pair the benchmark reports;
+  \code{precision} and \code{recall} come along as F1's parts.
 }
 \description{
-Computes averaged covering and F1 scores against multiple annotation sets,
-as used in the Turing Change Point Dataset benchmark.
+The covering and F1 scores of the Turing Change Point Dataset benchmark
+(van den Burg and Williams 2020), for one prediction against several
+annotators, so a number computed here can be set beside the ones in that
+paper.
 }
+\section{How the scores are defined}{
+
+These are the definitions of the benchmark's own \code{metrics.py}, and
+they are not averages of \code{\link{cpt_metrics}()} over annotators:
+\itemize{
+  \item \strong{Precision} is the share of predictions matched by a
+    changepoint that \emph{any} annotator marked, so disagreeing with one
+    annotator while agreeing with another is not a false positive.
+  \item \strong{Recall} is computed for each annotator and averaged, so
+    finding what only one annotator marked is rewarded in proportion.
+  \item \strong{F1} is the harmonic mean of those two.
+  \item The start of the series, position 0, is added to the prediction
+    and to every annotator, which keeps all of it defined when somebody
+    marked nothing.
+  \item \strong{Covering} is the average over annotators of the covering
+    metric in \code{\link{cpt_metrics}()}.
+}
+Up to version 0.8.0 the first three were averages of the per-annotator
+scores, which is stricter wherever annotators disagree: a prediction
+that agrees with one of three annotators scored 0.33 where the benchmark
+gives 0.91.
+}
+
 \examples{
 # two annotators who disagree slightly about where the change is
 cpt_metrics_annotated(c(100, 200),
                       annotations = list(c(98, 200), c(100, 203)),
                       n = 300, margin = 5)
+}
+\references{
+van den Burg, G. J. J. and Williams, C. K. I. (2020). An evaluation of
+change point detection algorithms. arXiv:2003.06222.
 }
 \seealso{
 \code{\link{cpt_metrics}()} for the full single-truth table

@@ -343,6 +343,9 @@ mosum_wrapper <- function(x, G = NULL, multiscale = FALSE, seed = NULL, ...) {
 #' @param seed Optional seed for reproducibility. The seed is scoped to this
 #'   call: \code{.Random.seed} is saved and restored, so a seeded call
 #'   inside a simulation loop does not pin the loop's own stream.
+#' @param contrast What changes: \code{"mean"} (the default) for a piecewise
+#'   constant level, \code{"slope"} for a continuous, piecewise linear one,
+#'   where a changepoint is the observation at the kink.
 #' @param ... Additional arguments passed to \code{IDetect::ID()}.
 #' @return A \code{ggcpt} object. When the engine finds no changepoints
 #'   (including when it signals "No change-points found"), an empty result
@@ -368,9 +371,11 @@ mosum_wrapper <- function(x, G = NULL, multiscale = FALSE, seed = NULL, ...) {
 #' idetect_wrapper(c(rnorm(60), rnorm(60, 4)))$changepoints
 #' # a flat series has no changepoint; see "Constant input" above
 #' nrow(idetect_wrapper(rep(3, 100))$changepoints)
-idetect_wrapper <- function(x, seed = NULL, ...) {
+idetect_wrapper <- function(x, seed = NULL, contrast = c("mean", "slope"),
+                            ...) {
 
   need_pkg("IDetect")
+  contrast <- cpt_match_arg(contrast)
   validate_data(x)
   data_vec <- as_uni_vector(x, "idetect")
 
@@ -378,7 +383,7 @@ idetect_wrapper <- function(x, seed = NULL, ...) {
   # changepoints instead of reporting none.
   if (is_constant(data_vec)) {
     return(ggcpt_build(data_vec, integer(0), method = "idetect",
-                       change_in = "mean",
+                       change_in = contrast,
                        penalty = list(type = "threshold", value = NA_real_),
                        call = match.call()))
   }
@@ -389,7 +394,7 @@ idetect_wrapper <- function(x, seed = NULL, ...) {
   # no changepoints; normalise that to the empty-ggcpt contract every other
   # wrapper follows.
   fit <- tryCatch(
-    IDetect::ID(data_vec, ...),
+    IDetect::ID(data_vec, contrast = contrast, ...),
     error = function(e) {
       msg <- conditionMessage(e)
       # No changepoints, or the engine choking on a short valid series, are
@@ -410,7 +415,7 @@ idetect_wrapper <- function(x, seed = NULL, ...) {
   ggcpt_build(
     data_vec, cp_indices,
     method = "idetect",
-    change_in = "mean",
+    change_in = contrast,
     penalty = list(type = "threshold", value = NA_real_),
     fit = fit,
     call = match.call()

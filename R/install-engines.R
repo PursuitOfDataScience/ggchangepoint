@@ -20,11 +20,14 @@
 #'     \item{\code{"core"}}{the engines the common methods need: \pkg{fpop},
 #'       \pkg{wbs}, \pkg{breakfast}, \pkg{not}, \pkg{mosum}, \pkg{IDetect},
 #'       \pkg{stepR}, \pkg{gfpop}.}
-#'     \item{\code{"bayesian"}}{\pkg{bcp}, \pkg{ocp}, \pkg{Rbeast}.}
+#'     \item{\code{"bayesian"}}{\pkg{bcp}, \pkg{ocp}, \pkg{Rbeast},
+#'       \pkg{mcp} (which needs the JAGS library).}
 #'     \item{\code{"nonparametric"}}{\pkg{cpm}, \pkg{kcpRS},
 #'       \pkg{CptNonPar}, \pkg{SNSeg}.}
 #'     \item{\code{"highdim"}}{\pkg{InspectChangepoint}, \pkg{ocd},
-#'       \pkg{changepoint.geo}, \pkg{HDCD}, \pkg{changepoints}.}
+#'       \pkg{changepoint.geo}, \pkg{HDCD}, \pkg{changepoints},
+#'       \pkg{hdbinseg} (which needs R 4.5 or later, and is skipped on an
+#'       older one).}
 #'     \item{\code{"functional"}}{\pkg{fChange}, \pkg{KWCChangepoint},
 #'       \pkg{fabisearch}.}
 #'     \item{\code{"regression"}}{\pkg{strucchange}, \pkg{segmented},
@@ -66,10 +69,20 @@ cpt_install_engines <- function(bundle = "core", dry_run = FALSE, ...) {
                                   logical(1))
 
   todo <- want$package[!want$installed_before]
+  too_old <- todo[vapply(todo, function(p) {
+    !is.null(engine_needs_r(p)) && getRversion() < engine_needs_r(p)
+  }, logical(1))]
+  if (length(too_old)) {
+    cpt_inform("Skipping ", paste(vapply(too_old, function(p) {
+      paste0(p, " (needs R ", engine_needs_r(p), ")")
+    }, character(1)), collapse = ", "), ": this is R ",
+    as.character(getRversion()), ".")
+    todo <- setdiff(todo, too_old)
+  }
   if (length(todo) == 0) {
-    cpt_inform("Every package in ", paste(bundle, collapse = ", "),
-               " is already installed.")
-    want$installed_after <- TRUE
+    cpt_inform("Every ", if (length(too_old)) "other ", "package in ",
+               paste(bundle, collapse = ", "), " is already installed.")
+    want$installed_after <- want$installed_before
     return(invisible(want))
   }
   if (isTRUE(dry_run)) {
@@ -91,7 +104,7 @@ cpt_install_engines <- function(bundle = "core", dry_run = FALSE, ...) {
   }
   want$installed_after <- vapply(want$package, engine_installed,
                                  logical(1))
-  failed <- want$package[!want$installed_after]
+  failed <- setdiff(want$package[!want$installed_after], too_old)
   if (length(failed) > 0) {
     cpt_warn("These packages are still not installed: ",
              paste(failed, collapse = ", "), ". Some need system libraries ",
@@ -122,7 +135,7 @@ engine_bundles <- function() {
     bayesian = eng(c("bcp", "bocpd", "beast", "mcp")),
     nonparametric = eng(c("cpm", "kcp", "npmojo", "sn")),
     highdim = eng(c("inspect", "ocd", "geomcp", "esac", "pilliat", "hdcov",
-                    "network", "var")),
+                    "network", "var", "sbs")),
     functional = eng(c("fmean", "fcov", "kwc", "fabisearch")),
     regression = eng(c("strucchange", "segmented", "envcpt", "decafs",
                        "cpop", "fastcpd", "ga")),

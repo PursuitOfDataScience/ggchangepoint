@@ -31,10 +31,11 @@
 #' With \code{change_in = "mean"} the upstream Normal cost assumes a noise
 #' standard deviation of 1 and the penalty is compared against the raw
 #' residual sum of squares, so a series with wider noise is under-penalised
-#' and over-segmented: about 39 changepoints instead of 1 at
-#' \eqn{\sigma = 3} on 200 observations (mean over 20 draws). Standardise the series first, or use
-#' \code{change_in = "mean_var"}, which estimates a variance per segment and
-#' is unaffected. See the scale-sensitivity section of
+#' and over-segmented: about 26 changepoints instead of 1 at
+#' \eqn{\sigma = 3} on 200 observations with one shift of five noise
+#' standard deviations (mean over 200 draws). Standardise the series first,
+#' or use \code{change_in = "mean_var"}, which estimates a variance per
+#' segment and is unaffected (1.04). See the scale-sensitivity section of
 #' \code{\link{cpt_detect}}.
 #'
 #' @return A tibble including which point(s) is/are the changepoint along with
@@ -120,11 +121,16 @@ cpt_wrapper <- function(data,
   # SegNeigh; fall back to SIC unless the caller supplied a penalty.
   args <- list(data, method = cp_method, ...)
 
-  # A learned penalty (see cpt_learn_penalty()) is a model, not a number;
-  # resolve it against this series before anything else looks at it.
-  if (inherits(args$penalty, "ggcpt_penalty_model")) {
-    args$penalty <- resolve_penalty_model(args$penalty, data)
-  }
+  # A learned or calibrated penalty (see cpt_learn_penalty() and
+  # cpt_calibrate()) is an object, not a number; resolve it against this
+  # series before anything else looks at it.
+  args$penalty <- resolve_penalty_model(
+    args$penalty, data,
+    if (is_np) "np" else tolower(cp_method),
+    switch(change_in, mean_var = "meanvar", np = , cpt_np = "distribution",
+           change_in))
+
+  args$penalty <- check_penalty_name(args$penalty)
 
   # A numeric penalty is not a valid changepoint-package penalty name; the
   # engine requires penalty = "Manual" together with pen.value = <number>.
@@ -175,16 +181,42 @@ cpt_wrapper <- function(data,
     args$minseglen <- 2L
   }
 
-  fit <- do.call(cpt_fun, args)
+  # The engine says "SegNeigh is computationally slow, use PELT instead" on
+  # every call. The help page says it once.
+  fit <- withCallingHandlers(do.call(cpt_fun, args), warning = function(w) {
+    if (cp_method == "SegNeigh" &&
+        grepl("computationally slow", conditionMessage(w), fixed = TRUE)) {
+      invokeRestart("muffleWarning")
+    }
+  })
   cp <- changepoint::cpts(fit)
 
-  out <- tibble::tibble(cp = cp, cp_value = data[cp])
+  out <- bare_tibble(cp = cp, cp_value = data[cp])
   # Carry the upstream `cpt` object along so cpt_detect() can store it on the
   # ggcpt result's `$fit`, the way every other engine's wrapper does. It rides
   # as an attribute rather than a column so this function's documented return
   # value -- a two-column tibble -- is unchanged.
   attr(out, "ggcpt_fit") <- fit
   out
+}
+
+# The penalty names the changepoint package takes, checked before the engine
+# sees them. It answers any other name with "Unknown Penalty", an error of its
+# own that cpt_benchmark() then recorded as a finding about the engine. It
+# does take "CROPS", and returns the segmentations at every penalty in a
+# range; that object was read as a fit with no changepoints.
+check_penalty_name <- function(penalty) {
+  if (!is.character(penalty)) return(penalty)
+  if (length(penalty) == 1L && identical(toupper(penalty), "CROPS")) {
+    cpt_abort("`penalty = \"CROPS\"` asks for the segmentations at every ",
+              "penalty in a range, which are many results and not one. ",
+              "cpt_crops(x) returns and plots them, and cpt_select(x, ",
+              "criterion = \"crops_elbow\") picks one.",
+              class = "bad_argument", data = list(requested = penalty))
+  }
+  cpt_match_arg(penalty, c("MBIC", "BIC", "SIC", "AIC", "Hannan-Quinn",
+                           "None", "Asymptotic", "Manual", "BIC0", "SIC0",
+                           "AIC0", "Hannan-Quinn0"), name = "penalty")
 }
 
 

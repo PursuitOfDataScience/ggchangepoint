@@ -27,13 +27,17 @@ cpt_annotate_events(
 \item{events}{A data frame of events with a location column and a label
 column. The location may be on the position scale or, when the result
 carries a time index, on the index scale (dates, say); which one is
-detected automatically from the column's type and reported. An event
-whose location cannot be placed on the series (a missing value, text
-that is not a number, or a date string against a \code{Date} index)
-is left out of all three outcomes, with a warning that names it.}
+detected automatically from the column's type. A \code{Date} column is
+accepted for a \code{POSIXct} index and the other way round (a date is
+the start of that day in the index's time zone); dates for a result
+without a time index are an error. An event whose location cannot be
+read at all (a missing value, text that is not a number, or a date
+string against a \code{Date} index) is left out of every outcome, with
+a warning that names it.}
 
 \item{location}{Name of the location column. Defaults to the first column
-whose type matches the result's index (or the first numeric column).}
+whose type matches the result's index, else the first date or time
+column, else the first numeric one.}
 
 \item{label}{Name of the label column. Defaults to the first character or
 factor column.}
@@ -58,22 +62,28 @@ A \code{ggcpt_events} object: a list with
       (\code{cp}).}
     \item{\code{undetected}}{events with no changepoint
       (\code{event}, \code{event_value}, \code{event_position}).}
+    \item{\code{outside}}{events before the first observation, or a full
+      step or more after the last, in the same columns with
+      \code{event_position} \code{NA}. They are neither detected nor
+      missed: the series has nothing to say about them.}
   }
   \code{matched} and \code{unexplained} carry \code{cp_index}, the
   changepoint on the original scale, when (and only when) the result
   carries a time index, so \code{"cp_index" \%in\% names(x)} is the
   test for it.
 
-  \code{tidy()} flattens those three slots into \strong{one} table with
-  a \code{status} column, and the row count is therefore the number of
-  changepoints \emph{plus} the number of events, not either one alone.
-  The three values are
+  \code{tidy()} flattens those slots into \strong{one} table with
+  a \code{status} column and one row per pair, unexplained changepoint
+  and unmatched event. The values are
   \code{"matched"} (a pair: both \code{cp} and \code{event} filled,
   with \code{distance}), \code{"unexplained_changepoint"} (a
   changepoint with no event: \code{cp} filled, \code{event} and
-  \code{distance} \code{NA}) and \code{"undetected_event"} (an event
+  \code{distance} \code{NA}), \code{"undetected_event"} (an event
   with no changepoint: \code{event} and \code{position} filled,
-  \code{cp} and \code{distance} \code{NA}).
+  \code{cp} and \code{distance} \code{NA}) and
+  \code{"event_outside_series"} (\code{position} \code{NA} as well).
+  The event's own location is in \code{event_value}, and
+  \code{cp_index} is there whenever the result has an index.
 
   \strong{Filter on \code{status}, not on \code{is.na(cp)}.} An
   \code{"unexplained_changepoint"} row has a non-missing \code{cp}, so
@@ -84,12 +94,14 @@ A \code{ggcpt_events} object: a list with
   With \code{print()}, \code{tidy()} and \code{autoplot()}.
 }
 \description{
-Joins a table of real-world events to a detection result and reports all
-three outcomes: changepoints an event explains, changepoints no event
-explains, and events no changepoint found. Matching reuses the same
-tolerance rule as \code{\link{cpt_metrics}()} and
-\code{\link{cpt_consensus}()}, so the package has one notion of "close
-enough" throughout.
+Joins a table of real-world events to a detection result and reports
+every outcome: changepoints an event explains, changepoints no event
+explains, events no changepoint found, and events that lie outside the
+series. Matching reuses the same rule as \code{\link{cpt_metrics}()}: one
+event to one changepoint, as many pairs within \code{tolerance} as
+possible, and of those the closest. When two events are equally close,
+the one just after the changepoint is taken, because \code{cp} is the
+last observation \emph{before} the change.
 }
 \examples{
 set.seed(2026)

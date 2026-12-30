@@ -288,9 +288,12 @@ test_that("the exact grouping beats or ties the greedy one, and both run", {
   st2 <- lapply(st, function(s) list(n = s$n, mean = c(s$mean, 0),
                                      ss = c(s$ss, 0)))
   gr <- ggchangepoint:::regime_groupings(st2, "mean", 7)
-  for (k in 1:7) expect_lte(dp[[k]]$cost, gr[[k]]$cost + 1e-8)
-  expect_equal(dp[[1]]$cost, gr[[1]]$cost)
-  expect_equal(dp[[7]]$cost, gr[[7]]$cost)
+  # A change in the mean is scored by N log(RSS / N) over all n * d values;
+  # the residual sums of squares are what the two routes share.
+  rss <- function(g, d) 210 * d * exp(g$cost / (210 * d))
+  for (k in 1:7) expect_lte(rss(dp[[k]], 1), rss(gr[[k]], 2) + 1e-8)
+  expect_equal(rss(dp[[1]], 1), rss(gr[[1]], 2))
+  expect_equal(rss(dp[[7]], 1), rss(gr[[7]], 2))
 })
 
 test_that("cpt_regimes() groups by variance, by both, and across coordinates", {

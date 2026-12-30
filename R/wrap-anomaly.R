@@ -40,6 +40,13 @@
 #' @param max_seg_len Longest collective anomaly. Defaults to \code{Inf}.
 #' @param max_lag For a multivariate series, how far an anomaly's start and
 #'   end may differ between coordinates. Defaults to \code{0}.
+#' @param min_gap Shortest stretch of baseline between two anomalies, or at
+#'   either end of the series. The engine has no such limit, and on a series
+#'   whose level shifts it often leaves a few observations of
+#'   \dQuote{baseline}. A shorter stretch is joined to the anomaly next to
+#'   it; two anomalies that meet become one unless their levels differ.
+#'   Defaults to \code{1} (no limit). \code{\link{cpt_detect}(min_segment =)}
+#'   sets this and \code{min_seg_len}.
 #' @param standardise Centre and scale each coordinate by its median and
 #'   median absolute deviation before the search. Defaults to \code{TRUE}.
 #'   CAPA assumes a baseline of mean 0 and variance 1, so leave this on
@@ -92,7 +99,7 @@
 capa_wrapper <- function(x, change_in = c("mean", "meanvar"), robust = FALSE,
                          beta = NULL, beta_tilde = NULL, min_seg_len = 10,
                          max_seg_len = Inf, max_lag = 0, standardise = TRUE,
-                         ...) {
+                         min_gap = 1, ...) {
   need_pkg("anomaly")
   change_in <- cpt_match_arg(change_in)
   validate_flag(robust, "robust")
@@ -106,7 +113,7 @@ capa_wrapper <- function(x, change_in = c("mean", "meanvar"), robust = FALSE,
               } else {
                 paste(length(dots), "unnamed argument(s)")
               }, ". Its tuning arguments are `beta`, `beta_tilde`, ",
-              "`min_seg_len`, `max_seg_len` and `max_lag`.",
+              "`min_seg_len`, `max_seg_len`, `max_lag` and `min_gap`.",
               class = "bad_argument")
   }
   validate_scalar(min_seg_len, "min_seg_len", min = 2)
@@ -114,6 +121,7 @@ capa_wrapper <- function(x, change_in = c("mean", "meanvar"), robust = FALSE,
     validate_scalar(max_seg_len, "max_seg_len", min = min_seg_len)
   }
   validate_scalar(max_lag, "max_lag", min = 0)
+  validate_scalar(min_gap, "min_gap", min = 1)
   if (!is.null(beta_tilde)) validate_scalar(beta_tilde, "beta_tilde", min = 0)
   validate_data(x)
   X <- if (is.matrix(x) || is.data.frame(x)) as_mv_matrix(x) else
@@ -167,6 +175,19 @@ capa_wrapper <- function(x, change_in = c("mean", "meanvar"), robust = FALSE,
 
   coll <- as.data.frame(anomaly::collective_anomalies(fit))
   pts <- as.data.frame(anomaly::point_anomalies(fit))
+  n_short <- 0L
+  if (min_gap > 1 && nrow(coll)) {
+    closed <- capa_close_gaps(coll, Z, min_gap, change_in)
+    n_short <- closed$n_short
+    coll <- closed$coll
+    # An outlier inside a stretch that is now anomalous is part of it.
+    if (n_short > 0L && nrow(pts) && nrow(coll)) {
+      inside <- vapply(as.integer(pts$location), function(l) {
+        any(l >= coll$start & l <= coll$end)
+      }, logical(1))
+      pts <- pts[!inside, , drop = FALSE]
+    }
+  }
   regions <- capa_regions(coll, pts, colnames(X))
   coll_reg <- regions[regions$type == "collective", , drop = FALSE]
   cps <- sort(unique(c(coll_reg$start - 1L, coll_reg$end)))
@@ -183,7 +204,81 @@ capa_wrapper <- function(x, change_in = c("mean", "meanvar"), robust = FALSE,
   res$region_kind <- "anomaly"
   res$baseline <- list(centre = centre, scale = scale,
                        standardised = standardise)
+  if (n_short > 0L) res$baseline$short_stretches_joined <- n_short
   res
+}
+
+# Internal: a stretch of baseline shorter than `min_gap` is no regime of its
+# own. At either end of the series the anomaly next to it takes it over.
+# Between two anomalies, the two meet where the data fit best if their levels
+# differ by the MBIC's measure, and become one if they do not. Returns the
+# engine's table with the new windows, and how many stretches were joined.
+#' @noRd
+capa_close_gaps <- function(coll, Z, min_gap, change_in) {
+  n <- nrow(Z)
+  key <- paste(coll$start, coll$end)
+  an <- lapply(split(seq_len(nrow(coll)), factor(key, unique(key))),
+               function(i) {
+    list(start = as.integer(coll$start[i[1]]),
+         end = as.integer(coll$end[i[1]]),
+         variate = sort(unique(as.integer(coll$variate[i]))))
+  })
+  an <- unname(an[order(vapply(an, `[[`, integer(1), "start"))])
+  sds <- apply(Z, 2L, noise_sd)
+  sds[!is.finite(sds) | sds <= 0] <- 1
+  W <- sweep(Z, 2L, sds, "/")
+  cost <- function(i, j, v) {
+    z <- W[i:j, v, drop = FALSE]
+    rss <- colSums(sweep(z, 2L, colMeans(z))^2)
+    if (change_in == "mean") sum(rss) else
+      nrow(z) * sum(log(pmax(rss / nrow(z), 1e-8)))
+  }
+  per_change <- if (change_in == "mean") 1 else 2
+  n_short <- 0L
+  out <- an[1]
+  if (out[[1]]$start > 1L && out[[1]]$start - 1L < min_gap) {
+    out[[1]]$start <- 1L
+    n_short <- n_short + 1L
+  }
+  for (a in an[-1]) {
+    k <- length(out)
+    last <- out[[k]]
+    gap <- a$start - last$end - 1L
+    if (gap <= 0L || gap >= min_gap) {
+      out[[k + 1L]] <- a
+      next
+    }
+    n_short <- n_short + 1L
+    v <- union(last$variate, a$variate)
+    at <- last$end:(a$start - 1L)
+    split_at <- vapply(at, function(t) {
+      cost(last$start, t, v) + cost(t + 1L, a$end, v)
+    }, numeric(1))
+    gain <- cost(last$start, a$end, v) - min(split_at)
+    if (gain > (per_change * length(v) + 2) * log(n)) {
+      out[[k]]$end <- at[which.min(split_at)]
+      a$start <- out[[k]]$end + 1L
+      out[[k + 1L]] <- a
+    } else {
+      out[[k]] <- list(start = last$start, end = a$end, variate = v)
+    }
+  }
+  k <- length(out)
+  if (out[[k]]$end < n && n - out[[k]]$end < min_gap) {
+    out[[k]]$end <- n
+    n_short <- n_short + 1L
+  }
+  if (n_short == 0L) return(list(coll = coll, n_short = 0L))
+  # One window over the whole series has no baseline left to depart from.
+  if (length(out) == 1L && out[[1]]$start == 1L && out[[1]]$end == n) {
+    return(list(coll = coll[0L, , drop = FALSE], n_short = n_short))
+  }
+  rows <- lapply(out, function(a) {
+    z <- Z[a$start:a$end, a$variate, drop = FALSE]
+    data.frame(start = a$start, end = a$end, variate = a$variate,
+               mean.change = colMeans(z)^2)
+  })
+  list(coll = do.call(rbind, rows), n_short = n_short)
 }
 
 # Internal: CAPA's two accessor tables as one regions tibble. A collective

@@ -39,7 +39,7 @@ family_levels <- function() {
 #' @noRd
 distribution_free_methods <- function() {
   c("np", "ecp", "kcp", "npmojo", "kwc", "pettitt", "taylor", "sn",
-    "fmean", "fcov", "network", "fabisearch")
+    "fmean", "fcov", "network", "fabisearch", "kernel")
 }
 
 # Internal: what a family requires of the data, checked before the engine
@@ -154,7 +154,11 @@ family_rows_explicit <- function() {
            "segmented::segmented(glm(formula, family = binomial))",
            list(family = "binomial")),
     tr_row("strucchange", "regression", "gaussian",
-           "strucchange::breakpoints(formula)", list())
+           "strucchange::breakpoints(formula)", list()),
+    tr_row("gfpop", "mean", "poisson",
+           "gfpop::gfpop(type = \"poisson\")", list(family = "poisson")),
+    tr_row("gfpop", "mean", "exponential",
+           "gfpop::gfpop(type = \"exp\")", list(family = "exponential"))
   ))
   do.call(rbind, rows)
 }
@@ -193,6 +197,13 @@ default_route_text <- function(method, change_in, engine, wrapper) {
 # rows say what `family = NULL` runs.
 #' @noRd
 family_translation <- function() {
+  cached("family_translation", build_family_translation())
+}
+
+# Internal: the table itself: 0.2 seconds of row building, once per session
+# instead of once per fit with a `family`.
+#' @noRd
+build_family_translation <- function() {
   reg <- builtin_registry_core()
   free <- distribution_free_methods()
   base <- lapply(seq_len(nrow(reg)), function(i) {
@@ -269,8 +280,8 @@ method_families <- function() {
 #' A grammar that marks the changing parameter
 #' (\code{poisson(rate = NA)}, \code{normal(mean = NA, sd = 1)}) would unify
 #' \code{change_in}, \code{family} and the formula interface in one
-#' expression, and measured against the fifty methods it fits 42 of them
-#' cleanly. It is deferred to 1.0, where \code{change_in} can be replaced
+#' expression, and measured against the fifty methods of 0.6.0 it fits 42
+#' of them cleanly. It is deferred to 1.0, where \code{change_in} can be replaced
 #' rather than joined by a second idiom, and this table is the first half of
 #' it: \code{change_in = "mean", family = "poisson"} already means
 #' \code{poisson(rate = NA)} internally.
@@ -456,8 +467,12 @@ method_choices <- function() {
     pettitt = trend, buishand = trend, snht = trend,
     binsegrcpp = list(distribution = c("mean_norm", "meanvar_norm",
                                        "poisson", "laplace", "l1")),
-    gfpop = list(graph = c("std", "isotonic", "updown", "relevant")),
-    ga = list(errors = c("ar1", "arma"))
+    gfpop = list(graph = c("std", "isotonic", "updown", "relevant"),
+                 family = c("gaussian", "poisson", "exponential",
+                            "variance")),
+    ga = list(errors = c("ar1", "arma")),
+    kernel = list(kernel = c("energy", "gaussian")),
+    sbs = list(aggregate = c("sbs", "dcbs"))
   )
 }
 
@@ -515,8 +530,15 @@ min_segment_args <- function() {
     hdreg = list(arg = "delta", unit = "count"),
     fabisearch = list(arg = "min_dist", unit = "count"),
     binsegrcpp = list(arg = "min_segment_length", unit = "count"),
-    capa = list(arg = "min_seg_len", unit = "count"),
-    ga = list(arg = "min_dist", unit = "count")
+    # capa's own argument limits the anomalies and not the baseline between
+    # them, which `min_gap` does.
+    capa = list(arg = "min_seg_len", unit = "count", also = "min_gap"),
+    ga = list(arg = "min_dist", unit = "count"),
+    # Both leave out this many observations on either side of a change, so
+    # their segments are one longer than asked.
+    wcm = list(arg = "min_dist", unit = "count"),
+    sbs = list(arg = "trim", unit = "count"),
+    kernel = list(arg = "min_seg_len", unit = "count")
   )
 }
 
@@ -533,9 +555,18 @@ min_segment_translate <- function(method, min_segment, n) {
               data = list(method = method, requested = "min_segment",
                           supported = have))
   }
-  value <- if (identical(spec$unit, "fraction")) min_segment / n else
+  # An engine turns the fraction back into observations with floor(n * h),
+  # and 29 / 100 * 100 is 28.999...: `min_segment = 29` allowed 28. Half an
+  # observation more survives the rounding; one half of the series is exact
+  # as it is, and is the most a fraction may be.
+  value <- if (identical(spec$unit, "fraction")) {
+    h <- as.integer(min_segment) / n
+    if (h < 0.5) min(0.5, (as.integer(min_segment) + 0.5) / n) else h
+  } else {
     as.integer(min_segment)
-  stats::setNames(list(value), spec$arg)
+  }
+  args <- c(spec$arg, spec$also)
+  stats::setNames(rep(list(value), length(args)), args)
 }
 
 # Internal: the methods that take a formula with covariates. Every
@@ -564,7 +595,7 @@ na_handling_table <- function() {
     strucchange = "compacts", fastcpd = "compacts",
     mosum = "silent_loss", bcp = "silent_loss", esac = "silent_loss",
     pilliat = "silent_loss", var = "silent_loss", kwc = "silent_loss",
-    bfast = "silent_loss")
+    bfast = "silent_loss", ga = "silent_loss", wbsts = "silent_loss")
 }
 
 # Internal: each engine's own changepoint convention, which its wrapper

@@ -102,6 +102,13 @@ for with \code{is.null()}:
     \code{\link{ggcpt_scale_space}()}.}
   \item{\code{registered}}{\code{TRUE} when the result came from a
     user-registered detector rather than a wired engine.}
+  \item{\code{from_dist}}{\code{TRUE} for a \code{\link{kernel_wrapper}()}
+    fit of a \code{dist} object: \code{$data$value} is then the first
+    principal coordinate of the distances, for drawing.}
+  \item{\code{engine_args}}{the engine arguments the fit was made with,
+    which the tools that re-run it replay.}
+  \item{\code{constraints}}{the \code{fixed}, \code{within},
+    \code{min_segment} and \code{min_effect} it was made under.}
 }
 \code{\link{as_ggcpt}()} is the validating way to build one of these from
 the outside; this constructor does not check its arguments.

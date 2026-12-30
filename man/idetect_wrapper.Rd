@@ -4,7 +4,7 @@
 \alias{idetect_wrapper}
 \title{Isolate-Detect wrapper}
 \usage{
-idetect_wrapper(x, seed = NULL, ...)
+idetect_wrapper(x, seed = NULL, contrast = c("mean", "slope"), ...)
 }
 \arguments{
 \item{x}{A numeric vector.}
@@ -12,6 +12,10 @@ idetect_wrapper(x, seed = NULL, ...)
 \item{seed}{Optional seed for reproducibility. The seed is scoped to this
 call: \code{.Random.seed} is saved and restored, so a seeded call
 inside a simulation loop does not pin the loop's own stream.}
+
+\item{contrast}{What changes: \code{"mean"} (the default) for a piecewise
+constant level, \code{"slope"} for a continuous, piecewise linear one,
+where a changepoint is the observation at the kink.}
 
 \item{...}{Additional arguments passed to \code{IDetect::ID()}.}
 }
@@ -75,6 +79,7 @@ Other changepoint engines:
 \code{\link{hdreg_wrapper}()},
 \code{\link{inspect_wrapper}()},
 \code{\link{kcp_wrapper}()},
+\code{\link{kernel_wrapper}()},
 \code{\link{kwc_wrapper}()},
 \code{\link{mcp_wrapper}()},
 \code{\link{mosum_wrapper}()},
@@ -84,6 +89,7 @@ Other changepoint engines:
 \code{\link{nsp_wrapper}()},
 \code{\link{ocd_wrapper}()},
 \code{\link{pilliat_wrapper}()},
+\code{\link{sbs_wrapper}()},
 \code{\link{segmented_wrapper}()},
 \code{\link{smuce_wrapper}()},
 \code{\link{sn_wrapper}()},
@@ -94,6 +100,7 @@ Other changepoint engines:
 \code{\link{var_wrapper}()},
 \code{\link{wbs2_wrapper}()},
 \code{\link{wbs_wrapper}()},
-\code{\link{wbsts_wrapper}()}
+\code{\link{wbsts_wrapper}()},
+\code{\link{wcm_wrapper}()}
 }
 \concept{changepoint engines}

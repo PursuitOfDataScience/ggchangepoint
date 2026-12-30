@@ -11,6 +11,8 @@ gfpop_wrapper(
   gap = 0,
   robust_k = Inf,
   standardise = TRUE,
+  family = c("gaussian", "poisson", "exponential", "variance"),
+  decay = 1,
   ...
 )
 }
@@ -44,6 +46,21 @@ and the biweight threshold mean the same thing on any scale; with
 \code{FALSE} the penalty is on the series' own squared units, as the
 engine takes it.}
 
+\item{family}{The cost: \code{"gaussian"} (default) for a change in mean,
+\code{"poisson"} for counts, \code{"exponential"} for waiting times, or
+\code{"variance"} for a change in spread around a constant mean
+(\code{cpt_detect(change_in = "var")}). The penalty is on the same
+scale for all of them, twice the log-likelihood. For counts more
+variable than Poisson, \code{\link{cpt_calibrate}(x, "gfpop", family =
+"poisson")} finds the penalty that allows for it.}
+
+\item{decay}{Factor by which a segment's level shrinks from one
+observation to the next, for example \code{0.95}. Defaults to \code{1}:
+a constant level. Below one, a change is a jump off the decaying curve,
+so \code{graph = "isotonic"} finds the upward jumps only. For
+\code{"gaussian"} and \code{"poisson"}; zero must mean nothing, since
+that is where a segment decays to.}
+
 \item{...}{Passed to \code{gfpop::gfpop()} (\code{weights}).}
 }
 \value{
@@ -58,7 +75,10 @@ allowed. That is how a segmentation is told that the level only rises
 series of peaks (\code{"updown"}), or that a change smaller than
 \code{gap} is no change at all (\code{"relevant"}); and with a finite
 \code{robust_k} the cost is the biweight loss, so a single outlier
-cannot buy itself a segment.
+cannot buy itself a segment. \code{family} changes what is searched for:
+the rate of counts or of waiting times, or the variance; and with
+\code{decay} below one a segment falls towards zero instead of staying
+level, which is the shape of a calcium trace or of a drug washing out.
 }
 \section{What the constraints do to an answer}{
 
@@ -98,10 +118,16 @@ gfpop_wrapper(x, robust_k = 3)$changepoints$cp
 # a level that can only rise
 fit <- gfpop_wrapper(cumsum(rnorm(300, 0.02)), graph = "isotonic")
 ggplot2::autoplot(fit, show_fit = TRUE)
+# doses that wash out by 5\% per observation
+level <- c(8 * 0.95^(0:59), 12 * 0.95^(0:89))
+doses <- gfpop_wrapper(level + rnorm(150, 0, 0.5), decay = 0.95)
+ggplot2::autoplot(doses, show_fit = TRUE)
 \dontshow{\}) # examplesIf}
 }
 \references{
 \insertRef{runge2023gfpop}{ggchangepoint}
+
+\insertRef{jewell2020fast}{ggchangepoint}
 }
 \seealso{
 Other changepoint engines: 
@@ -130,6 +156,7 @@ Other changepoint engines:
 \code{\link{idetect_wrapper}()},
 \code{\link{inspect_wrapper}()},
 \code{\link{kcp_wrapper}()},
+\code{\link{kernel_wrapper}()},
 \code{\link{kwc_wrapper}()},
 \code{\link{mcp_wrapper}()},
 \code{\link{mosum_wrapper}()},
@@ -139,6 +166,7 @@ Other changepoint engines:
 \code{\link{nsp_wrapper}()},
 \code{\link{ocd_wrapper}()},
 \code{\link{pilliat_wrapper}()},
+\code{\link{sbs_wrapper}()},
 \code{\link{segmented_wrapper}()},
 \code{\link{smuce_wrapper}()},
 \code{\link{sn_wrapper}()},
@@ -149,6 +177,7 @@ Other changepoint engines:
 \code{\link{var_wrapper}()},
 \code{\link{wbs2_wrapper}()},
 \code{\link{wbs_wrapper}()},
-\code{\link{wbsts_wrapper}()}
+\code{\link{wbsts_wrapper}()},
+\code{\link{wcm_wrapper}()}
 }
 \concept{changepoint engines}

@@ -4,13 +4,19 @@
 \alias{cpt_update}
 \title{Feed observations to a monitor}
 \usage{
-cpt_update(monitor, new_obs)
+cpt_update(monitor, new_obs, index = NULL)
 }
 \arguments{
 \item{monitor}{A \code{ggcpt_monitor} object.}
 
 \item{new_obs}{New observations: a numeric vector, or a matrix with rows
-as time points for a multivariate monitor.}
+as time points for a multivariate monitor. A \code{ts}, \code{xts},
+\code{zoo} or \code{tsibble} object brings its own time stamps.}
+
+\item{index}{Optional time stamps, one per new observation. The alarm log
+then says when each alarm and the change behind it were, as
+\code{alarm_index} and \code{cp_index}. A monitor takes time stamps
+with every update or with none.}
 }
 \value{
 The updated \code{ggcpt_monitor}: the same structure as the

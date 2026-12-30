@@ -15,7 +15,8 @@ A tibble with columns:
 \describe{
   \item{method}{Method name as passed to \code{cpt_detect()}.}
   \item{change_in}{What types of change the method can detect.}
-  \item{engine}{The upstream R package that implements the method.}
+  \item{engine}{The R package that implements the method:
+        \code{"ggchangepoint"} itself for \code{kernel}.}
   \item{status}{\code{"available"} (wired in this release),
         \code{"registered"} (supplied by the user this session; see
         \code{\link{cpt_register_method}()}), or \code{"planned"}
@@ -55,13 +56,13 @@ A tibble with columns:
         whole series through \code{\link{cpt_detect}()} it reports
         roughly \eqn{n / \mathrm{arl0}} changepoints by construction.
         It does \strong{not} mean the method can be passed to
-        \code{\link{cpt_monitor}()}, which takes its own five:
+        \code{\link{cpt_monitor}()}, which takes its own six:
         \code{"edetector"}, \code{"cpm"}, \code{"ocd"},
-        \code{"cusum"} and \code{"ewma"}. The two sets overlap without
-        coinciding: \code{bocpd} is an online algorithm this table marks
-        but the monitor does not offer, and \code{edetector},
-        \code{cusum} and \code{ewma} are native to this package rather
-        than wrapped engines, so they have no row here at all.}
+        \code{"cusum"}, \code{"ewma"} and \code{"focus"}. The two sets
+        overlap without coinciding: \code{bocpd} is an online algorithm
+        this table marks but the monitor does not offer, and
+        \code{edetector}, \code{cusum}, \code{ewma} and \code{focus}
+        are native to the monitor and have no row here at all.}
   \item{families, choices, formula, min_segment, na_handling,
         cp_convention_upstream}{The modelling vocabulary (omitted when
         \code{capabilities = FALSE}): the distribution families

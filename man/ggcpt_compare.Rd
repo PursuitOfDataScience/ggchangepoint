@@ -2,6 +2,7 @@
 % Please edit documentation in R/compare.R
 \name{ggcpt_compare}
 \alias{ggcpt_compare}
+\alias{ggcpt_compare_table}
 \title{Compare multiple changepoint detection methods}
 \usage{
 ggcpt_compare(
@@ -10,16 +11,28 @@ ggcpt_compare(
   layout = c("facet", "overlay"),
   change_in = "mean",
   seed = NULL,
+  index = NULL,
+  ...
+)
+
+ggcpt_compare_table(
+  x,
+  methods = c("pelt", "binseg", "amoc"),
+  change_in = "mean",
+  seed = NULL,
+  index = NULL,
   ...
 )
 }
 \arguments{
-\item{x}{A numeric vector (the data series). A one-column matrix or data
-frame is accepted; wider input is refused, because these detectors are
-univariate and flattening the columns would invent a changepoint at
-every seam. Use \code{\link{cpt_batch}()} for a panel of series.}
+\item{x}{The series: anything \code{\link{cpt_detect}()} accepts as one
+series. Or a \code{ggcpt} fit, which is shown first and whose series the
+\code{methods} are run on; or a list of fits of one series, in which case
+no method is run unless \code{methods} is given.}
 
-\item{methods}{Character vector of method names (passed to \code{cpt_detect}).}
+\item{methods}{Character vector of method names, or a list that mixes
+names and finished fits: \code{list("pelt", tuned = my_fit)}. Names of
+the list label the panels.}
 
 \item{layout}{Layout type. \code{"facet"} (default) shows one panel per method;
 \code{"overlay"} draws all changepoints in one panel, colour-coded.
@@ -40,33 +53,41 @@ scoped to this call: \code{.Random.seed} is saved and restored, so a
 seeded call inside a simulation loop does not pin the loop's own
 stream.}
 
+\item{index}{Optional time index, one value per observation.}
+
 \item{...}{Additional arguments passed to each detector.}
 }
 \value{
-A ggplot object.
+For \code{ggcpt_compare()}, a ggplot object. For
+  \code{ggcpt_compare_table()}, a tibble with one row per changepoint and
+  columns \code{method}, \code{cp}, \code{cp_index} (when the series has a
+  time index), \code{cp_value}, \code{status} and \code{message}. A method
+  that found nothing has one row with \code{cp = NA} and \code{status =
+  "none"}; one that did not run has \code{status = "failed"} and the
+  reason in \code{message}; the others have \code{status = "found"}.
 }
 \description{
-Runs several detectors on the same data and returns a faceted or overlaid
-ggplot comparison. Respects \code{future::plan()} for parallel execution
-if the \code{future.apply} package is available.
+Runs several detectors on the same data, or takes fits already made, and
+draws them side by side. \code{ggcpt_compare_table()} returns the same
+comparison as a tibble. Both take what \code{\link{cpt_detect}()} takes: a
+time series object or an \code{index}, missing values (with
+\code{na_action}), several coordinates (for methods that accept them).
+Respects \code{future::plan()} for parallel execution if the
+\pkg{future.apply} package is available.
 }
-\section{Positions, not a time index}{
+\section{A method that does not run}{
 
-Unlike \code{\link{cpt_detect}()}, \code{\link{cpt_batch}()} and
-\code{\link{autoplot.ggcpt}()}, these two take no \code{index}: the
-input is reduced to a bare numeric vector, so a \code{ts}, \code{xts},
-\code{zoo} or \code{tsibble} is plotted (and tabulated) in observation
-positions with an "Index" axis. To compare detectors on dated data, run
-\code{cpt_detect(x, method = m, index = dates)} per method and read
-\code{tidy()}'s \code{cp_index}, or plot the results with
-\code{autoplot()}.
+An engine that is not installed, or that fails on this series, does not
+stop the comparison. Its panel, or its row, says so and why. The call
+fails only when no method runs, or when the data or an argument is wrong
+for all of them.
 }
 
 \section{Choosing the method by its answer}{
 
 Running several methods and reporting the one that found a change, as
 if it were the only one run, is a garden of forking paths with a plot
-attached, and 53 methods behind one call make it easier here than
+attached, and 56 methods behind one call make it easier here than
 anywhere else. A method chosen because of its answer carries no valid
 p-value, and neither does any test at its changepoints: the selection
 across methods is a second selection on top of the one each method
@@ -82,4 +103,16 @@ correction: the methods share engines, costs and assumptions.
 set.seed(2022)
 x <- c(rnorm(100, 0, 1), rnorm(100, 10, 1))
 ggcpt_compare(x, methods = c("pelt", "binseg"))
+
+# A fit of your own next to two other methods
+mine <- cpt_detect(x, method = "pelt", penalty = 40)
+ggcpt_compare_table(mine, methods = c("binseg", "amoc"))
 }
+\seealso{
+Other plotting: 
+\code{\link{ggcpt_eval}()},
+\code{\link{ggcpt_interactive}()},
+\code{\link{ggcptplot}()},
+\code{\link{ggecpplot}()}
+}
+\concept{plotting}

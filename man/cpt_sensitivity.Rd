@@ -37,10 +37,14 @@ simulation loop does not pin the loop's own stream.}
 }
 \value{
 A \code{ggcpt_sensitivity} object: a list with a \code{grid}
-  tibble (one row per setting: the parameter columns, \code{n_cp}, and a
-  \code{cpts} list-column), the \code{data}, and the swept parameter
+  tibble (one row per setting: the parameter columns, \code{n_cp}, a
+  \code{cpts} list-column, and \code{error}, the message of a setting
+  that failed, whose \code{n_cp} is \code{NA}), the \code{data}, its
+  time \code{index} if it has one, and the swept parameter
   names. Methods: \code{print()}, \code{tidy()} (one row per detected
-  changepoint) and \code{autoplot()} (a location heatmap over the grid).
+  changepoint, with \code{cp_index} when there is a time index) and
+  \code{autoplot()} (the series once per setting, with the changepoints
+  that setting finds; a setting that failed says so in its strip).
 }
 \description{
 The parameter analogue of \code{\link{cpt_influence}()}: instead of asking

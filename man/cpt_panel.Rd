@@ -23,7 +23,8 @@ cpt_panel(
   group = NULL,
   seed = NULL,
   keep_fit = FALSE,
-  ...
+  ...,
+  n_shift = 999
 )
 
 \method{print}{ggcpt_panel}(x, ...)
@@ -60,8 +61,9 @@ changepoints come from the pooled search whatever this is.}
   \item{\code{"none"}}{every series on its own, as
     \code{\link{cpt_batch}()} does; changepoints of different series
     within \code{tolerance} of each other are then reported together
-    as aligned events. Nothing is pooled and nothing is tested, and
-    series may differ in length.}
+    as aligned events, each with the probability that chance alone
+    lines up as many (see the section on aligned events). Nothing is
+    pooled, and series may differ in length.}
 }}
 
 \item{alpha}{Error level of the support tests. Defaults to \code{0.05}.}
@@ -88,10 +90,9 @@ to 2. When given, it is also passed to every series' own
 still be one event. Under pooling \code{"partial"} and \code{"common"},
 a series whose support test cannot be located by the other series is
 located within this distance of the common changepoint (see the
-section on support); under \code{"none"}, changepoints of different
-series this close are one aligned event (a chain of them, each within
-\code{tolerance} of the next, is one event). Defaults to 5, the margin
-\code{\link{cpt_metrics}()} and \code{\link{cpt_consensus}()} use.}
+section on support); under \code{"none"}, it is the widest an aligned
+event can be. Defaults to 5, the margin \code{\link{cpt_metrics}()} and
+\code{\link{cpt_consensus}()} use.}
 
 \item{y, index, group}{For a long \code{x}: the value column, the time
 column and the column(s) identifying each series, as bare names or
@@ -100,6 +101,7 @@ strings, as in \code{\link{cpt_detect}()}. For a wide \code{x},
 dates, say), and \code{y} and \code{group} do not apply.}
 
 \item{seed}{Optional seed, scoped to the call, for the series' own fits
+and for the random shifts
 (passed to \pkg{future.apply} as \code{future.seed} under a parallel
 \code{future::plan()}, as in \code{\link{cpt_batch}()}).}
 
@@ -109,6 +111,10 @@ keeps by the number of series.}
 
 \item{...}{Passed to every series' own \code{\link{cpt_detect}()} call
 (\code{penalty}, \code{family}, ...).}
+
+\item{n_shift}{Under pooling \code{"none"}, how many times the series'
+changepoints are shifted at random for the p-values of the aligned
+events. Defaults to 999.}
 
 \item{object}{A \code{ggcpt_panel} object, for \code{autoplot()}.}
 
@@ -128,7 +134,8 @@ A \code{ggcpt_panel} object, a list with:
     series' names), \code{statistic} (the pooled gain of the split, on
     the score scale) and \code{source} (\code{"pooled"}, or
     \code{"aligned"} under pooling \code{"none"}, where \code{statistic}
-    is \code{NA}).}
+    is \code{NA} and \code{p_value} says how likely chance is to line up
+    as many series).}
   \item{\code{support}}{one row per common changepoint and series:
     \code{cp}, \code{series}, \code{location} (where that series was
     tested), \code{statistic} (the Wilcoxon z), \code{p_value},
@@ -219,6 +226,26 @@ the false discovery rate of the support calls was 0.025 at \code{alpha =
 A common changepoint no series supports on its own is not a
 contradiction: it is the case pooling exists for, a shift the panel
 shows and no single member can certify.
+}
+
+\section{Aligned events}{
+
+With enough series, some of their changepoints fall close together
+whether or not anything happened to all of them: of 40 series with one
+changepoint each, at a place of its own among 200, two or more usually
+lie within five observations of each other. So under pooling
+\code{"none"} every event carries a \code{p_value}: the probability that
+any stretch of \code{tolerance} observations would hold the
+changepoints of as many series if each series had changed at times
+unrelated to the others'. It is found by shifting every series'
+changepoints around the series by a random amount of its own, which
+keeps their number and spacing, and recording the most series any one
+stretch then holds. Because that maximum is over the whole panel, the
+p-values need no further adjustment for the number of events.
+
+Series that bring time stamps of their own are compared by date: an
+event's \code{cp} is then a position among all the time stamps in the
+panel, sorted, and \code{cp_index} is its date.
 }
 
 \section{Assumptions}{

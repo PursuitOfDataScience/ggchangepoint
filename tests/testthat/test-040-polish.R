@@ -831,7 +831,8 @@ test_that("R45: exported surface that the suite never exercised", {
   ## ggcpt_compare_table() -- previously 0% covered
   tb <- ggcpt_compare_table(x, methods = c("pelt", "binseg"))
   expect_s3_class(tb, "tbl_df")
-  expect_identical(names(tb), c("method", "cp", "cp_value"))
+  expect_identical(names(tb), c("method", "cp", "cp_value", "status",
+                                "message"))
   expect_setequal(unique(tb$method), c("pelt", "binseg"))
   # a method that finds nothing still gets a row, with NA
   flat <- rnorm(80)
@@ -1751,17 +1752,18 @@ test_that("R65: the strucchange result-size note is accurate", {
 })
 
 test_that("R66: a planned method is named as planned, not denied", {
-  # `cpt_methods()` lists four engines with status "planned". Asking the
+  # `cpt_methods()` lists engines with status "planned". Asking the
   # dispatcher for one used to hit match.arg(), whose message enumerates the
-  # 31 wired methods and therefore does not contain the name the user just
-  # read out of the table -- the table said it exists, the dispatcher said it
-  # does not.
+  # wired methods and therefore does not contain the name the user just read
+  # out of the table: the table said it exists, the dispatcher said it does
+  # not.
   tb <- as.data.frame(cpt_methods())
   planned <- tb$method[tb$status == "planned"]
   # Updated in 0.5.0: `changeforest` joined the table, and every method that
   # was waiting only on a wrapper got one. Updated in 0.8.0: `gfpop` came
-  # back to CRAN and is wired.
-  expect_setequal(planned, c("robust", "focus", "sbs", "changeforest"))
+  # back to CRAN and is wired. Updated in 0.9.0: `sbs` is wired, `focus` is
+  # a chart of cpt_monitor(), and `robust` is gfpop's biweight loss.
+  expect_setequal(planned, "changeforest")
   for (m in planned) {
     expect_error(cpt_detect(rnorm(50), method = m),
                  "planned but not wired", info = m)
@@ -1776,10 +1778,7 @@ test_that("R66: a planned method is named as planned, not denied", {
   # planned rows carry no installed flag and every wired row does
   expect_true(all(is.na(tb$installed[tb$status == "planned"])))
   expect_false(any(is.na(tb$installed[tb$status == "available"])))
-  # 0.5.0: every remaining planned method waited on CRAN. 0.8.0: `hdbinseg`
-  # is on CRAN again (1.0.3) but needs R >= 4.5, so `sbs` waits on a wrapper
-  # and names the release; the other three still wait on CRAN.
-  expect_true(all(tb$target_release[tb$status == "planned" &
-                                      tb$method != "sbs"] == "when on CRAN"))
-  expect_identical(tb$target_release[tb$method == "sbs"], "0.9.0")
+  # Every remaining planned method waits on CRAN.
+  expect_true(all(tb$target_release[tb$status == "planned"] ==
+                    "when on CRAN"))
 })

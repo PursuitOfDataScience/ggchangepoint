@@ -17,7 +17,8 @@ cpt_test_at(
   data = NULL,
   level = 0.95,
   B = 999,
-  seed = NULL
+  seed = NULL,
+  variance = c("segment", "longrun", "selfnorm")
 )
 
 \method{print}{ggcpt_test_at}(x, ...)
@@ -27,14 +28,23 @@ cpt_test_at(
 \arguments{
 \item{x}{A numeric series (a vector, \code{ts}, \code{zoo} and so on), a
 \code{ggcpt} fit (its series and index are used), or a formula with
-\code{data} for a break in a regression (a Chow test).}
+\code{data} for a break in a regression (a Chow test of every
+coefficient; an \code{offset()} is taken off the response first).}
 
 \item{when}{When the change took effect: the \strong{first observation
 of the new regime}, as a position or a value of the series' index (a
 date; for a numeric index such as a \code{ts}'s years, a number
 outside \code{1..n} is read as an index value). A detected changepoint
 \code{cp} (the last observation of the old regime) corresponds to
-\code{when = cp + 1}.}
+\code{when = cp + 1}. That is the mapping, not a recipe: a date the
+data chose is not fixed in advance, and testing it this way rejects on
+about half of all series with no change in them. When \code{x} is a
+fit and \code{when} is one of its own changepoints the call warns
+(class \code{ggchangepoint_selected_when}) and reports
+\code{selection_adjusted = FALSE}. If the date really was fixed
+beforehand and the method found the same one, pass the series instead
+of the fit; for the fit's own changepoints see
+\code{\link{cpt_test}()}.}
 
 \item{window}{Allow the change anywhere within \code{window}
 observations either side of \code{when}. The statistic is then the
@@ -43,7 +53,8 @@ distribution of that maximum, which pays for the search. Defaults to
 \code{0}: the date is exact.}
 
 \item{change_in}{What to test: \code{"mean"} (the default), \code{"var"},
-\code{"meanvar"} or \code{"distribution"}.}
+\code{"meanvar"} or \code{"distribution"}. Does not apply to a formula,
+whose test is of the regression coefficients.}
 
 \item{family}{For \code{change_in = "mean"}: \code{"gaussian"} (a Welch
 t-test, the default), \code{"poisson"} (an exact test of two rates),
@@ -55,15 +66,28 @@ Wilcoxon rank-sum test, robust to outliers).}
 compare. Defaults to all of them; a span keeps a change elsewhere in a
 long series out of the comparison.}
 
-\item{index}{Optional time index when \code{x} is a bare series.}
+\item{index}{Optional time index when \code{x} is a bare series. With a
+formula, a column of \code{data} (its name, bare or quoted) or a vector
+with one value per row.}
 
 \item{data}{A data frame, for formula input.}
 
 \item{level}{Confidence level for the interval on the change.}
 
-\item{B}{Permutations for \code{window > 0}. Defaults to \code{999}.}
+\item{B}{Permutations (or simulated series) for \code{window > 0}.
+Defaults to \code{999}.}
 
-\item{seed}{Optional seed for the permutations, scoped to this call.}
+\item{seed}{Optional seed for them, scoped to this call.}
+
+\item{variance}{How the noise around the two means is measured, for a
+change in the mean of Gaussian data. \code{"segment"} (the default) is
+Welch's t-test, for independent observations. \code{"longrun"} allows
+for autocorrelation: the standard error and the degrees of freedom are
+corrected by the ratio of the long-run variance to the plain one, from
+an autoregression fitted to the residuals. \code{"selfnorm"} estimates
+neither: the difference is divided by the variability of the cumulative
+sums on each side (Shao and Zhang, 2010). See
+\code{\link{cpt_test_null}()}, which has the same choice.}
 
 \item{...}{Ignored.}
 }
@@ -73,9 +97,15 @@ A \code{ggcpt_test_at} tibble with one row: \code{when},
   convention) and \code{cp_index}, \code{window}, \code{estimate} (the
   change: a difference in means, a ratio of rates or variances),
   \code{conf_low}, \code{conf_high}, \code{statistic}, \code{p_value},
-  \code{n_before}, \code{n_after}, \code{method} and
-  \code{selection_adjusted} (\code{TRUE}: the location was not chosen
-  from the data, and a window's search is paid for by the permutation).
+  \code{n_before}, \code{n_after}, \code{method},
+  \code{selection_adjusted} (whether the p-value is honest about how the
+  location was chosen: \code{TRUE} unless \code{when} is the fit's own
+  changepoint, because the location was not chosen from the data and a
+  window's search is paid for by the permutation) and
+  \code{interval_adjusted} (the same for the interval: \code{FALSE} with
+  \code{window > 0}, where the estimate and its interval are the
+  ordinary two-sample ones at the split that looked best, so they
+  overstate the change).
 }
 \description{
 The question behind most applied changepoint work: the policy took
@@ -85,6 +115,20 @@ chosen before looking at the data, this is an ordinary two-sample
 comparison at a fixed split and needs no adjustment for selection: the
 p-value means what it says.
 }
+\section{Autocorrelated observations}{
+
+Daily or monthly measurements usually resemble their neighbours, and a
+test for independent ones then rejects far too often: the default did on
+33\% of series with no change at a nominal 5\%, for noise with a
+lag-one correlation of 0.6 and 100 observations. The call warns (class
+\code{ggchangepoint_dependence}) when the residuals around the two means
+look like that. \code{variance = "longrun"} rejected on 6\% of the same
+series and \code{"selfnorm"} on 7\%. With \code{window > 0} their
+p-value compares the largest statistic over the window with its
+distribution in simulated independent series, since permuting the
+observations would destroy the dependence the test is there to respect.
+}
+
 \examples{
 set.seed(1)
 dates <- as.Date("2026-01-01") + 0:119
@@ -92,6 +136,12 @@ x <- c(rnorm(60), rnorm(60, 0.8))
 cpt_test_at(x, when = as.Date("2026-03-02"), index = dates)
 # the policy took effect sometime in that fortnight
 cpt_test_at(x, when = 61, window = 7, seed = 1)
+# neighbouring days resemble each other
+cpt_test_at(x + stats::arima.sim(list(ar = 0.6), 120), when = 61,
+            variance = "longrun")
+}
+\references{
+\insertRef{shao2010testing}{ggchangepoint}
 }
 \seealso{
 \code{\link{cpt_attribute_event}()} for the mirror question
@@ -104,6 +154,7 @@ Other inference:
 \code{\link{cpt_attribute}()},
 \code{\link{cpt_attribute_event}()},
 \code{\link{cpt_confint_coverage}()},
+\code{\link{cpt_count_bound}()},
 \code{\link{cpt_effect}()},
 \code{\link{cpt_gof}()},
 \code{\link{cpt_k_weights}()},

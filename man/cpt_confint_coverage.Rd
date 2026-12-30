@@ -17,6 +17,7 @@ cpt_confint_coverage(
   level = 0.95,
   B = 100,
   seed = NULL,
+  score = "auto",
   ...
 )
 
@@ -51,6 +52,9 @@ Defaults to \code{2}.}
 interval. Defaults to \code{100}.}
 
 \item{seed}{Optional seed, scoped to this call.}
+
+\item{score}{Score of the conformal route, as in
+\code{\link{cpt_confint}()}.}
 
 \item{...}{Passed to \code{\link{cpt_simulate}()} (\code{rho}, \code{df},
 ...).}
@@ -98,6 +102,7 @@ Other inference:
 \code{\link{cpt_assumptions}()},
 \code{\link{cpt_attribute}()},
 \code{\link{cpt_attribute_event}()},
+\code{\link{cpt_count_bound}()},
 \code{\link{cpt_effect}()},
 \code{\link{cpt_gof}()},
 \code{\link{cpt_k_weights}()},

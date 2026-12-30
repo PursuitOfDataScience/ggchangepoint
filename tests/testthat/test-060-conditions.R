@@ -293,9 +293,14 @@ test_that("cpt_verify() re-runs a result and reports what moved", {
   expect_output(print(ver2), "CHANGED")
   expect_true(cpt_verify(moved, tolerance = 7)$verified)
 
-  # an argument written as a variable is listed, not silently lost
+  # An argument written as a variable is recorded by its value since 0.9.0.
+  # A result saved by an older version has no such record, so it is listed,
+  # not silently lost.
   q <- 4
   fit3 <- cpt_detect(x, method = "binseg", Q = q)
+  expect_length(cpt_verify(fit3)$not_recovered, 0L)
+  expect_identical(cpt_verify(fit3)$refit$engine_args$Q, 4)
+  fit3$engine_args <- NULL
   expect_identical(cpt_verify(fit3)$not_recovered, "Q")
   expect_output(print(cpt_verify(fit3)), "Not replayed")
 

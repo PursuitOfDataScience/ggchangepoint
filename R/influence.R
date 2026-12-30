@@ -33,7 +33,9 @@
 #'   diagnostic affordable. Defaults to every observation.
 #' @param outlier_sd For \code{type = "outlier"}, how many residual standard
 #'   deviations the substituted value sits above the fitted level. Defaults
-#'   to \code{5}. Used by the recomputation engine, which is what
+#'   to \code{5}. For a fit to counts the value is rounded up, and for 0/1
+#'   outcomes it is the outcome the segment holds less often. Used by the
+#'   recomputation engine, which is what
 #'   \code{"auto"} picks for an outlier diagnostic;
 #'   \code{engine = "changepoint.influence"} places its outliers by its own
 #'   rule and does not read it.
@@ -49,10 +51,14 @@
 #'     \item{\code{influence}}{a tibble with one row per perturbed
 #'       observation: \code{index}, \code{n_cp}, \code{delta_n_cp} (against
 #'       the unperturbed fit), \code{max_shift} (largest movement of a
-#'       surviving changepoint, in positions), \code{param_shift} (largest
-#'       absolute change in a segment parameter) and \code{cpts} (a
-#'       list-column of the perturbed changepoint sets). A perturbation
-#'       whose re-fit failed has \code{n_cp = NA}, and is warned about;}
+#'       surviving changepoint, in positions: the changepoints of the two
+#'       fits are paired one to one by distance, and one that was lost or
+#'       added is in \code{delta_n_cp} and not here), \code{param_shift}
+#'       (largest absolute change in a segment parameter) and \code{cpts} (a
+#'       list-column of the perturbed changepoint sets), plus
+#'       \code{index_value} after \code{index} when the fit carries a time
+#'       index. A perturbation whose re-fit failed has \code{n_cp = NA}, and
+#'       is warned about;}
 #'     \item{\code{param}}{an \eqn{n \times n} matrix of per-observation
 #'       segment parameters, one row per perturbation: the input to the
 #'       influence map;}
@@ -152,6 +158,11 @@ cpt_influence <- function(object, type = c("delete", "outlier"),
   } else {
     influence_recompute(object, type, subset, outlier_sd, seed = seed, ...)
   }
+  if (!is.null(object$index)) {
+    res$influence <- tibble::add_column(
+      res$influence, index_value = object$index[res$influence$index],
+      .after = "index")
+  }
 
   structure(
     list(
@@ -188,6 +199,17 @@ influence_native <- function(object, type) {
     as.integer(keep[which(diff(v) != 0)])
   })
   summarise_influence(cpts, param_mat, orig_cp, orig_param, seq_len(n))
+}
+
+# Internal: an outlier that a series of the fit's family can hold. A level
+# plus five standard deviations is no count, and every re-run was refused.
+#' @noRd
+outlier_value <- function(value, level, family) {
+  if (!holds_family_values(family)) return(value)
+  switch(family_data_rule(scalar_chr(family)),
+         counts = ceiling(value),
+         binary = as.numeric(level < 0.5),
+         value)
 }
 
 # Internal: the generic route -- re-run whatever detector produced the
@@ -253,7 +275,8 @@ influence_recompute <- function(object, type, subset, outlier_sd, seed = NULL,
       dots_i <- map_rerun_positions(dots, function(p) p - (p >= i), n - 1L)
     } else {
       pert <- y
-      pert[i] <- fitted_step[i] + outlier_sd * resid_sd
+      pert[i] <- outlier_value(fitted_step[i] + outlier_sd * resid_sd,
+                               fitted_step[i], object$family)
     }
     err <- NULL
     fit <- tryCatch(do.call(cpt_detect,
@@ -332,8 +355,13 @@ summarise_influence <- function(cpts, param_mat, orig_cp, orig_param, index,
   max_shift <- vapply(cpts, function(v) {
     v <- v[!is.na(v)]
     if (length(orig_cp) == 0 || length(v) == 0) return(NA_real_)
-    # How far each original changepoint had to move to find a match.
-    max(vapply(orig_cp, function(k) min(abs(v - k)), numeric(1)))
+    # Paired one to one, so that only changepoints present in both fits
+    # move. Measured from every original changepoint to the nearest
+    # perturbed one, a changepoint that was lost counted as having moved to
+    # its neighbour: 60 positions, reported as the largest movement of a
+    # surviving changepoint, where the survivors had not moved at all.
+    m <- match_locations(v, orig_cp, margin = max(v, orig_cp))
+    max(abs(v[m$pred] - orig_cp[m$truth]))
   }, numeric(1))
   param_shift <- vapply(seq_len(nrow(param_mat)), function(i) {
     d <- abs(param_mat[i, ] - orig_param)
@@ -393,7 +421,8 @@ print.ggcpt_influence <- function(x, ...) {
 #'   \code{ggcpt}.
 #' @return A tibble ordered most influential first, with columns
 #'   \code{index}, \code{delta_n_cp}, \code{max_shift},
-#'   \code{param_shift} and \code{leverage}.
+#'   \code{param_shift} and \code{leverage}, and \code{index_value} after
+#'   \code{index} when the fit carries a time index.
 #'
 #'   \strong{Rows with \code{leverage = NA} come first, and they are the
 #'   most influential of all.} \code{max_shift} and \code{param_shift}
@@ -438,11 +467,15 @@ cpt_leverage <- function(object, ...) {
     param_shift = inf$param_shift,
     leverage = lev
   )
+  if (!is.null(inf[["index_value", exact = TRUE]])) {
+    out <- tibble::add_column(out, index_value = inf$index_value,
+                              .after = "index")
+  }
   # A row with no `leverage` is the most influential observation there is,
   # not the least.
   #
-  # `max_shift` is the distance each original changepoint had to move to
-  # find a match, and `param_shift` the largest change in a segment
+  # `max_shift` is the distance a surviving changepoint moved,
+  # and `param_shift` the largest change in a segment
   # parameter. Both are NA for a perturbation that left the engine with
   # *no* changepoints at all -- there is nothing to match against and no
   # parameters to compare -- so `NA + z + z` is NA, and `order(-leverage)`
@@ -546,7 +579,7 @@ autoplot.ggcpt_influence <- function(object,
     d <- tibble::tibble(x = idx_vals[inf$index],
                         param_shift = inf$param_shift)
     p <- ggplot2::ggplot(d, ggplot2::aes(x, param_shift)) +
-      ggplot2::geom_col(fill = "#0072B2", width = 1) +
+      ggplot2::geom_col(fill = "#0072B2", width = index_step(idx_vals)) +
       ggplot2::labs(x = paste0("Perturbed observation (", x_lab, ")"),
                     y = "Largest segment-parameter shift",
                     title = "Parameter stability")
@@ -568,7 +601,7 @@ autoplot.ggcpt_influence <- function(object,
   d$position <- idx_vals[d$col]
   d$shift <- as.numeric(diff_mat[cbind(d$row, d$col)])
   ggplot2::ggplot(d, ggplot2::aes(perturbed, position, fill = shift)) +
-    ggplot2::geom_raster() +
+    heat_cells(d$perturbed, d$position) +
     ggplot2::scale_fill_gradient2(low = "#0C4479", mid = "white",
                                   high = "#AB9783", midpoint = 0,
                                   na.value = "grey90") +
@@ -601,10 +634,14 @@ autoplot.ggcpt_influence <- function(object,
 #'   \code{\link{cpt_detect}()}.
 #'
 #' @return A \code{ggcpt_sensitivity} object: a list with a \code{grid}
-#'   tibble (one row per setting: the parameter columns, \code{n_cp}, and a
-#'   \code{cpts} list-column), the \code{data}, and the swept parameter
+#'   tibble (one row per setting: the parameter columns, \code{n_cp}, a
+#'   \code{cpts} list-column, and \code{error}, the message of a setting
+#'   that failed, whose \code{n_cp} is \code{NA}), the \code{data}, its
+#'   time \code{index} if it has one, and the swept parameter
 #'   names. Methods: \code{print()}, \code{tidy()} (one row per detected
-#'   changepoint) and \code{autoplot()} (a location heatmap over the grid).
+#'   changepoint, with \code{cp_index} when there is a time index) and
+#'   \code{autoplot()} (the series once per setting, with the changepoints
+#'   that setting finds; a setting that failed says so in its strip).
 #' @seealso \code{\link{cpt_influence}()}, \code{\link{cpt_select}()}.
 #' @export
 #' @examples
@@ -624,22 +661,34 @@ cpt_sensitivity <- function(x, method = "pelt", over = list(), seed = NULL,
   # And its penalty, unless `over` sweeps the penalty itself; see
   # rerun_dots().
   dots_ci <- list(...)
+  twice <- intersect(names(over), names(dots_ci))
+  if (length(twice)) {
+    cpt_abort("`", twice[1], "` is swept by `over` and also given a value to ",
+              "hold. Leave one of them out.", class = "bad_argument")
+  }
+  index <- NULL
+  index_label <- "Index"
   if (is_ggcpt(x)) {
+    index <- x$index
+    index_label <- plot_index_label(x)
     refuse_unrerunnable(x, "cpt_sensitivity()")
     method <- x$method
-    user_args <- names(dots_ci)
     dots_ci <- rerun_dots(x, dots_ci, "cpt_sensitivity()")
     # What the grid sweeps is not also replayed from the fit (the penalty,
     # a `min_segment`, ...): passed twice, every setting failed with
     # "formal argument matched by multiple actual arguments".
-    if (is.list(over)) {
-      for (nm in setdiff(intersect(names(over), names(dots_ci)), user_args)) {
-        dots_ci[[nm]] <- NULL
-      }
-    }
+    if (is.list(over)) dots_ci[intersect(names(over), names(dots_ci))] <- NULL
     series <- x$data$value
   } else {
     validate_for_detect(x, dots_ci)
+    # A `ts` or an `xts` is drawn against its own dates, as cpt_detect()
+    # on the same object is.
+    if (has_own_index(x) || !is.null(dots_ci$index)) {
+      s <- as_cpt_series(x, index = dots_ci$index, check_regular = FALSE)
+      index <- s$index
+      index_label <- s$index_label
+      dots_ci$index <- NULL
+    }
     series <- as_uni_vector(x, method)
   }
   if (!is.list(over) || length(over) == 0 || is.null(names(over)) ||
@@ -685,18 +734,26 @@ cpt_sensitivity <- function(x, method = "pelt", over = list(), seed = NULL,
   })
 
   grid <- tibble::as_tibble(grid)
-  grid$n_cp <- vapply(outs, function(o) length(o$cpts), integer(1))
   grid$cpts <- lapply(outs, function(o) o$cpts)
   grid$error <- vapply(outs, function(o) o$error, character(1))
-  if (any(!is.na(grid$error))) {
-    cpt_warn(sum(!is.na(grid$error)), " of ", nrow(grid), " settings errored; ",
-              "their rows report 0 changepoints and carry ", "the message in ",
-              "the `error` column.", class = "replicates_failed")
+  # A setting that failed found nothing out. It used to be entered as "0
+  # changepoints", which is an answer, and one a reader acts on.
+  grid$n_cp <- ifelse(is.na(grid$error), lengths(grid$cpts), NA_integer_)
+  grid <- grid[, c(names(over), "n_cp", "cpts", "error")]
+  bad <- !is.na(grid$error)
+  if (all(bad)) {
+    cpt_abort("None of the ", nrow(grid), " settings could be run. The first ",
+              "error was: ", grid$error[1], class = "engine_error")
+  }
+  if (any(bad)) {
+    cpt_warn(sum(bad), " of ", nrow(grid), " settings failed; their rows ",
+             "have `n_cp = NA` and the message in `error`. The first was: ",
+             grid$error[bad][1], class = "replicates_failed")
   }
 
   structure(
-    list(grid = grid, data = series, method = method,
-         params = names(over)),
+    list(grid = grid, data = series, index = index,
+         index_label = index_label, method = method, params = names(over)),
     class = "ggcpt_sensitivity"
   )
 }
@@ -707,8 +764,18 @@ print.ggcpt_sensitivity <- function(x, ...) {
   cat("ggcpt_sensitivity (method: ", x$method, ", ", nrow(x$grid),
       " settings)\n", sep = "")
   cat("  Swept: ", paste(x$params, collapse = ", "), "\n", sep = "")
-  cat("  Changepoints found: ", min(x$grid$n_cp), " to ", max(x$grid$n_cp),
-      "\n\n", sep = "")
+  found <- range(x$grid$n_cp, na.rm = TRUE)
+  cat("  Changepoints found: ", if (found[1] == found[2]) {
+    paste0(found[1], " at every setting",
+           if (anyNA(x$grid$n_cp)) " that ran")
+  } else {
+    paste(found[1], "to", found[2])
+  }, "\n", sep = "")
+  bad <- sum(is.na(x$grid$n_cp))
+  if (bad > 0) {
+    cat("  Settings that failed: ", bad, " (see `$grid$error`)\n", sep = "")
+  }
+  cat("\n")
   print(x$grid[, c(x$params, "n_cp")], n = 10)
   invisible(x)
 }
@@ -730,45 +797,53 @@ tidy.ggcpt_sensitivity <- function(x, ...) {
     out
   })
   rows <- Filter(Negate(is.null), rows)
-  if (length(rows) == 0) {
+  out <- if (length(rows) == 0) {
     out <- x$grid[0, x$params, drop = FALSE]
     out$cp <- integer(0)
-    return(out)
+    out
+  } else {
+    do.call(rbind, rows)
   }
-  do.call(rbind, rows)
+  if (!is.null(x$index)) out$cp_index <- x$index[out$cp]
+  out
 }
 
 #' @rdname cpt_sensitivity
 #' @param object A \code{ggcpt_sensitivity} object (for \code{autoplot()}).
 #' @export
 autoplot.ggcpt_sensitivity <- function(object, ...) {
-  cps <- tidy.ggcpt_sensitivity(object)
-  first <- object$params[1]
   d <- object$grid
-  d$.setting <- factor(seq_len(nrow(d)),
-                       labels = apply(d[, object$params, drop = FALSE], 1,
-                                      function(r) {
-                                        paste(object$params, format(r),
-                                              sep = " = ", collapse = ", ")
-                                      }))
-  series <- tibble::tibble(index = seq_along(object$data),
-                           value = object$data)
-
+  # One at a time: formatted together, 2, 10 and 100000 read 2e+00, 1e+01
+  # and 1e+05.
+  values <- lapply(d[, object$params, drop = FALSE], function(v) {
+    if (is.numeric(v)) vapply(v, format, "", digits = 4) else as.character(v)
+  })
+  label <- do.call(paste, c(Map(function(p, v) paste(p, "=", v),
+                                object$params, values), sep = "\n"))
+  # One panel per setting, whatever it found: panels were made from the
+  # changepoints, so a setting without any was missing from the figure.
+  note <- ifelse(is.na(d$n_cp), "\n(failed)", "")
+  setting <- make.unique(paste0(label, note), sep = " #")
+  setting <- factor(setting, levels = setting)
+  at <- object$index %||% seq_along(object$data)
+  n <- length(object$data)
+  series <- tibble::tibble(index = rep(at, times = nrow(d)),
+                           value = rep(object$data, times = nrow(d)),
+                           .setting = rep(setting, each = n))
   p <- ggplot2::ggplot(series, ggplot2::aes(index, value)) +
-    ggplot2::geom_line(colour = "grey55") +
-    ggplot2::labs(x = "Index", y = "Value",
+    ggplot2::geom_line(colour = "grey55", na.rm = TRUE) +
+    ggplot2::facet_wrap(~.setting, ncol = 1, strip.position = "right") +
+    ggplot2::labs(x = object$index_label %||% "Index", y = "Value",
                   title = paste0("Sensitivity of `", object$method,
                                  "` to ", paste(object$params,
-                                                collapse = ", ")))
-  if (nrow(cps) == 0) {
-    return(p + ggplot2::labs(subtitle = "No setting detected a changepoint"))
-  }
-  cps$.setting <- d$.setting[match(
-    do.call(paste, c(cps[, object$params, drop = FALSE], sep = "\r")),
-    do.call(paste, c(d[, object$params, drop = FALSE], sep = "\r"))
-  )]
-  p +
-    ggplot2::geom_vline(data = cps, ggplot2::aes(xintercept = cp),
-                        colour = "#0072B2", linewidth = 0.4) +
-    ggplot2::facet_wrap(~.setting, ncol = 1, strip.position = "right")
+                                                collapse = ", ")),
+                  subtitle = if (sum(d$n_cp, na.rm = TRUE) == 0) {
+                    "No setting detected a changepoint"
+                  })
+  cps <- tibble::tibble(cp = unlist(d$cpts),
+                        .setting = rep(setting, times = lengths(d$cpts)))
+  if (nrow(cps) == 0) return(p)
+  cps$.at <- at[cps$cp]
+  p + ggplot2::geom_vline(data = cps, ggplot2::aes(xintercept = .at),
+                          colour = "#0072B2", linewidth = 0.4)
 }

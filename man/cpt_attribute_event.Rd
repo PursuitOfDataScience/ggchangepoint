@@ -23,7 +23,8 @@ permutation and resampling routes.}
 A tibble with one row per event: \code{event},
   \code{event_position}, the nearest changepoint \code{cp} (and
   \code{cp_index}), its interval \code{ci_lower}/\code{ci_upper},
-  \code{distance} (positions from the changepoint to the event),
+  \code{distance} (positions from the changepoint to the event; 0 and 1
+  both mean the event sits exactly at the change),
   \code{inside} and a plain-language \code{verdict}.
 }
 \description{
@@ -32,6 +33,16 @@ The mirror of \code{\link{cpt_test_at}()}. A detector found a change on
 same event? The detection's confidence interval answers it: an event
 inside the interval is consistent with being the change, one outside is
 not.
+}
+\details{
+A changepoint is reported as the \emph{last observation of the old
+regime}, while an event is usually dated on the day its effect begins,
+the first observation of the new one. An event dated on an observation
+may act on that observation or from the next one, and the data cannot
+say which, so both readings count: the event is consistent when it lies
+between \code{ci_lower} and \code{ci_upper + 1}. With a changepoint at
+100 located exactly, events on day 100 and on day 101 both agree with
+it.
 }
 \examples{
 \dontshow{if (requireNamespace("strucchange", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
@@ -48,6 +59,7 @@ Other inference:
 \code{\link{cpt_assumptions}()},
 \code{\link{cpt_attribute}()},
 \code{\link{cpt_confint_coverage}()},
+\code{\link{cpt_count_bound}()},
 \code{\link{cpt_effect}()},
 \code{\link{cpt_gof}()},
 \code{\link{cpt_k_weights}()},

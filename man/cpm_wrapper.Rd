@@ -16,7 +16,10 @@ default), \code{"Mood"} (scale), \code{"Lepage"},
 \code{"Student"}, \code{"Bartlett"}, \code{"GLR"} (Gaussian),
 \code{"Exponential"} (positive data), \code{"FET"} (Fisher's exact test,
 for 0/1 Bernoulli data, with a smoothing \code{lambda} passed through
-\code{...}: \code{0.1}, cpm's default, or \code{0.3}).}
+\code{...}: \code{0.1}, cpm's default, or \code{0.3}). The smoothing
+puts a change late: over 1,000 series whose probability went from 0.2
+to 0.7, by 4.9 observations on average with \code{0.1} and 1.6 with
+\code{0.3}, where \code{"smuce"} was out by 0.1.}
 
 \item{arl0}{Target in-control average run length (how many observations,
   on average, before a false alarm). \pkg{cpm}
@@ -94,6 +97,7 @@ Other changepoint engines:
 \code{\link{idetect_wrapper}()},
 \code{\link{inspect_wrapper}()},
 \code{\link{kcp_wrapper}()},
+\code{\link{kernel_wrapper}()},
 \code{\link{kwc_wrapper}()},
 \code{\link{mcp_wrapper}()},
 \code{\link{mosum_wrapper}()},
@@ -103,6 +107,7 @@ Other changepoint engines:
 \code{\link{nsp_wrapper}()},
 \code{\link{ocd_wrapper}()},
 \code{\link{pilliat_wrapper}()},
+\code{\link{sbs_wrapper}()},
 \code{\link{segmented_wrapper}()},
 \code{\link{smuce_wrapper}()},
 \code{\link{sn_wrapper}()},
@@ -113,6 +118,7 @@ Other changepoint engines:
 \code{\link{var_wrapper}()},
 \code{\link{wbs2_wrapper}()},
 \code{\link{wbs_wrapper}()},
-\code{\link{wbsts_wrapper}()}
+\code{\link{wbsts_wrapper}()},
+\code{\link{wcm_wrapper}()}
 }
 \concept{changepoint engines}

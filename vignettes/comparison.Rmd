@@ -40,6 +40,13 @@ cmp_methods <- if (has_fpop && has_wbs) {
 } else {
   c("pelt", "binseg", "segneigh")
 }
+
+# Lists of methods are printed from the registry, never typed.
+those <- function(column) {
+  m <- cpt_methods()
+  paste0("`", m$method[m$status == "available" & m[[column]] %in% TRUE], "`",
+         collapse = ", ")
+}
 ```
 
 # Abstract
@@ -154,9 +161,10 @@ ggcpt_compare(x, methods = cmp_methods, layout = "overlay")
 ```
 
 For a numeric rather than visual comparison, `ggcpt_compare_table()` returns
-one tidy tibble with a row per (method, changepoint) pair; a method that
-found nothing contributes a single row with `cp = NA`, which is the table's
-version of keeping the empty panel:
+one tidy tibble with a row per (method, changepoint) pair. A method that
+found nothing contributes a single row with `cp = NA` and `status = "none"`,
+which is the table's version of keeping the empty panel, and one that could
+not run says `"failed"` and why in `message`:
 
 ```{r compare-table}
 ggcpt_compare_table(x, methods = cmp_methods)
@@ -164,7 +172,9 @@ ggcpt_compare_table(x, methods = cmp_methods)
 
 Because every row carries the same columns, this table pipes directly into
 **dplyr**/**ggplot2** summaries: counting detections per method, plotting
-location agreement, and so on [@wickham2016ggplot2]. When the detectors are
+location agreement, and so on [@wickham2016ggplot2]. Both functions also take
+fits already made, `ggcpt_compare(x, methods = list("pelt", tuned = my_fit))`, so a
+tuned fit can stand beside the defaults. When the detectors are
 slow, `ggcpt_compare()` honours `future::plan()` (through **future.apply**)
 and fits them in parallel.
 
@@ -176,10 +186,10 @@ $\mathcal{P} = \{p_1, \dots, p_M\}$ with the following quantities.
 
 **Precision, recall, and F1 under one-to-one matching.** A prediction $p$
 *matches* a truth $t$ if $|p - t| \le \texttt{margin}$. Matching is
-one-to-one: predictions are scanned in increasing order and each takes the
-earliest unmatched truth within the margin, so each truth is claimed by at
-most one prediction (for points on a line this greedy rule attains a maximum
-matching). With $\mathrm{TP}$ matched pairs,
+one-to-one: of all the pairings that leave no point in two pairs, the one
+used has the most pairs and, among those, the smallest total distance. So
+each truth is claimed by at most one prediction, and by the nearest where
+there is a choice. With $\mathrm{TP}$ matched pairs,
 $$
 \mathrm{precision} = \frac{\mathrm{TP}}{|\mathcal{P}|}, \qquad
 \mathrm{recall} = \frac{\mathrm{TP}}{|\mathcal{T}|}, \qquad
@@ -260,10 +270,8 @@ cpt_metrics(pred = c(100, 700), truth = c(100, 300), n = 500)
 
 For real data, "ground truth" is often a set of human annotations that
 disagree with one another. The Turing Change Point Dataset benchmark
-[@van2020evaluation] therefore scores a prediction against *each* annotator
-and averages. `cpt_metrics_annotated()` implements this convention: it takes
-a list of annotation vectors and returns the averaged precision, recall, F1,
-and covering.
+[@van2020evaluation] has scores made for that, and `cpt_metrics_annotated()`
+computes them, so a number from here can be set beside the published ones:
 
 ```{r annotated}
 annotations <- list(
@@ -272,15 +280,18 @@ annotations <- list(
   ann3 = c(149)          # a third annotator missed the second change
 )
 cpt_metrics_annotated(pred = c(150, 300), annotations, n = 500, margin = 5)
+cpt_metrics_annotated(pred = c(150, 400), annotations, n = 500, margin = 5)
 ```
 
-Averaging *per annotator* rather than pooling the annotations matters. The
-prediction matches both of the first two annotators completely; against the
-third it finds the one change that annotator marked but also reports a second
-one, scoring precision $1/2$ and recall $1$. The averages are therefore
-precision $5/6$ and recall $1$: the disagreement is charged to precision,
-which is the honest place for it, since the extra detection may well be real
-and merely unannotated.
+The two halves of F1 treat disagreement differently. **Precision** asks
+whether *anybody* marked a predicted change, so the first prediction is
+right on both counts although the third annotator did not see the second
+change. **Recall** asks each annotator in turn and averages. The second
+prediction has a change at 400 that nobody marked, which costs precision,
+and misses the one at 300 that two of the three did, which costs recall. The
+benchmark adds the start of the series to every set, so that a prediction or
+an annotator with no changes can be scored; that start is the second of the
+two matches in the precision of $2/3$.
 
 # Visual evaluation
 
@@ -313,12 +324,11 @@ Some engines deliver genuine confidence statements for changepoint
 probability of overestimating the number of changepoints, and returns a
 confidence interval for every location; the Bai-Perron dynamic program
 [@bai2003computation; @zeileis2002strucchange] returns break-date intervals
-for regression breaks. Four wrapped engines report such intervals (`smuce`,
-`hsmuce`, `strucchange`, and `segmented`) as `ci_lower`/`ci_upper` columns on
+for regression breaks. The methods that report such intervals
+(`r those("ci")`) do so as `ci_lower`/`ci_upper` columns on
 the `ggcpt` changepoints tibble, which `autoplot(show_ci = TRUE)` draws as
-whiskers below the series. `show_fit = TRUE` adds the engine's own fitted
-signal, available here and from `decafs`, `cpop`, `segmented`, `bcp`, and
-`beast`:
+whiskers below the series; `nsp` reports a region. `show_fit = TRUE` adds the
+engine's own fitted signal, where there is one (`r those("fitted")`):
 
 ```{r smuce-ci, eval = has_stepR, fig.alt = "Series with the SMUCE step fit overlaid and confidence-interval whiskers for each estimated changepoint location"}
 res_smuce <- smuce_wrapper(x)
@@ -351,15 +361,16 @@ st
 autoplot(st)
 ```
 
-Both changepoints here are re-detected in every replicate, so the point
-estimate is as stable as this diagnostic can report. The profile is also
+Both changepoints here are re-detected in every replicate, and both are
+found again when the series is run backwards (`survives_reversal`), so the
+point estimate is as stable as this diagnostic can report. The profile is also
 informative where the print method is silent: a broad, low plateau marks a
 region the detector keeps splitting somewhere without agreeing where.
 
 ## Penalty-path sensitivity: CROPS
 
 Penalised methods commit to one penalty $\beta$, and the segmentation can
-change qualitatively as $\beta$ moves. CROPS [@haynes2017computationally]
+change qualitatively as $\beta$ moves. CROPS [@haynes2017crops]
 computes *every* optimal segmentation as the penalty ranges over an interval,
 at roughly one PELT run per distinct solution: penalty selection as a
 diagnostic rather than a guess. `cpt_crops()` returns the full path:
@@ -470,7 +481,7 @@ are how an analyst earns confidence in a segmentation. The design of
 **ggchangepoint**'s toolkit follows three principles. First, *a common
 representation makes comparison trivial*: because every engine returns the
 same `ggcpt` contract in the same location convention, `ggcpt_compare()` and
-the metrics module work for all 53 wired methods without special cases.
+the metrics module work for all 56 wired methods without special cases.
 Second, *metrics must agree with their pictures*: `ggcpt_eval()` and
 `cpt_metrics()` share one matching routine, so a plotted true positive is a
 counted true positive. Third, *uncertainty deserves first-class treatment*:
@@ -480,7 +491,7 @@ all three render directly with **ggplot2** [@wickham2016ggplot2].
 
 One warning belongs next to all of this. Running several methods and
 reporting the one that found a change, as if it were the only one run, is
-a garden of forking paths, and 53 methods behind one call make it easier
+a garden of forking paths, and 56 methods behind one call make it easier
 here than anywhere else. A method chosen for its answer carries no valid
 p-value, and neither does a test at its changepoints: choose the method
 before looking at the series (`cpt_recommend()` answers from what you know

@@ -6,9 +6,10 @@
 \usage{
 cpt_replay(
   x,
-  method = c("edetector", "cpm", "ocd", "cusum", "ewma"),
+  method = c("edetector", "cpm", "ocd", "cusum", "ewma", "focus"),
   baseline = NULL,
-  ...
+  ...,
+  index = NULL
 )
 }
 \arguments{
@@ -17,10 +18,14 @@ cpt_replay(
 \item{method}{Sequential detector; see \code{\link{cpt_monitor}()}.}
 
 \item{baseline}{Number of leading observations used as pre-change training
-data (an integer), or an explicit baseline vector. Defaults to
-\code{min(100, floor(n / 4))}.}
+data (an integer), or an explicit baseline vector. Defaults to a quarter
+of the series, at least 5 and at most 100 observations, and to none with
+\code{self_start = TRUE}.}
 
 \item{...}{Additional arguments passed to \code{\link{cpt_monitor}()}.}
+
+\item{index}{Optional time stamps, one per observation of \code{x}; a
+\code{ts}, \code{xts}, \code{zoo} or \code{tsibble} brings its own.}
 }
 \value{
 A \code{ggcpt_monitor} that has already consumed the series:

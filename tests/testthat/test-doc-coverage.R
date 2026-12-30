@@ -27,6 +27,30 @@ test_that("every documented topic is in the pkgdown reference index", {
   expect_equal(unname(topics[!covered]), character(0))
 })
 
+test_that("every exported function appears on a page", {
+  skip_on_cran()
+  skip_if_no_sources()
+  # At 0.8.0 the feature tour said it visited every exported function, and 44
+  # of 165 were not in it; 30 were on no page at all.
+  root <- pkg_source_root()
+  pages <- c(list.files(file.path(root, "vignettes"), "\\.Rmd$",
+                        full.names = TRUE, recursive = TRUE),
+             file.path(root, "README.Rmd"))
+  text <- paste(unlist(lapply(pages, readLines, warn = FALSE,
+                              encoding = "UTF-8")), collapse = "\n")
+  # The ggproto objects behind the geoms, exported for extension packages:
+  # a reader meets each through its geom.
+  through_their_geom <- c("GeomChangepoint", "GeomCptCi", "GeomCptEvent",
+                          "GeomCptLabel", "GeomCptRegion", "GeomCptSegment",
+                          "StatChangepoint", "StatCptRegion")
+  exports <- setdiff(getNamespaceExports("ggchangepoint"),
+                     through_their_geom)
+  shown <- vapply(exports, function(f) {
+    grepl(paste0("(?<![\\w.])\\Q", f, "\\E(?![\\w.])"), text, perl = TRUE)
+  }, logical(1))
+  expect_equal(sort(exports[!shown]), character(0))
+})
+
 test_that("the README shows the core verbs", {
   skip_on_cran()
   readme_paths <- c(file.path("..", "..", "README.md"), "README.md")
@@ -73,7 +97,8 @@ test_that("every registry engine is declared in Imports or Suggests", {
     trimws(gsub("\\s*\\(.*\\)", "", strsplit(desc[1, nm], ",")[[1]]))
   }
   declared <- c(field("Imports"), field("Suggests"), field("Depends"),
-                "stats", "utils", "tools", "methods", "graphics", "grDevices")
+                "stats", "utils", "tools", "methods", "graphics", "grDevices",
+                "ggchangepoint")
   engines <- unique(ggchangepoint:::builtin_registry()$engine)
   # A wrapper reaches its engine through requireNamespace(<variable>), which
   # R CMD check cannot see, so an engine dropped from DESCRIPTION would only
@@ -275,7 +300,11 @@ test_that("no test reaches a Suggests engine outside a guarded block", {
       # this check exists to prevent, so recognising it as a guard would
       # license the mistake. Both blocks that still name it carry a real
       # guard as well, so nothing is grandfathered in.
-      if (grepl("skip_if_not_installed|requireNamespace|skip_if\\(|engine_usable",
+      #
+      # A block that mocks need_pkg() to say every engine is missing reaches
+      # none of them.
+      if (grepl(paste0("skip_if_not_installed|requireNamespace|skip_if\\(|",
+                       "engine_usable|local_mocked_bindings\\(need_pkg"),
                 body)) next
       hits <- character()
       probe <- function(pats, label) {
@@ -558,16 +587,15 @@ test_that("the vignette's planned-engine list matches the registry", {
   planned <- ggchangepoint:::planned_methods()
   # the sentence that enumerates them, and the engines it names
   m <- regmatches(txt, regexpr(
-    "rows carry status `\"planned\"`[^.]*\\.", txt))
+    "rows? carr(y|ies) status `\"planned\"`[^.]*\\.", txt))
   expect_length(m, 1L)
   named <- gsub("`", "", regmatches(m, gregexpr("`[A-Za-z][A-Za-z0-9.]*`", m))[[1]])
   expect_setequal(named, planned$engine)
 
   # and the number word in front of it
   words <- c("One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight")
-  said <- sub("^.*\\b(One|Two|Three|Four|Five|Six|Seven|Eight) rows carry.*$",
-              "\\1", regmatches(txt, regexpr(
-                "\\b(One|Two|Three|Four|Five|Six|Seven|Eight) rows carry", txt)))
+  said <- sub(" .*$", "", regmatches(txt, regexpr(
+    "\\b(One|Two|Three|Four|Five|Six|Seven|Eight) rows? carr(y|ies)", txt)))
   expect_equal(match(said, words), nrow(planned))
 })
 
@@ -993,7 +1021,7 @@ test_that("a multivariate-only engine refuses a single series by name", {
   # engines separated them into two groups, and found that four of the nine
   # that do error named nothing while doing it.
   refuses_by_name <- c("ocd", "geomcp", "hdcov", "network", "var", "kwc",
-                       "fmean", "fcov", "fabisearch")
+                       "fmean", "fcov", "fabisearch", "sbs")
   # These run on a vector and even recover the changepoint. They stay FALSE
   # because they are high-dimensional procedures, not because the call
   # fails -- so the registry comment says so, and this pins the set.
@@ -1254,9 +1282,14 @@ test_that("every capability list in the help matches the registry column", {
     }
   }
 
-  # the convention must actually be in use, or this test proves nothing
+  # the convention must actually be in use, or this test proves nothing.
+  # Since 0.9.0 the vignettes print their lists from the registry instead of
+  # typing them, so there a computed list counts too.
   expect_gte(pages, 3L)
-  expect_gte(vig_lists, 1L)
+  computed <- vapply(vigs, function(f) {
+    any(grepl("`r those(", readLines(f, warn = FALSE), fixed = TRUE))
+  }, logical(1))
+  expect_gte(vig_lists + sum(computed), 1L)
 })
 
 test_that("every documented change_in enumeration matches the registry", {
@@ -1316,7 +1349,8 @@ test_that("the `online` flag and cpt_monitor()'s methods are distinct sets", {
   monitor <- sort(eval(formals(cpt_monitor)$method))
 
   expect_setequal(online, c("bocpd", "cpm", "ocd"))
-  expect_setequal(monitor, c("cpm", "cusum", "edetector", "ewma", "ocd"))
+  expect_setequal(monitor, c("cpm", "cusum", "edetector", "ewma", "focus",
+                             "ocd"))
   expect_setequal(eval(formals(cpt_replay)$method), monitor)
 
   # the two facts the help now asserts
@@ -1468,7 +1502,7 @@ test_that("no example calls a Suggests engine without a guard", {
   man <- file.path(root, "man")
   if (!dir.exists(man)) skip("man/ not available (installed package)")
   reg <- ggchangepoint:::builtin_registry()
-  imports <- c("changepoint", "changepoint.np", "ecp")
+  imports <- c("changepoint", "changepoint.np", "ecp", "ggchangepoint")
   engines <- setdiff(unique(unlist(strsplit(paste(reg$engine, collapse = ","),
                                             "[,;] *"))), c(imports, NA, ""))
 

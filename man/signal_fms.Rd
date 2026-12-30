@@ -2,9 +2,9 @@
 % Please edit documentation in R/simulate.R
 \name{signal_fms}
 \alias{signal_fms}
-\title{FMS (Four-Metric-Segments) test signal}
+\title{FMS test signal}
 \usage{
-signal_fms(n = 2000, seed = NULL)
+signal_fms(n = 2000, seed = NULL, version = c("package", "published"))
 }
 \arguments{
 \item{n}{Length of the signal. Defaults to 2000.}
@@ -12,18 +12,31 @@ signal_fms(n = 2000, seed = NULL)
 \item{seed}{Optional seed. The seed is scoped to this call:
 \code{.Random.seed} is saved and restored, so a seeded call inside a
 simulation loop does not pin the loop's own stream.}
+
+\item{version}{\code{"package"} (the default) for this package's own
+signal of any length, or \code{"published"} for the one in Appendix B of
+Fryzlewicz (2014), whose length is
+fixed at 497 and whose noise has standard deviation 0.3. Use the published
+one to compare with numbers in the literature.}
 }
 \value{
 A tibble with columns \code{index} and \code{value}.
 }
 \description{
-A piecewise-constant test signal from the WBS/NOT literature.
+A piecewise-constant test signal with short and long segments. The
+published one is named after Frick, Munk and Sieling, who introduced it
+with SMUCE; this package's own has the same character at any length.
 }
 \examples{
 x <- signal_fms(seed = 2026)
 cp <- cpt_detect(x$value, method = "pelt")$changepoints$cp
 # the smallest jumps (0.5, against noise sd 0.5) are the ones missed
 cpt_metrics(cp, attr(x, "true_changepoints"), n = nrow(x))$covering
+}
+\references{
+Fryzlewicz, P. (2014). Wild binary segmentation for multiple
+  change-point detection. \emph{Annals of Statistics}, 42(6), 2243-2281.
+  \doi{10.1214/14-AOS1245}
 }
 \seealso{
 Other test signals: 

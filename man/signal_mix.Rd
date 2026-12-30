@@ -4,7 +4,7 @@
 \alias{signal_mix}
 \title{Mix test signal}
 \usage{
-signal_mix(n = 2000, seed = NULL)
+signal_mix(n = 2000, seed = NULL, version = c("package", "published"))
 }
 \arguments{
 \item{n}{Length of the signal. Defaults to 2000.}
@@ -12,12 +12,21 @@ signal_mix(n = 2000, seed = NULL)
 \item{seed}{Optional seed. The seed is scoped to this call:
 \code{.Random.seed} is saved and restored, so a seeded call inside a
 simulation loop does not pin the loop's own stream.}
+
+\item{version}{\code{"package"} (the default) for this package's own
+signal of any length, or \code{"published"} for the one in Appendix B of
+Fryzlewicz (2014), whose length is
+fixed at 560 and whose noise has standard deviation 4. Use the published
+one to compare with numbers in the literature.}
 }
 \value{
 A tibble with columns \code{index} and \code{value}.
 }
 \description{
-A piecewise-constant/linear signal from the literature.
+This package's own signal mixes constant stretches with linear ramps. The
+published \code{mix} is different: piecewise constant, with levels that
+shrink as the segments grow, from two short tall ones to two long faint
+ones, so every change is about equally hard to see.
 }
 \examples{
 x <- signal_mix(seed = 2026)
@@ -25,6 +34,11 @@ attr(x, "true_changepoints")
 # the linear ramps are not level shifts, so a mean-change detector puts
 # changepoints inside them rather than at the segment joins
 cpt_detect(x$value, method = "pelt")$changepoints$cp
+}
+\references{
+Fryzlewicz, P. (2014). Wild binary segmentation for multiple
+  change-point detection. \emph{Annals of Statistics}, 42(6), 2243-2281.
+  \doi{10.1214/14-AOS1245}
 }
 \seealso{
 Other test signals: 

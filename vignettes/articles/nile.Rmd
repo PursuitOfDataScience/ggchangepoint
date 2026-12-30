@@ -109,6 +109,6 @@ cpt_assumptions(fit)
 ```
 
 The flow fell by about a fifth. Had the date been fixed in advance (the
-first Aswan dam was built between 1898 and 1902), `cpt_test_at()` is an
-exact test with no selection to adjust for; a test at the detected date,
+first Aswan dam was built between 1898 and 1902), `cpt_test_at()` is a valid
+test with no selection to adjust for; a test at the detected date,
 chosen by the same data, is not.

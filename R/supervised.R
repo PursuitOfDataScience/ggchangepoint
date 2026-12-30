@@ -100,7 +100,9 @@ new_cpt_labels <- function(x) {
 #' annotation can drive both the metric and the supervised machinery. Each
 #' true changepoint becomes a \code{"one_change"} region of width
 #' \code{2 * margin + 1}, and the stretches between them become
-#' \code{"no_change"} regions.
+#' \code{"no_change"} regions. Where two true changepoints are closer than
+#' that, their regions stop half way between them, so every changepoint is
+#' inside its own region and no other's.
 #'
 #' @param truth Integer vector of true changepoint positions.
 #' @param n Series length.
@@ -120,18 +122,26 @@ as_cpt_labels <- function(truth, n, margin = 5, negatives = TRUE,
   validate_scalar(margin, "margin", min = 0)
   validate_flag(negatives, "negatives")
   truth <- as_cp_locations(truth, "truth", sort = TRUE)
-  truth <- truth[truth >= 1 & truth < n]
+  truth <- unique(truth[truth >= 1 & truth < n])
   n <- as.integer(n)
   margin <- as.integer(margin)
 
   pos_start <- pmax(1L, truth - margin)
   pos_end <- pmin(n - 1L, truth + margin)
+  # Two truths closer than two margins had overlapping regions, each of
+  # which then held both changepoints: the truth itself scored as two false
+  # positives. The shared stretch is split half way.
+  if (length(truth) > 1L) {
+    half <- (truth[-1L] + truth[-length(truth)]) %/% 2L
+    i <- seq_along(half)
+    pos_end[i] <- pmin(pos_end[i], half)
+    pos_start[i + 1L] <- pmax(pos_start[i + 1L], half + 1L)
+  }
   starts <- pos_start
   ends <- pos_end
   changes <- rep("one_change", length(truth))
 
   if (negatives) {
-    edges <- sort(c(0L, as.vector(rbind(pos_start - 1L, pos_end + 1L)), n))
     # The gaps between consecutive positive regions carry no changepoint.
     gap_start <- c(1L, pos_end + 1L)
     gap_end <- c(pos_start - 1L, n - 1L)
@@ -354,8 +364,12 @@ cpt_label_error_curve <- function(x, labels, method = "pelt",
   series <- as_uni_vector(x, method)
   labels <- check_labels(labels)
   n <- length(series)
+  # One record for the grid search and the curve: an advisory about the
+  # series was repeated at every penalty, 60 times in one call.
+  seen <- new.env(parent = emptyenv())
   if (is.null(penalties)) {
-    penalties <- default_penalty_grid(series, method, change_in, ...)
+    penalties <- once_per_kind(
+      default_penalty_grid(series, method, change_in, ...), seen)
   }
   penalties <- sort(unique(as.numeric(penalties)))
   if (any(penalties <= 0)) {
@@ -363,12 +377,16 @@ cpt_label_error_curve <- function(x, labels, method = "pelt",
               "scale).", class = "bad_argument")
   }
 
-  rows <- lapply(penalties, function(p) {
-    cp <- tryCatch(
+  rows <- once_per_kind(lapply(penalties, function(p) {
+    # The low end of the grid is there to find too many, so being told that
+    # one of its fits did is no news.
+    cp <- withCallingHandlers(tryCatch(
       cpt_detect(series, method = method, change_in = change_in,
                  penalty = p, ...)$changepoints$cp,
       error = function(e) NULL
-    )
+    ), ggchangepoint_implausible_count = function(w) {
+      invokeRestart("muffleWarning")
+    })
     if (is.null(cp)) {
       return(tibble::tibble(penalty = p, n_cp = NA_integer_,
                             errors = NA_integer_,
@@ -381,7 +399,7 @@ cpt_label_error_curve <- function(x, labels, method = "pelt",
                    errors = e[["total_errors"]],
                    false_positive = e[["false_positive"]],
                    false_negative = e[["false_negative"]])
-  })
+  }), seen)
   out <- do.call(rbind, rows)
 
   # The target interval: the widest contiguous run of log-penalties over
@@ -611,13 +629,14 @@ cpt_learn_penalty <- function(series, labels, method = "pelt",
   feats <- do.call(rbind, lapply(series_list, cpt_features))
   rownames(feats) <- names(series_list)
 
-  targets <- do.call(rbind, lapply(seq_along(series_list), function(i) {
-    curve <- cpt_label_error_curve(series_list[[i]], label_list[[i]],
-                                   method = method, penalties = penalties,
-                                   ...)
-    tg <- attr(curve, "target")
-    c(lower = tg[1], upper = tg[2])
-  }))
+  targets <- do.call(rbind, once_per_kind(
+    lapply(seq_along(series_list), function(i) {
+      curve <- cpt_label_error_curve(series_list[[i]], label_list[[i]],
+                                     method = method, penalties = penalties,
+                                     ...)
+      tg <- attr(curve, "target")
+      c(lower = tg[1], upper = tg[2])
+    })))
   rownames(targets) <- names(series_list)
 
   usable <- is.finite(targets[, 1]) | is.finite(targets[, 2])

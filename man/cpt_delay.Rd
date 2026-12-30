@@ -23,7 +23,9 @@ cpt_delay(object, truth, max_delay = Inf)
 
 \item{truth}{Integer vector of true changepoint positions, on the same
 clock as the alarms. When \code{object} is a monitor built by
-\code{\link{cpt_replay}()} the baseline offset is applied automatically.}
+\code{\link{cpt_replay}()} the baseline offset is applied automatically.
+A changepoint is the last observation before the change, so an alarm at
+that observation is a false one and the shortest delay is 1.}
 
 \item{max_delay}{Alarms further than this after a change are treated as
 false alarms rather than late detections. Defaults to \code{Inf}.}

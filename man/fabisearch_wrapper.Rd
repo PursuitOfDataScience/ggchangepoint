@@ -90,17 +90,8 @@ the duration of the call and detaches it again afterwards.
 \donttest{
 # A change in *structure*, not in scale: two latent factors drive
 # different halves of the node set before and after the change.
-# Deliberately tiny: this is by far the most expensive engine in the
-# package (n_runs x n_reps factorisations per candidate split). Measured
-# at 5-6 s across fresh sessions, against 27 s for the 2 x 25 /
-# n_reps = 4
-# version this replaced, and this is the floor: `n_reps = 1` fails
-# inside fabisearch with "not enough 'x' observations" (the permutation
-# test needs two), and smaller matrices are not reliably cheaper because
-# the search then evaluates more splits relative to `min_dist` (2 x 10 at
-# min_dist = 8 measured 6.6 s). So this one example stays near CRAN's 5 s
-# budget by necessity; `cran-comments.md` says so. Use the defaults on
-# real data; the settings here are for the budget, not for detection.
+# The settings keep the example short: every candidate split costs
+# n_runs x n_reps factorisations. Use the defaults on real data.
 set.seed(2026)
 block <- function(n, cols) {
   f <- abs(stats::rnorm(n)) + 0.5
@@ -144,6 +135,7 @@ Other changepoint engines:
 \code{\link{idetect_wrapper}()},
 \code{\link{inspect_wrapper}()},
 \code{\link{kcp_wrapper}()},
+\code{\link{kernel_wrapper}()},
 \code{\link{kwc_wrapper}()},
 \code{\link{mcp_wrapper}()},
 \code{\link{mosum_wrapper}()},
@@ -153,6 +145,7 @@ Other changepoint engines:
 \code{\link{nsp_wrapper}()},
 \code{\link{ocd_wrapper}()},
 \code{\link{pilliat_wrapper}()},
+\code{\link{sbs_wrapper}()},
 \code{\link{segmented_wrapper}()},
 \code{\link{smuce_wrapper}()},
 \code{\link{sn_wrapper}()},
@@ -163,6 +156,7 @@ Other changepoint engines:
 \code{\link{var_wrapper}()},
 \code{\link{wbs2_wrapper}()},
 \code{\link{wbs_wrapper}()},
-\code{\link{wbsts_wrapper}()}
+\code{\link{wbsts_wrapper}()},
+\code{\link{wcm_wrapper}()}
 }
 \concept{changepoint engines}

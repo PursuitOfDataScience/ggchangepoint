@@ -10,22 +10,24 @@ cpt_confint(
   method = c("auto", "native", "nsp", "bootstrap", "posterior", "conformal"),
   B = 200,
   seed = NULL,
+  score = "auto",
   ...
 )
 }
 \arguments{
-\item{object}{A \code{ggcpt} object.}
+\item{object}{A \code{ggcpt} object, or a \code{\link{cpt_monitor}()}
+that has raised alarms (see the section on alarms).}
 
 \item{level}{Confidence/credible level. Defaults to \code{0.95}. Honoured
-by the routes that compute an interval (\code{"bootstrap"},
-\code{"posterior"} and \code{"nsp"}) and \strong{ignored by}
-\code{"native"}, which reports the interval the engine already
-computed at whatever level it was asked for. Note that
-\code{method = "auto"} resolves to \code{"native"} whenever the engine
-supplied one, so an explicit \code{level} can go unused there too: it
-is reported in the \code{level} column either way, and supplying a
-level the answer does not carry now warns rather than passing
-silently. To choose the level yourself, name a computing route.}
+by the routes that compute an interval (\code{"conformal"},
+\code{"bootstrap"}, \code{"posterior"} and \code{"nsp"}) and
+\strong{ignored by} \code{"native"}, which reports the interval the
+engine already computed. The \code{level} column says at which level
+that was: \code{1 - alpha} for SMUCE and HSMUCE, so 0.5 at their
+default, and 0.95 for the others unless the fit was asked for another
+(\code{conf_level}). \code{method = "auto"} takes the native interval
+whenever there is one, and warns when you asked for a level it does not
+have. To choose the level yourself, name a computing route.}
 
 \item{method}{Which route to use:
   \describe{
@@ -51,7 +53,8 @@ silently. To choose the level yourself, name a computing route.}
       \code{source = "nsp_region"} and a changepoint in no region gets
       \code{NA}.}
     \item{\code{"bootstrap"}}{within-segment residual resampling (the
-      \code{\link{cpt_stability}()} scheme), re-running the detector and
+      \code{\link{cpt_stability}()} scheme; counts, waiting times and 0/1
+      outcomes are resampled as observed), re-running the detector and
       taking quantiles of the re-detected location. Model-agnostic and
       available for every engine; it measures the sampling variability of
       the \emph{procedure}, conditional on the fitted segmentation, and it
@@ -73,8 +76,8 @@ silently. To choose the level yourself, name a computing route.}
       every candidate is attached as the \code{"profile"} attribute.
       The score matches what changed: a mean shift, a variance change,
       both, or a rank statistic for a change in distribution; summed over
-      coordinates for a multivariate result. \code{B} sets the number of
-      permutations per candidate.}
+      coordinates for a multivariate result. \code{score} replaces it.
+      \code{B} sets the number of permutations per candidate.}
     \item{\code{"posterior"}}{a credible interval from the engine's
       posterior changepoint-probability profile (\code{bcp},
       \code{beast}): the narrowest \emph{contiguous} set of positions
@@ -108,8 +111,24 @@ is scoped to this call: \code{.Random.seed} is saved and restored, so a
 seeded call inside a simulation loop does not pin the loop's own
 stream.}
 
+\item{score}{What the conformal set measures a change by. Any choice
+covers; a good one is shorter. \code{"auto"} (default) takes what the
+result says changed. \code{"rank"} compares ranks (Peng, Wu, Yan, Shen
+and Zhang, 2026), which outliers and
+transformations of the data do not move: on t noise with two degrees of
+freedom and a change of two units its sets held 9 positions on average
+against 55 for \code{"mean"}, and on Gaussian noise both held 3.
+\code{"mean"}, \code{"var"} and \code{"meanvar"} are the Gaussian
+ones. Or a function of your own: given the observations of a window in
+order (a vector, or a matrix with one row each), it returns one number
+per split, the evidence for a change after the first, second, ... and
+last but one of them.}
+
 \item{...}{Passed to \code{\link{cpt_detect}()} on the bootstrap
-replicates, or to \code{\link{nsp_wrapper}()}.}
+replicates, or to \code{\link{nsp_wrapper}()}. For a monitor,
+\code{after} (how many observations after each alarm to use, default
+\code{50}) and \code{alarm} (which rows of
+\code{\link{alarms}(object)}, default all).}
 }
 \value{
 A tibble with one row per changepoint: \code{cp},
@@ -124,39 +143,81 @@ A tibble with one row per changepoint: \code{cp},
   that window).
   \code{method = "nsp"} returns \code{NA} bounds for a changepoint that
   falls in no region, which is a finding rather than a failure.
+
+  For a monitor, one row per alarm on the monitor's own clock:
+  \code{alarm}, \code{cp} (the best estimate of the last observation
+  before the change, with the data after the alarm included),
+  \code{ci_lower}, \code{ci_upper}, \code{level}, \code{source}
+  (\code{"sequential"}), \code{set_size} and \code{n_after} (how many
+  observations after the alarm were used). A \code{0} means a change as
+  old as the monitoring.
 }
 \description{
 Answers "where could this changepoint be?" for any result, and says which
 of five routes it used. \code{show_ci = TRUE} in \code{autoplot()} works
 only for the handful of engines that ship intervals of their own; this
-generic covers the rest, and (because the four routes mean genuinely
+generic covers the rest, and (because the five routes mean genuinely
 different things) reports the provenance in a \code{source} column
 rather than presenting them as interchangeable.
 }
 \section{How well these cover}{
 
-Measured over 120 replicates on a 200-point series with one changepoint
-at 100 and a jump of three standard deviations, at a nominal level of
-0.95: \code{"bootstrap"} on \code{pelt} covered 0.992 of the time with
-a mean width of 2.2; \pkg{strucchange}'s native intervals covered 1.000
-at width 4.4; \pkg{stepR}'s (\code{smuce}) covered 0.992 at width 4.6;
-and \code{"posterior"} on \pkg{bcp} covered 1.000 at width 157. Every
-route is \emph{conservative} (none under-covers), and the width is
-what separates them. The two native routes and the bootstrap are the
-ones to quote; see the note on \code{"posterior"} above for why its
-interval is so much wider.
+Measured with \code{\link{cpt_confint_coverage}()} at a level of 0.95, on
+1,024 series of 200 observations with one change after the hundredth,
+located by \code{pelt} unless another method is named. In brackets the
+mean width, in observations.
+\itemize{
+  \item A shift of three noise standard deviations: conformal 0.954 (0.5),
+    bootstrap 0.977 (2.3), NSP 0.999 (15.6), \pkg{strucchange}'s own
+    interval 0.994 (3.7), SMUCE's 0.996 (3.2, although its level is 0.5),
+    and the posterior of \pkg{bcp} 1.000 (157), for the reason given
+    above.
+  \item A shift of one: conformal 0.951 (16.9), bootstrap 0.947 (26.6).
+  \item A shift of two in \eqn{t_3} noise: conformal 0.945 (3.0),
+    bootstrap 0.951 (4.9).
+  \item A shift of two in noise with an autocorrelation of 0.3: conformal
+    0.924 (3.1), bootstrap 0.895 (5.8).
+  \item Counts with a mean of 3, then 6: conformal 0.959 (7.2), bootstrap
+    0.959 (11.9).
+  \item Waiting times with a mean of 1, then 3: conformal 0.969 (36.9),
+    bootstrap 0.922 (21.8).
+  \item 0/1 outcomes with a probability of 0.2, then 0.7, located by
+    \code{fastcpd}: conformal 0.974 (14.6), bootstrap 0.810 (27.9).
+}
+With independent observations the conformal set keeps its level
+throughout, and what separates the routes is the width. The bootstrap
+keeps it, or comes close, where the method is centred on the change: a
+method that puts it late, as \code{fastcpd} does for outcomes, puts it
+later again in every replicate. Both routes that resample single
+observations fall short under autocorrelation, which
+\code{\link{cpt_assumptions}()} checks for.
+}
 
-The conformal route was measured with \code{\link{cpt_confint_coverage}()}
-on the same design (300 replicates per cell, \code{pelt}, level 0.95).
-For a jump of three standard deviations it covered 0.960 at a mean width
-of 0.5 (the bootstrap: 0.973 at 2.0); for a jump of one standard
-deviation 0.970 at 18.6, where the bootstrap fell short of the level at
-0.926 (width 25.8); under \eqn{t_3} noise with a jump of two, 0.963 at
-3.5 (bootstrap 0.943 at 4.4). Its guarantee assumes exchangeable
-observations within each segment, and under AR(1) noise with
-\eqn{\rho = 0.3} it covered 0.920 (bootstrap 0.887): dependent noise
-shortens every interval here, and \code{\link{cpt_assumptions}()}
-checks for it.
+\section{When did the change behind an alarm start?}{
+
+For a monitor, each alarm gets a confidence set for the start of its
+change. An interval computed as if the alarm had been a fixed end of the
+sample does not cover, because the alarm chose when to stop looking. The
+set of Saha and Ramdas (2026) used here does, whatever the distribution of
+the data, when the observations before the change are exchangeable and so
+are those after it. A start is kept unless one of two tests rejects it:
+that the observations after it are exchangeable, and that those before it
+are (the baseline included). Each test bets on the ranks of the
+observations as they are met going away from the start, and never
+accumulates 1 / a times its stake with a probability of more than a, at
+any time (Ville's inequality). \code{alpha} is split between the two and
+reduced by the chance that a false alarm would have come first, about
+\eqn{(1 - 1/b)^t} for a run length of \eqn{b} after \eqn{t}
+observations. Nothing is random. Tied values share their mid-rank.
+
+At the alarm itself the data after the change are few and the set is
+wide. It narrows as they arrive, so the \code{after} observations that
+followed the alarm are used too, up to the next alarm's change. Measured
+on a shift of one standard deviation after 150 observations, with a CUSUM:
+median widths of 89, 30 and 25 at 25, 50 and 100 observations after the
+alarm for normal data, 28, 21 and 20 for \eqn{t_3} data; for two standard
+deviations 12, 10 and 9. It contained the true start in 98\% or more of
+the series in every case, at a level of 95\%.
 }
 
 \examples{
@@ -164,10 +225,29 @@ set.seed(2026)
 x <- c(rnorm(80), rnorm(80, 4))
 fit <- cpt_detect(x, method = "pelt")
 cpt_confint(fit, method = "conformal", B = 50, seed = 1)
+cpt_confint(fit, method = "conformal", score = "rank", B = 50, seed = 1)
+# a score of your own: the difference of the medians on the two sides
+medians <- function(x) {
+  vapply(seq_len(length(x) - 1), function(k) {
+    abs(median(x[1:k]) - median(x[(k + 1):length(x)])) *
+      sqrt(k * (length(x) - k))
+  }, numeric(1))
+}
+short <- cpt_detect(x[66:95], method = "pelt")
+cpt_confint(short, method = "conformal", score = medians, B = 20, seed = 1)
 cpt_confint(fit, method = "bootstrap", B = 25, seed = 1)
+
+# when did the change behind an alarm start?
+mon <- cpt_monitor("cusum", baseline = rnorm(100))
+mon <- cpt_update(mon, c(rnorm(80), rnorm(80, 2)))
+cpt_confint(mon)
 }
 \references{
 \insertRef{hore2026conch}{ggchangepoint}
+
+\insertRef{peng2026arc}{ggchangepoint}
+
+\insertRef{saha2026start}{ggchangepoint}
 }
 \seealso{
 \code{\link{cpt_confint_coverage}()}, which measures how often

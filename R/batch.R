@@ -7,7 +7,9 @@
 #' \pkg{future.apply} package is available, with parallel-safe RNG.
 #'
 #' @param x For \code{cpt_batch()}, a numeric matrix or data frame (columns
-#'   are series) or a list of numeric vectors; for the \code{print()} and
+#'   are series) or a list of numeric vectors. Series that bring their own
+#'   time stamps (\code{ts}, \code{xts}, \code{zoo}, \code{tsibble}) keep
+#'   them, as in \code{\link{cpt_detect}()}. For the \code{print()} and
 #'   \code{tidy()} methods, a \code{ggcpt_batch} object.
 #' @param method Detection method, passed to \code{\link{cpt_detect}()}.
 #' @param change_in What to detect change in, passed to
@@ -16,8 +18,9 @@
 #'   vector of dates, say), or a named list of one index per series. A list
 #'   has to cover every series, with indices of one type, because
 #'   \code{tidy()} and \code{autoplot()} stack them into one table and one
-#'   axis. Carried onto each result and used by \code{tidy()} and \code{autoplot()}, so a
-#'   faceted plot of fifty series shows dates rather than positions.
+#'   axis. Carried onto each result and used by \code{tidy()} and
+#'   \code{autoplot()}, so a faceted plot of fifty series shows dates rather
+#'   than positions. Replaces the time stamps the series bring themselves.
 #' @param seed Optional seed for reproducible parallel execution (passed to
 #'   \code{future.apply::future_lapply()} as \code{future.seed}; applied via
 #'   \code{set.seed()} when running sequentially). The seed is scoped to
@@ -32,17 +35,29 @@
 #'   \code{bocpd} are in the tens of MB, and a panel multiplies that by the
 #'   number of series. Everything else on the object, including
 #'   \code{tidy()} and \code{autoplot()}, is unaffected; only accessors
-#'   that read \code{$fit} (\code{cpt_statistic()},
-#'   \code{ggcpt_posterior()}, \code{cpt_confint(engine = \"native\")})
-#'   need it.
+#'   that read \code{$fit} (\code{\link{cpt_statistic}()},
+#'   \code{\link{ggcpt_posterior}()},
+#'   \code{\link{cpt_confint}(type = "native")}) need it.
+#' @param on_error What to do about a series that cannot be segmented (too
+#'   short for the method, missing values without \code{na_action}, an engine
+#'   that fails on it): \code{"stop"} (the default) ends the run and names
+#'   the series; \code{"record"} keeps its row, with \code{NA} for the
+#'   number of changepoints and the message in an \code{error} column, and
+#'   carries on. A member that is not a numeric series, and a request that
+#'   could not work for any series (an unknown method, an engine that is not
+#'   installed, a change type the method does not offer), stop either way.
 #' @param ... Additional arguments passed to every \code{cpt_detect()} call.
 #' @return A \code{ggcpt_batch} object: a tibble with one row per series and
 #'   columns \code{series}, \code{n_changepoints}, \code{changepoints} (a
 #'   list-column of tidy tibbles), and \code{result} (a list-column of
-#'   \code{ggcpt} objects). Methods: \code{print()}, \code{tidy()} (one row
-#'   per changepoint across all series, with columns \code{series},
-#'   \code{cp} and \code{cp_value}), and \code{autoplot()} (faceted
-#'   small-multiples with each series' changepoints).
+#'   \code{ggcpt} objects), plus \code{error} under \code{on_error =
+#'   "record"} (\code{NA} for a series that was segmented; one that was not
+#'   has \code{NULL} for its \code{result}). Methods: \code{print()},
+#'   \code{tidy()} (one row per changepoint across all series, with columns
+#'   \code{series}, \code{cp} and \code{cp_value}, and \code{cp_index} when
+#'   the series carry a time index), and \code{autoplot()} (faceted
+#'   small-multiples with each series' changepoints; a series that was not
+#'   segmented is named in the caption instead of drawn).
 #' @export
 #' @examples
 #' set.seed(2026)
@@ -51,10 +66,19 @@
 #' batch
 #' tidy(batch)
 #' ggplot2::autoplot(batch)
+#'
+#' # One bad series need not cost the other 99
+#' cpt_batch(list(a = X[, "a"], b = c(1, 2)), on_error = "record")
 cpt_batch <- function(x, method = "pelt", change_in = "mean", index = NULL,
-                      seed = NULL, keep_fit = TRUE, ...) {
+                      seed = NULL, keep_fit = TRUE,
+                      on_error = c("stop", "record"), ...) {
   validate_flag(keep_fit, "keep_fit")
+  on_error <- cpt_match_arg(on_error)
   series_list <- batch_series_list(x)
+  # Members with time stamps of their own go to the detector as they are.
+  # Reduced to bare numbers they lost the dates, and a monthly `ts` its
+  # frequency, which is the season `bfast` fits.
+  source <- batch_sources(series_list, index_given = !is.null(index))
 
   has_future <- requireNamespace("future", quietly = TRUE) &&
     requireNamespace("future.apply", quietly = TRUE) &&
@@ -114,8 +138,8 @@ cpt_batch <- function(x, method = "pelt", change_in = "mean", index = NULL,
                     length(series_list), "): ")
     tryCatch(
       withCallingHandlers(
-        cpt_detect(series_list[[i]], method = method, change_in = change_in,
-                   index = index_for(i), ...),
+        cpt_detect(source[[i]] %||% series_list[[i]], method = method,
+                   change_in = change_in, index = index_for(i), ...),
         # Named like an error from the same series: in a panel of fifty, a
         # warning that "`x` has only 3 observations" said what and not
         # which. Re-raised with its class and fields intact.
@@ -125,6 +149,10 @@ cpt_batch <- function(x, method = "pelt", change_in = "mean", index = NULL,
           invokeRestart("muffleWarning")
         }),
       error = function(e) {
+        if (on_error == "record" && is_series_failure(e)) {
+          return(structure(conditionMessage(e), class = "cpt_failed",
+                           condition_class = class(e)[1]))
+        }
         cpt_rethrow(e, "Series `", names(series_list)[i], "` (", i, " of ",
                     length(series_list), "): ")
       }
@@ -148,17 +176,27 @@ cpt_batch <- function(x, method = "pelt", change_in = "mean", index = NULL,
     lapply(seq_along(series_list), run_one)
   }
   names(results) <- names(series_list)
+  failed <- vapply(results, inherits, logical(1), what = "cpt_failed")
+  errors <- rep(NA_character_, length(results))
+  errors[failed] <- vapply(results[failed], as.character, character(1))
+  results[failed] <- list(NULL)
   if (!keep_fit) {
-    results <- lapply(results, function(r) { r$fit <- NULL; r })
+    results <- lapply(results, function(r) {
+      if (!is.null(r)) r$fit <- NULL
+      r
+    })
   }
 
+  no_cp <- tibble::tibble(cp = integer(0), cp_value = numeric(0))
   out <- tibble::tibble(
     series = names(series_list),
-    n_changepoints = unname(vapply(results, function(r) nrow(r$changepoints),
-                                   integer(1))),
-    changepoints = lapply(results, function(r) r$changepoints),
+    n_changepoints = unname(vapply(results, function(r) {
+      if (is.null(r)) NA_integer_ else nrow(r$changepoints)
+    }, integer(1))),
+    changepoints = lapply(results, function(r) r$changepoints %||% no_cp),
     result = results
   )
+  if (on_error == "record") out$error <- errors
   class(out) <- c("ggcpt_batch", class(out))
   attr(out, "method") <- method
   attr(out, "change_in") <- change_in
@@ -170,9 +208,16 @@ cpt_batch <- function(x, method = "pelt", change_in = "mean", index = NULL,
 #' @export
 print.ggcpt_batch <- function(x, ...) {
   cat("ggcpt_batch (", nrow(x), " series, method: ",
-      attr(x, "method") %||% "?", ")\n\n", sep = "")
-  cols <- intersect(c(attr(x, "group_vars"), "series", "n_changepoints"),
-                    names(x))
+      attr(x, "method") %||% "?", ")\n", sep = "")
+  err <- x[["error", exact = TRUE]]
+  bad <- which(!is.na(err))
+  if (length(bad) > 0) {
+    cat("Not segmented: ", length(bad), " of ", nrow(x), " series (first: `",
+        x$series[bad[1]], "`: ", err[bad[1]], ")\n", sep = "")
+  }
+  cat("\n")
+  cols <- intersect(c(attr(x, "group_vars"), "series", "n_changepoints",
+                      if (length(bad) > 0) "error"), names(x))
   print(tibble::as_tibble(x)[, cols], n = 20)
   invisible(x)
 }
@@ -208,6 +253,14 @@ tidy.ggcpt_batch <- function(x, ...) {
 #' @rdname cpt_batch
 #' @export
 autoplot.ggcpt_batch <- function(object, ...) {
+  failed <- vapply(object$result, is.null, logical(1))
+  if (all(failed)) {
+    cpt_abort("None of the ", nrow(object), " series was segmented, so there ",
+              "is nothing to draw; the `error` column says why.",
+              class = "capability_absent")
+  }
+  not_drawn <- object$series[failed]
+  object <- object[!failed, , drop = FALSE]
   panel_data <- do.call(rbind, lapply(seq_len(nrow(object)), function(i) {
     res <- object$result[[i]]
     d <- tibble::tibble(index = plot_index(res), value = res$data$value)
@@ -225,7 +278,14 @@ autoplot.ggcpt_batch <- function(object, ...) {
     ggplot2::facet_wrap(~series, scales = "free_y") +
     ggplot2::labs(x = x_lab, y = "Value",
                   title = paste0("Batch changepoint detection (",
-                                 attr(object, "method") %||% "?", ")"))
+                                 attr(object, "method") %||% "?", ")"),
+                  caption = if (length(not_drawn) > 0) {
+                    paste0("Not segmented: ",
+                           paste(utils::head(not_drawn, 5), collapse = ", "),
+                           if (length(not_drawn) > 5) {
+                             paste0(" and ", length(not_drawn) - 5, " more")
+                           })
+                  })
 
   if (nrow(cp_data) > 0) {
     cp_data$series <- factor(cp_data$series, levels = series_levels)
@@ -245,12 +305,67 @@ autoplot.ggcpt_batch <- function(object, ...) {
   p
 }
 
+# Internal: did this series fail, or could the request not have worked for
+# any series? Only the first is recorded under `on_error = "record"`: a table
+# of fifty rows that all say "no such method" is a typo reported fifty times.
+#' @noRd
+is_series_failure <- function(e) {
+  inherits(e, "ggchangepoint_error") &&
+    !inherits(e, c("ggchangepoint_unsupported",
+                   "ggchangepoint_engine_missing",
+                   "ggchangepoint_wrong_dimension",
+                   "ggchangepoint_internal_error"))
+}
+
+# Internal: does this object carry time stamps of its own?
+#' @noRd
+has_own_index <- function(x) {
+  stats::is.ts(x) || inherits(x, c("xts", "zoo", "tbl_ts"))
+}
+
+# Internal: the members of a panel in the form they were given, for those
+# with time stamps of their own (see batch_series_list(), which records
+# them), or NULL when there are none to use. tidy() and autoplot() stack the
+# indices into one column and one axis, so a panel in which only some
+# series have one, or in which they are of different types, is reported in
+# positions, and says so. With `index` given the time stamps are replaced
+# anyway and only the rest of the object (a `ts` frequency) is used.
+#' @noRd
+batch_sources <- function(series_list, index_given = FALSE) {
+  source <- attr(series_list, "source")
+  if (is.null(source) || index_given) return(source)
+  kinds <- vapply(source, function(s) {
+    if (is.null(s)) "none" else {
+      class(as_cpt_series(s, check_regular = FALSE)$index)[1]
+    }
+  }, character(1))
+  if (length(unique(kinds)) == 1L) return(source)
+  has <- kinds != "none"
+  cpt_warn("The series do not share one kind of time index (",
+           if (!all(has)) {
+             paste0(sum(!has), " of ", length(has), " have none")
+           } else {
+             paste(unique(kinds), collapse = ", ")
+           }, "), so results are reported in observation positions. Give ",
+           "`index =` to use dates.", class = "argument_ignored")
+  NULL
+}
+
 # Internal: a panel as a named list of numeric vectors, from a list of
 # series, a matrix or a data frame (one column per series). Shared by
-# cpt_batch() and cpt_screen(), so both refuse the same inputs in the same
-# words.
+# cpt_batch(), cpt_screen() and cpt_panel(), so all refuse the same inputs
+# in the same words. Members with time stamps of their own are kept in the
+# attribute `source`, NULL for the others.
 #' @noRd
 batch_series_list <- function(x, caller = "cpt_batch()") {
+  # A fit is a list too, and its parts are not series: say how to pass its own.
+  if (is_ggcpt(x)) coerce_series_values(x)
+  source <- if (is.list(x) && !is.data.frame(x)) {
+    lapply(x, function(xi) if (has_own_index(xi)) xi)
+  } else if (is.matrix(x) && has_own_index(x)) {
+    lapply(seq_len(ncol(x)), function(j) x[, j])
+  }
+  if (all(vapply(source, is.null, logical(1)))) source <- NULL
   series_list <- if (is.list(x) && !is.data.frame(x)) {
     if (length(x) == 0L) {
       cpt_abort("`x` is empty: `", caller, "` needs at least one series.",
@@ -268,6 +383,13 @@ batch_series_list <- function(x, caller = "cpt_batch()") {
       label <- paste0("Series ", if (nzchar(nm)) paste0("`", nm, "` ") else "",
                       "(", i, " of ", length(x), ")")
       xi <- x[[i]]
+      if (has_own_index(xi)) {
+        xi <- withCallingHandlers(
+          as_cpt_series(xi, check_regular = FALSE)$values,
+          error = function(e) {
+            cpt_rethrow(e, label, ": ")
+          })
+      }
       # A panel is documented as "a list of numeric vectors", and that is
       # load-bearing: as.numeric() on a matrix unrolls it column after
       # column, so an 80x2 member became a 160-point series and reported a
@@ -308,5 +430,6 @@ batch_series_list <- function(x, caller = "cpt_batch()") {
   # De-duplicate so downstream factor levels (in autoplot()/tidy()) are
   # unique; duplicate column names otherwise crash factor construction.
   names(series_list) <- make.unique(as.character(nms))
+  attr(series_list, "source") <- source
   series_list
 }
