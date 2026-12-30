@@ -133,7 +133,7 @@ sequential detection on a stream and its detection-delay accounting.
 > baseline. Three methods: `kernel` (`kernel_wrapper()`) for texts,
 > networks and anything else with a distance, `wcm` (`wcm_wrapper()`) for
 > autocorrelated series, and `sbs` (`sbs_wrapper()`) for many series that
-> change together. [The last section](#the-0.9.0-surface) runs them.
+> change together. [The last section](#surface-090) runs them.
 
 ```{r data}
 set.seed(2026)
@@ -965,7 +965,7 @@ ga_wrapper(ar_noise + rep(c(0, 1.5), each = 100), seed = 1)$changepoints
 nrow(ga_wrapper(ar_noise, seed = 1)$changepoints)
 ```
 
-# The 0.9.0 surface
+# The 0.9.0 surface {#surface-090}
 
 ## A penalty calibrated to this series
 

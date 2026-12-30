@@ -75,6 +75,11 @@ posterior samples, with a warning rather than an error. This wrapper
 checks for that and says so plainly instead of failing several frames
 later inside \code{summary()}. Everything else in the package works
 without JAGS.
+
+On macOS install JAGS from \url{https://mcmc-jags.sourceforge.io}, which is
+where CRAN's \pkg{rjags} looks for it. Homebrew's JAGS brings a second
+OpenMP library with it, and R aborts when an engine that uses threads, such
+as \pkg{fastcpd}, runs in the same session.
 }
 
 \examples{

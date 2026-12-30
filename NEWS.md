@@ -350,6 +350,8 @@ These change numbers that code written for 0.8.0 may rely on. The section
   *Streaming* have new sections, *Choosing a method* has branches for
   panels, distances, monitors and calibrated penalties, and every exported
   function appears on a page.
+- `?mcp_wrapper` says which JAGS to install on macOS. Homebrew's makes R
+  abort next to an engine that uses threads.
 
 # ggchangepoint 0.8.0
 

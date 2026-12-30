@@ -52,6 +52,11 @@ mcp_has_samples <- function(fit) {
 #' later inside \code{summary()}. Everything else in the package works
 #' without JAGS.
 #'
+#' On macOS install JAGS from \url{https://mcmc-jags.sourceforge.io}, which is
+#' where CRAN's \pkg{rjags} looks for it. Homebrew's JAGS brings a second
+#' OpenMP library with it, and R aborts when an engine that uses threads, such
+#' as \pkg{fastcpd}, runs in the same session.
+#'
 #' @return A \code{ggcpt} object. The changepoints tibble carries the
 #'   posterior mean location together with \code{ci_lower}/\code{ci_upper}
 #'   from the posterior quantiles, each converted from \pkg{mcp}'s

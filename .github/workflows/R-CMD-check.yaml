@@ -76,11 +76,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install JAGS (Linux)
+      - name: Install JAGS (Linux and macOS)
         id: jags
-        if: runner.os == 'Linux'
-        # JAGS 5, which rjags needs since 5-5; apt's JAGS is 4.3.2, so the
-        # script builds it from source (.github/install-jags.sh). JAGS is
+        if: runner.os != 'Windows'
+        # JAGS 5, which rjags needs since 5-5: built from source on Linux,
+        # where apt's JAGS is 4.3.2, and the official installer on macOS
+        # (.github/install-jags.sh says why not Homebrew's). JAGS is
         # optional here (`_R_CHECK_FORCE_SUGGESTS_: false` above, and every
         # use of mcp is guarded), so a failure must leave the check running.
         # It used to, by just warning; but rjags has no Linux binary now and
@@ -91,10 +92,6 @@ jobs:
             echo "::warning::JAGS did not install; rjags and mcp are left out and mcp-dependent tests will skip"
             echo "ignore=rjags=?ignore mcp=?ignore" >> "$GITHUB_OUTPUT"
           }
-
-      - name: Install JAGS (macOS)
-        if: runner.os == 'macOS'
-        run: brew install jags || echo "::warning::jags did not install; mcp-dependent tests will skip"
 
       - uses: r-lib/actions/setup-pandoc@v2
 
@@ -163,9 +160,8 @@ jobs:
         # requireNamespace(), which is FALSE either way, but R CMD check sees
         # an installed package and runs the code paths regardless.
         #
-        #   rjags  Library not loaded: /usr/local/lib/libjags.4.dylib  (arm64
-        #          macOS: brew is /opt/homebrew, the CRAN binary wants the old
-        #          path) and, on Windows, no JAGS at all.
+        #   rjags  on Windows, no JAGS at all; on macOS it did not find
+        #          Homebrew's JAGS until 2026-12.
         #   roll   symbol not found in flat namespace ___kmpc_critical.
         #
         # CRAN has all 13 flavours OK because CRAN does not have these
