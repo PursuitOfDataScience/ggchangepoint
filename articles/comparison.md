@@ -13,7 +13,7 @@ This article presents the comparison and evaluation toolkit of
 **ggchangepoint**: visual comparison across methods
 ([`ggcpt_compare()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/ggcpt_compare.md)),
 a common tidy representation of competing segmentations
-([`ggcpt_compare_table()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/ggcpt_compare_table.md)),
+([`ggcpt_compare_table()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/ggcpt_compare.md)),
 a metrics module implementing precision/recall/F1 under one-to-one
 matching, the covering metric, Hausdorff distance, and the adjusted Rand
 index
@@ -140,32 +140,35 @@ ggcpt_compare(x, methods = cmp_methods, layout = "overlay")
 coloured by method](comparison_files/figure-html/compare-overlay-1.png)
 
 For a numeric rather than visual comparison,
-[`ggcpt_compare_table()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/ggcpt_compare_table.md)
-returns one tidy tibble with a row per (method, changepoint) pair; a
-method that found nothing contributes a single row with `cp = NA`, which
-is the table’s version of keeping the empty panel:
+[`ggcpt_compare_table()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/ggcpt_compare.md)
+returns one tidy tibble with a row per (method, changepoint) pair. A
+method that found nothing contributes a single row with `cp = NA` and
+`status = "none"`, which is the table’s version of keeping the empty
+panel, and one that could not run says `"failed"` and why in `message`:
 
 ``` r
 
 ggcpt_compare_table(x, methods = cmp_methods)
-#> # A tibble: 9 × 3
-#>   method    cp cp_value
-#>   <chr>  <int>    <dbl>
-#> 1 pelt     150    1.05 
-#> 2 pelt     300    3.14 
-#> 3 binseg   143   -0.796
-#> 4 binseg   151    1.86 
-#> 5 binseg   300    3.14 
-#> 6 fpop     150    1.05 
-#> 7 fpop     300    3.14 
-#> 8 wbs      150    1.05 
-#> 9 wbs      300    3.14
+#> # A tibble: 9 × 5
+#>   method    cp cp_value status message
+#>   <chr>  <int>    <dbl> <chr>  <chr>  
+#> 1 pelt     150    1.05  found  NA     
+#> 2 pelt     300    3.14  found  NA     
+#> 3 binseg   143   -0.796 found  NA     
+#> 4 binseg   151    1.86  found  NA     
+#> 5 binseg   300    3.14  found  NA     
+#> 6 fpop     150    1.05  found  NA     
+#> 7 fpop     300    3.14  found  NA     
+#> 8 wbs      150    1.05  found  NA     
+#> 9 wbs      300    3.14  found  NA
 ```
 
 Because every row carries the same columns, this table pipes directly
 into **dplyr**/**ggplot2** summaries: counting detections per method,
-plotting location agreement, and so on (Wickham 2016). When the
-detectors are slow,
+plotting location agreement, and so on (Wickham 2016). Both functions
+also take fits already made,
+`ggcpt_compare(x, methods = list("pelt", tuned = my_fit))`, so a tuned
+fit can stand beside the defaults. When the detectors are slow,
 [`ggcpt_compare()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/ggcpt_compare.md)
 honours
 [`future::plan()`](https://future.futureverse.org/reference/plan.html)
@@ -179,10 +182,11 @@ $`\mathcal{P} = \{p_1, \dots, p_M\}`$ with the following quantities.
 
 **Precision, recall, and F1 under one-to-one matching.** A prediction
 $`p`$*matches* a truth $`t`$ if $`|p - t| \le \texttt{margin}`$.
-Matching is one-to-one: predictions are scanned in increasing order and
-each takes the earliest unmatched truth within the margin, so each truth
-is claimed by at most one prediction (for points on a line this greedy
-rule attains a maximum matching). With $`\mathrm{TP}`$ matched pairs,
+Matching is one-to-one: of all the pairings that leave no point in two
+pairs, the one used has the most pairs and, among those, the smallest
+total distance. So each truth is claimed by at most one prediction, and
+by the nearest where there is a choice. With $`\mathrm{TP}`$ matched
+pairs,
 ``` math
 \mathrm{precision} = \frac{\mathrm{TP}}{|\mathcal{P}|}, \qquad
 \mathrm{recall} = \frac{\mathrm{TP}}{|\mathcal{T}|}, \qquad
@@ -307,11 +311,10 @@ cpt_metrics(pred = c(100, 700), truth = c(100, 300), n = 500)
 
 For real data, “ground truth” is often a set of human annotations that
 disagree with one another. The Turing Change Point Dataset benchmark
-(van den Burg and Williams 2020) therefore scores a prediction against
-*each* annotator and averages.
+(van den Burg and Williams 2020) has scores made for that, and
 [`cpt_metrics_annotated()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_metrics_annotated.md)
-implements this convention: it takes a list of annotation vectors and
-returns the averaged precision, recall, F1, and covering.
+computes them, so a number from here can be set beside the published
+ones:
 
 ``` r
 
@@ -324,16 +327,23 @@ cpt_metrics_annotated(pred = c(150, 300), annotations, n = 500, margin = 5)
 #> # A tibble: 1 × 7
 #>       n n_annotators n_pred precision recall    f1 covering
 #>   <int>        <int>  <int>     <dbl>  <dbl> <dbl>    <dbl>
-#> 1   500            3      2     0.833      1 0.889    0.895
+#> 1   500            3      2         1      1     1    0.895
+cpt_metrics_annotated(pred = c(150, 400), annotations, n = 500, margin = 5)
+#> # A tibble: 1 × 7
+#>       n n_annotators n_pred precision recall    f1 covering
+#>   <int>        <int>  <int>     <dbl>  <dbl> <dbl>    <dbl>
+#> 1   500            3      2     0.667  0.778 0.718    0.718
 ```
 
-Averaging *per annotator* rather than pooling the annotations matters.
-The prediction matches both of the first two annotators completely;
-against the third it finds the one change that annotator marked but also
-reports a second one, scoring precision $`1/2`$ and recall $`1`$. The
-averages are therefore precision $`5/6`$ and recall $`1`$: the
-disagreement is charged to precision, which is the honest place for it,
-since the extra detection may well be real and merely unannotated.
+The two halves of F1 treat disagreement differently. **Precision** asks
+whether *anybody* marked a predicted change, so the first prediction is
+right on both counts although the third annotator did not see the second
+change. **Recall** asks each annotator in turn and averages. The second
+prediction has a change at 400 that nobody marked, which costs
+precision, and misses the one at 300 that two of the three did, which
+costs recall. The benchmark adds the start of the series to every set,
+so that a prediction or an annotator with no changes can be scored; that
+start is the second of the two matches in the precision of $`2/3`$.
 
 ## Visual evaluation
 
@@ -384,12 +394,14 @@ Some engines deliver genuine confidence statements for changepoint
 the probability of overestimating the number of changepoints, and
 returns a confidence interval for every location; the Bai-Perron dynamic
 program (Bai and Perron 2003; Zeileis et al. 2002) returns break-date
-intervals for regression breaks. Four wrapped engines report such
-intervals (`smuce`, `hsmuce`, `strucchange`, and `segmented`) as
-`ci_lower`/`ci_upper` columns on the `ggcpt` changepoints tibble, which
-`autoplot(show_ci = TRUE)` draws as whiskers below the series.
-`show_fit = TRUE` adds the engine’s own fitted signal, available here
-and from `decafs`, `cpop`, `segmented`, `bcp`, and `beast`:
+intervals for regression breaks. The methods that report such intervals
+(`smuce`, `hsmuce`, `strucchange`, `segmented`, `nsp`, `mcp`, `bfast`,
+`taylor`) do so as `ci_lower`/`ci_upper` columns on the `ggcpt`
+changepoints tibble, which `autoplot(show_ci = TRUE)` draws as whiskers
+below the series; `nsp` reports a region. `show_fit = TRUE` adds the
+engine’s own fitted signal, where there is one (`smuce`, `hsmuce`,
+`cpop`, `bcp`, `bocpd`, `beast`, `decafs`, `segmented`, `envcpt`, `mcp`,
+`bfast`, `gfpop`):
 
 ``` r
 
@@ -455,10 +467,12 @@ autoplot(st)
 original changepoints marked as dashed
 rules](comparison_files/figure-html/stability-1.png)
 
-Both changepoints here are re-detected in every replicate, so the point
-estimate is as stable as this diagnostic can report. The profile is also
-informative where the print method is silent: a broad, low plateau marks
-a region the detector keeps splitting somewhere without agreeing where.
+Both changepoints here are re-detected in every replicate, and both are
+found again when the series is run backwards (`survives_reversal`), so
+the point estimate is as stable as this diagnostic can report. The
+profile is also informative where the print method is silent: a broad,
+low plateau marks a region the detector keeps splitting somewhere
+without agreeing where.
 
 ### Penalty-path sensitivity: CROPS
 
@@ -635,7 +649,7 @@ of **ggchangepoint**’s toolkit follows three principles. First, *a
 common representation makes comparison trivial*: because every engine
 returns the same `ggcpt` contract in the same location convention,
 [`ggcpt_compare()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/ggcpt_compare.md)
-and the metrics module work for all 53 wired methods without special
+and the metrics module work for all 56 wired methods without special
 cases. Second, *metrics must agree with their pictures*:
 [`ggcpt_eval()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/ggcpt_eval.md)
 and
@@ -648,7 +662,7 @@ trusted, and all three render directly with **ggplot2** (Wickham 2016).
 
 One warning belongs next to all of this. Running several methods and
 reporting the one that found a change, as if it were the only one run,
-is a garden of forking paths, and 53 methods behind one call make it
+is a garden of forking paths, and 56 methods behind one call make it
 easier here than anywhere else. A method chosen for its answer carries
 no valid p-value, and neither does a test at its changepoints: choose
 the method before looking at the series
@@ -671,7 +685,7 @@ Systems* 51 (2): 339–67. <https://doi.org/10.1007/s10115-016-0987-z>.
 
 Bai, Jushan, and Pierre Perron. 2003. “Computation and Analysis of
 Multiple Structural Change Models.” *Journal of Applied Econometrics* 18
-(1): 1–22.
+(1): 1–22. <https://doi.org/10.1002/jae.659>.
 
 Donoho, David L, and John M Johnstone. 1994. “Ideal Spatial Adaptation
 by Wavelet Shrinkage.” *Biometrika* 81 (3): 425–55.
@@ -679,12 +693,12 @@ by Wavelet Shrinkage.” *Biometrika* 81 (3): 425–55.
 
 Frick, Klaus, Axel Munk, and Hannes Sieling. 2014. “Multiscale Change
 Point Inference.” *Journal of the Royal Statistical Society: Series B*
-76 (3): 495–580.
+76 (3): 495–580. <https://doi.org/10.1111/rssb.12047>.
 
-Haynes, Kaylea, Paul Fearnhead, and Idris A Eckley. 2017. “A
-Computationally Efficient Nonparametric Approach for Changepoint
-Detection.” *Statistics and Computing* 27 (5): 1313–29.
-<https://doi.org/10.1007/s11222-016-9687-5>.
+Haynes, Kaylea, Idris A Eckley, and Paul Fearnhead. 2017.
+“Computationally Efficient Changepoint Detection for a Range of
+Penalties.” *Journal of Computational and Graphical Statistics* 26 (1):
+134–43. <https://doi.org/10.1080/10618600.2015.1116445>.
 
 Killick, Rebecca, Paul Fearnhead, and Idris A Eckley. 2012. “Optimal
 Detection of Changepoints with a Linear Computational Cost.” *Journal of
@@ -694,6 +708,7 @@ the American Statistical Association* 107 (500): 1590–98.
 Matteson, David S, and Nicholas A James. 2014. “A Nonparametric Approach
 for Multiple Change Point Analysis of Multivariate Data.” *Journal of
 the American Statistical Association* 109 (505): 334–45.
+<https://doi.org/10.1080/01621459.2013.849605>.
 
 Truong, Charles, Laurent Oudre, and Nicolas Vayatis. 2020. “Selective
 Review of Offline Change Point Detection Methods.” *Signal Processing*
@@ -714,4 +729,4 @@ Schwarz’ Criterion.” *Statistics & Probability Letters* 6 (3): 181–89.
 Zeileis, Achim, Friedrich Leisch, Kurt Hornik, and Christian Kleiber.
 2002. “Strucchange: An r Package for Testing for Structural Change in
 Linear Regression Models.” *Journal of Statistical Software* 7 (2):
-1–38.
+1–38. <https://doi.org/10.18637/jss.v007.i02>.

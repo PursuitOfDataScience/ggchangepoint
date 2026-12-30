@@ -13,7 +13,7 @@ engines and capabilities."><meta property="og:image" content="https://pursuitofd
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -99,6 +99,9 @@ engines and capabilities.</p>
   is accepted directly and its time index is carried through to
   <code><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">tidy()</a></code> and <code><a href="https://ggplot2.tidyverse.org/reference/autoplot.html" class="external-link">autoplot()</a></code>; so is a data frame together with
   <code>y</code> (and optionally <code>index</code>).</p>
+<p>Also a <code><a href="https://rdrr.io/r/stats/dist.html" class="external-link">dist</a></code> object, for observations that are not
+  numbers but can be compared: texts, networks, images. It is segmented by
+  <code><a href="kernel_wrapper.html">kernel_wrapper()</a></code>, the default (and only) method for one.</p>
 <p>Also a <strong>formula</strong> with <code>data</code>: <code>y ~ x1 + x2</code> fits
   breakpoints in a regression (methods <code>"strucchange"</code>,
   <code>"segmented"</code> and <code>"fastcpd"</code>; see <code><a href="cpt_methods.html">cpt_methods()</a></code>'s
@@ -151,9 +154,13 @@ not wrap.</p></dd>
 (<code>"MBIC"</code>, <code>"BIC"</code>, <code>"SIC"</code>, <code>"AIC"</code>,
 <code>"Hannan-Quinn"</code>, <code>"None"</code>) or a numeric penalty value.
 Defaults to <code>"MBIC"</code>. See the penalty-semantics section of
-<code><a href="cpt_penalty.html">cpt_penalty</a></code> for how each engine interprets it; methods
+<code><a href="cpt_penalty.html">cpt_penalty</a></code> for how each engine interprets it. Methods
 that use thresholds, significance levels, or posteriors instead of
-penalties ignore this argument, and <code>"segneigh"</code> falls back to
+penalties have no use for it: giving them one warns (class
+<code>ggchangepoint_penalty_ignored</code>) and names the argument that does
+the job. For <code>"kernel"</code> the default is a penalty calibrated by
+permutation, and only a number replaces it. <code>"segneigh"</code> falls
+back to
 <code>"SIC"</code> because <span class="pkg">changepoint</span> does not implement MBIC for
 Segment Neighbourhood. Note also that the default <code>"MBIC"</code> is
 resolved to a <em>numeric</em> value for the numeric-penalty engines

@@ -23,6 +23,7 @@ cpt_confint_coverage(
   level = 0.95,
   B = 100,
   seed = NULL,
+  score = "auto",
   ...
 )
 
@@ -82,6 +83,11 @@ autoplot(object, ...)
 
   Optional seed, scoped to this call.
 
+- score:
+
+  Score of the conformal route, as in
+  [`cpt_confint()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_confint.md).
+
 - ...:
 
   Passed to
@@ -125,6 +131,7 @@ Other inference:
 [`cpt_assumptions()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_assumptions.md),
 [`cpt_attribute()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_attribute.md),
 [`cpt_attribute_event()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_attribute_event.md),
+[`cpt_count_bound()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_count_bound.md),
 [`cpt_effect()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_effect.md),
 [`cpt_gof()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_gof.md),
 [`cpt_k_weights()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_k_weights.md),

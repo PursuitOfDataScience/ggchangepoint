@@ -27,7 +27,7 @@ their documentation."><meta property="og:image" content="https://pursuitofdatasc
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -137,17 +137,20 @@ one it implements.</p></dd>
 <p>With <code>change_in = "mean"</code> the upstream Normal cost assumes a noise
 standard deviation of 1 and the penalty is compared against the raw
 residual sum of squares, so a series with wider noise is under-penalised
-and over-segmented: about 39 changepoints instead of 1 at
-\(\sigma = 3\) on 200 observations (mean over 20 draws). Standardise the series first, or use
-<code>change_in = "mean_var"</code>, which estimates a variance per segment and
-is unaffected. See the scale-sensitivity section of
+and over-segmented: about 26 changepoints instead of 1 at
+\(\sigma = 3\) on 200 observations with one shift of five noise
+standard deviations (mean over 200 draws). Standardise the series first,
+or use <code>change_in = "mean_var"</code>, which estimates a variance per
+segment and is unaffected (1.04). See the scale-sensitivity section of
 <code><a href="cpt_detect.html">cpt_detect</a></code>.</p>
     </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
     <p>Killick R, Eckley I (2014).
 “changepoint: An R package for changepoint analysis.”
-<em>Journal of statistical software</em>, <b>58</b>(3), 1–19.</p>
+<em>Journal of statistical software</em>, <b>58</b>(3), 1–19.
+<a href="https://doi.org/10.18637/jss.v058.i03" class="external-link">doi:10.18637/jss.v058.i03</a>
+.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
@@ -177,6 +180,7 @@ is unaffected. See the scale-sensitivity section of
 <code><a href="idetect_wrapper.html">idetect_wrapper()</a></code>,
 <code><a href="inspect_wrapper.html">inspect_wrapper()</a></code>,
 <code><a href="kcp_wrapper.html">kcp_wrapper()</a></code>,
+<code><a href="kernel_wrapper.html">kernel_wrapper()</a></code>,
 <code><a href="kwc_wrapper.html">kwc_wrapper()</a></code>,
 <code><a href="mcp_wrapper.html">mcp_wrapper()</a></code>,
 <code><a href="mosum_wrapper.html">mosum_wrapper()</a></code>,
@@ -186,6 +190,7 @@ is unaffected. See the scale-sensitivity section of
 <code><a href="nsp_wrapper.html">nsp_wrapper()</a></code>,
 <code><a href="ocd_wrapper.html">ocd_wrapper()</a></code>,
 <code><a href="pilliat_wrapper.html">pilliat_wrapper()</a></code>,
+<code><a href="sbs_wrapper.html">sbs_wrapper()</a></code>,
 <code><a href="segmented_wrapper.html">segmented_wrapper()</a></code>,
 <code><a href="smuce_wrapper.html">smuce_wrapper()</a></code>,
 <code><a href="sn_wrapper.html">sn_wrapper()</a></code>,
@@ -196,7 +201,8 @@ is unaffected. See the scale-sensitivity section of
 <code><a href="var_wrapper.html">var_wrapper()</a></code>,
 <code><a href="wbs2_wrapper.html">wbs2_wrapper()</a></code>,
 <code><a href="wbs_wrapper.html">wbs_wrapper()</a></code>,
-<code><a href="wbsts_wrapper.html">wbsts_wrapper()</a></code></p></div>
+<code><a href="wbsts_wrapper.html">wbsts_wrapper()</a></code>,
+<code><a href="wcm_wrapper.html">wcm_wrapper()</a></code></p></div>
     </div>
 
     <div class="section level2">

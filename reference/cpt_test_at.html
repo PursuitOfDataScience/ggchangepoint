@@ -17,7 +17,7 @@ p-value means what it says."><meta property="og:image" content="https://pursuito
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -84,7 +84,8 @@ p-value means what it says.</p>
 <span>  data <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  level <span class="op">=</span> <span class="fl">0.95</span>,</span>
 <span>  B <span class="op">=</span> <span class="fl">999</span>,</span>
-<span>  seed <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  seed <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  variance <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"segment"</span>, <span class="st">"longrun"</span>, <span class="st">"selfnorm"</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S3 method for class 'ggcpt_test_at'</span></span>
@@ -101,7 +102,8 @@ p-value means what it says.</p>
 <dl><dt id="arg-x">x<a class="anchor" aria-label="anchor" href="#arg-x"></a></dt>
 <dd><p>A numeric series (a vector, <code>ts</code>, <code>zoo</code> and so on), a
 <code>ggcpt</code> fit (its series and index are used), or a formula with
-<code>data</code> for a break in a regression (a Chow test).</p></dd>
+<code>data</code> for a break in a regression (a Chow test of every
+coefficient; an <code><a href="https://rdrr.io/r/stats/offset.html" class="external-link">offset()</a></code> is taken off the response first).</p></dd>
 
 
 <dt id="arg-when">when<a class="anchor" aria-label="anchor" href="#arg-when"></a></dt>
@@ -110,7 +112,15 @@ of the new regime</strong>, as a position or a value of the series' index (a
 date; for a numeric index such as a <code>ts</code>'s years, a number
 outside <code>1..n</code> is read as an index value). A detected changepoint
 <code>cp</code> (the last observation of the old regime) corresponds to
-<code>when = cp + 1</code>.</p></dd>
+<code>when = cp + 1</code>. That is the mapping, not a recipe: a date the
+data chose is not fixed in advance, and testing it this way rejects on
+about half of all series with no change in them. When <code>x</code> is a
+fit and <code>when</code> is one of its own changepoints the call warns
+(class <code>ggchangepoint_selected_when</code>) and reports
+<code>selection_adjusted = FALSE</code>. If the date really was fixed
+beforehand and the method found the same one, pass the series instead
+of the fit; for the fit's own changepoints see
+<code><a href="cpt_test.html">cpt_test()</a></code>.</p></dd>
 
 
 <dt id="arg-window">window<a class="anchor" aria-label="anchor" href="#arg-window"></a></dt>
@@ -123,7 +133,8 @@ distribution of that maximum, which pays for the search. Defaults to
 
 <dt id="arg-change-in">change_in<a class="anchor" aria-label="anchor" href="#arg-change-in"></a></dt>
 <dd><p>What to test: <code>"mean"</code> (the default), <code>"var"</code>,
-<code>"meanvar"</code> or <code>"distribution"</code>.</p></dd>
+<code>"meanvar"</code> or <code>"distribution"</code>. Does not apply to a formula,
+whose test is of the regression coefficients.</p></dd>
 
 
 <dt id="arg-family">family<a class="anchor" aria-label="anchor" href="#arg-family"></a></dt>
@@ -141,7 +152,9 @@ long series out of the comparison.</p></dd>
 
 
 <dt id="arg-index">index<a class="anchor" aria-label="anchor" href="#arg-index"></a></dt>
-<dd><p>Optional time index when <code>x</code> is a bare series.</p></dd>
+<dd><p>Optional time index when <code>x</code> is a bare series. With a
+formula, a column of <code>data</code> (its name, bare or quoted) or a vector
+with one value per row.</p></dd>
 
 
 <dt id="arg-data">data<a class="anchor" aria-label="anchor" href="#arg-data"></a></dt>
@@ -153,11 +166,24 @@ long series out of the comparison.</p></dd>
 
 
 <dt id="arg-b">B<a class="anchor" aria-label="anchor" href="#arg-b"></a></dt>
-<dd><p>Permutations for <code>window &gt; 0</code>. Defaults to <code>999</code>.</p></dd>
+<dd><p>Permutations (or simulated series) for <code>window &gt; 0</code>.
+Defaults to <code>999</code>.</p></dd>
 
 
 <dt id="arg-seed">seed<a class="anchor" aria-label="anchor" href="#arg-seed"></a></dt>
-<dd><p>Optional seed for the permutations, scoped to this call.</p></dd>
+<dd><p>Optional seed for them, scoped to this call.</p></dd>
+
+
+<dt id="arg-variance">variance<a class="anchor" aria-label="anchor" href="#arg-variance"></a></dt>
+<dd><p>How the noise around the two means is measured, for a
+change in the mean of Gaussian data. <code>"segment"</code> (the default) is
+Welch's t-test, for independent observations. <code>"longrun"</code> allows
+for autocorrelation: the standard error and the degrees of freedom are
+corrected by the ratio of the long-run variance to the plain one, from
+an autoregression fitted to the residuals. <code>"selfnorm"</code> estimates
+neither: the difference is divided by the variability of the cumulative
+sums on each side (Shao and Zhang, 2010). See
+<code><a href="cpt_test_null.html">cpt_test_null()</a></code>, which has the same choice.</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
@@ -171,9 +197,38 @@ long series out of the comparison.</p></dd>
   convention) and <code>cp_index</code>, <code>window</code>, <code>estimate</code> (the
   change: a difference in means, a ratio of rates or variances),
   <code>conf_low</code>, <code>conf_high</code>, <code>statistic</code>, <code>p_value</code>,
-  <code>n_before</code>, <code>n_after</code>, <code>method</code> and
-  <code>selection_adjusted</code> (<code>TRUE</code>: the location was not chosen
-  from the data, and a window's search is paid for by the permutation).</p>
+  <code>n_before</code>, <code>n_after</code>, <code>method</code>,
+  <code>selection_adjusted</code> (whether the p-value is honest about how the
+  location was chosen: <code>TRUE</code> unless <code>when</code> is the fit's own
+  changepoint, because the location was not chosen from the data and a
+  window's search is paid for by the permutation) and
+  <code>interval_adjusted</code> (the same for the interval: <code>FALSE</code> with
+  <code>window &gt; 0</code>, where the estimate and its interval are the
+  ordinary two-sample ones at the split that looked best, so they
+  overstate the change).</p>
+    </div>
+    <div class="section level2">
+    <h2 id="autocorrelated-observations">Autocorrelated observations<a class="anchor" aria-label="anchor" href="#autocorrelated-observations"></a></h2>
+
+
+<p>Daily or monthly measurements usually resemble their neighbours, and a
+test for independent ones then rejects far too often: the default did on
+33% of series with no change at a nominal 5%, for noise with a
+lag-one correlation of 0.6 and 100 observations. The call warns (class
+<code>ggchangepoint_dependence</code>) when the residuals around the two means
+look like that. <code>variance = "longrun"</code> rejected on 6% of the same
+series and <code>"selfnorm"</code> on 7%. With <code>window &gt; 0</code> their
+p-value compares the largest statistic over the window with its
+distribution in simulated independent series, since permuting the
+observations would destroy the dependence the test is there to respect.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
+    <p>Shao X, Zhang X (2010).
+“Testing for change points in time series.”
+<em>Journal of the American Statistical Association</em>, <b>105</b>(491), 1228–1240.
+<a href="https://doi.org/10.1198/jasa.2010.tm10103" class="external-link">doi:10.1198/jasa.2010.tm10103</a>
+.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
@@ -186,6 +241,7 @@ long series out of the comparison.</p></dd>
 <code><a href="cpt_attribute.html">cpt_attribute()</a></code>,
 <code><a href="cpt_attribute_event.html">cpt_attribute_event()</a></code>,
 <code><a href="cpt_confint_coverage.html">cpt_confint_coverage()</a></code>,
+<code><a href="cpt_count_bound.html">cpt_count_bound()</a></code>,
 <code><a href="cpt_effect.html">cpt_effect()</a></code>,
 <code><a href="cpt_gof.html">cpt_gof()</a></code>,
 <code><a href="cpt_k_weights.html">cpt_k_weights()</a></code>,
@@ -203,21 +259,34 @@ long series out of the comparison.</p></dd>
 <span class="r-in"><span><span class="fu">cpt_test_at</span><span class="op">(</span><span class="va">x</span>, when <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/as.Date.html" class="external-link">as.Date</a></span><span class="op">(</span><span class="st">"2026-03-02"</span><span class="op">)</span>, index <span class="op">=</span> <span class="va">dates</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> ggcpt_test_at (change in mean; the location was fixed in advance, so no selection adjustment is needed)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># A tibble: 1 × 13</span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># A tibble: 1 × 14</span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   when          cp cp_index   window estimate conf_low conf_high statistic</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;date&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;int&gt;</span> <span style="color: #949494; font-style: italic;">&lt;date&gt;</span>      <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">1</span> 2026-03-02    60 2026-03-01      0    0.804    0.484      1.12      4.98</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># ℹ 5 more variables: p_value &lt;dbl&gt;, n_before &lt;int&gt;, n_after &lt;int&gt;,</span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;">#   method &lt;chr&gt;, selection_adjusted &lt;lgl&gt;</span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># ℹ 6 more variables: p_value &lt;dbl&gt;, n_before &lt;int&gt;, n_after &lt;int&gt;,</span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;">#   method &lt;chr&gt;, selection_adjusted &lt;lgl&gt;, interval_adjusted &lt;lgl&gt;</span></span>
 <span class="r-in"><span><span class="co"># the policy took effect sometime in that fortnight</span></span></span>
 <span class="r-in"><span><span class="fu">cpt_test_at</span><span class="op">(</span><span class="va">x</span>, when <span class="op">=</span> <span class="fl">61</span>, window <span class="op">=</span> <span class="fl">7</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> ggcpt_test_at (change in mean; the location was fixed in advance, so no selection adjustment is needed)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> The p-value pays for the search over the window; the estimate and its interval do not.</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># A tibble: 1 × 12</span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># A tibble: 1 × 13</span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>    when    cp window estimate conf_low conf_high statistic p_value n_before</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>  <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;int&gt;</span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">1</span>    61    60      7    0.804    0.484      1.12      4.98   0.001       60</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># ℹ 3 more variables: n_after &lt;int&gt;, method &lt;chr&gt;, selection_adjusted &lt;lgl&gt;</span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># ℹ 4 more variables: n_after &lt;int&gt;, method &lt;chr&gt;, selection_adjusted &lt;lgl&gt;,</span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;">#   interval_adjusted &lt;lgl&gt;</span></span>
+<span class="r-in"><span><span class="co"># neighbouring days resemble each other</span></span></span>
+<span class="r-in"><span><span class="fu">cpt_test_at</span><span class="op">(</span><span class="va">x</span> <span class="op">+</span> <span class="fu">stats</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/stats/arima.sim.html" class="external-link">arima.sim</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>ar <span class="op">=</span> <span class="fl">0.6</span><span class="op">)</span>, <span class="fl">120</span><span class="op">)</span>, when <span class="op">=</span> <span class="fl">61</span>,</span></span>
+<span class="r-in"><span>            variance <span class="op">=</span> <span class="st">"longrun"</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> ggcpt_test_at (change in mean; the location was fixed in advance, so no selection adjustment is needed)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># A tibble: 1 × 14</span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>    when    cp cp_index window estimate conf_low conf_high statistic p_value</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>  <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">1</span>    61    60       60      0    0.878  -<span style="color: #BB0000;">0.034</span><span style="color: #BB0000; text-decoration: underline;">0</span>      1.79      1.93  0.058<span style="text-decoration: underline;">8</span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># ℹ 5 more variables: n_before &lt;int&gt;, n_after &lt;int&gt;, method &lt;chr&gt;,</span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;">#   selection_adjusted &lt;lgl&gt;, interval_adjusted &lt;lgl&gt;</span></span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

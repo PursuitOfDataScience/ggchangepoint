@@ -42,7 +42,9 @@ autoplot(object, ...)
   Integer vector of true changepoint positions, on the same clock as the
   alarms. When `object` is a monitor built by
   [`cpt_replay()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_replay.md)
-  the baseline offset is applied automatically.
+  the baseline offset is applied automatically. A changepoint is the
+  last observation before the change, so an alarm at that observation is
+  a false one and the shortest delay is 1.
 
 - max_delay:
 
@@ -82,13 +84,13 @@ cpt_delay(mon, truth = 200)
 #> ggcpt_delay
 #>   True changes:       1
 #>   Detected:           1
-#>   Mean delay:         16
-#>   Median delay:       16
-#>   False alarms:       4
-#>   Average run length: 75
+#>   Mean delay:         10
+#>   Median delay:       10
+#>   False alarms:       2
+#>   Average run length: 150
 #> 
 #> # A tibble: 1 × 4
 #>   truth alarm delay detected
 #>   <int> <int> <dbl> <lgl>   
-#> 1   200   216    16 TRUE    
+#> 1   200   210    10 TRUE    
 ```

@@ -27,8 +27,12 @@ alarms(x, ...)
 ## Value
 
 A tibble with one row per alarm: `time` (the observation at which it
-fired, counted from the first one fed to the monitor), `statistic` and
-`threshold`.
+fired, counted from the first one fed to the monitor), `statistic`,
+`threshold` and `cp`, the last observation before the change as
+estimated at the alarm, on the same count (`0` for a change as old as
+the monitoring, `NA` for `"ocd"`, which locates no start). With
+`alarm_index` and `cp_index` when the observations came with time
+stamps.
 
 ## See also
 
@@ -42,8 +46,8 @@ set.seed(2026)
 mon <- cpt_monitor("edetector", baseline = rnorm(100))
 mon <- cpt_update(mon, c(rnorm(50), rnorm(50, 3)))
 alarms(mon)
-#> # A tibble: 1 × 3
-#>    time statistic threshold
-#>   <int>     <dbl>     <dbl>
-#> 1    51      134.       100
+#> # A tibble: 1 × 4
+#>    time statistic threshold    cp
+#>   <int>     <dbl>     <dbl> <int>
+#> 1    51      134.       100    50
 ```

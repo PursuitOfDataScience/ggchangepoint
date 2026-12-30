@@ -17,7 +17,7 @@ Zhang and Siegmund (2007)."><meta property="og:image" content="https://pursuitof
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -113,23 +113,20 @@ are used).</p></dd>
 <dt id="arg-method">method<a class="anchor" aria-label="anchor" href="#arg-method"></a></dt>
 <dd><p>Detection method used to build the candidate ladder.
 Defaults to <code>"pelt"</code>. Taken from <code>x</code> when it is a
-<code>ggcpt</code>. The penalised methods (<code>"pelt"</code>, <code>"binseg"</code>,
-<code>"segneigh"</code>, <code>"amoc"</code>, <code>"fpop"</code>) give a full nested
-ladder; the search-based methods tune themselves by an internal
-criterion and largely ignore <code>penalty</code>, so their ladder collapses
-to one or two rungs and the function warns.</p></dd>
+<code>ggcpt</code>. Every rung is a segmentation the method itself returns;
+see the section on the ladder.</p></dd>
 
 
 <dt id="arg-criterion">criterion<a class="anchor" aria-label="anchor" href="#arg-criterion"></a></dt>
 <dd><p>Which criterion selects \(K\):</p><dl><dt><code>"bic"</code></dt>
-<dd><p>Gaussian BIC over the ladder,
-    \(n\log(\mathrm{RSS}/n) + (2K + 1)\log n\). The first term is
-    the Gaussian profile cost reported in the <code>cost</code> column
-    (\(-2\log L\) up to an additive constant, for a common
-    variance); the parameter count is \(K\) locations plus
-    \(K + 1\) segment means. Stated because the <code>value</code>
-    column is otherwise not reproducible: both the cost convention and
-    the parameter count vary between authors.</p></dd>
+<dd><p>BIC over the ladder: the <code>cost</code> column
+    (\(-2\log L\) up to an additive constant) plus \(\log n\) for
+    each parameter, the \(K\) locations included. For a change in
+    mean that is \(n\log(\mathrm{RSS}/n) + (2K + 1)\log n\):
+    \(K\) locations and \(K + 1\) segment means. The section on
+    the score gives the other change types. Stated because the
+    <code>value</code> column is otherwise not reproducible: both the cost
+    convention and the parameter count vary between authors.</p></dd>
 
   <dt><code>"mbic"</code></dt>
 <dd><p>the modified BIC of Zhang and Siegmund (2007),
@@ -141,11 +138,12 @@ to one or two rungs and the function warns.</p></dd>
     lengths \(l_i\) and so cannot be expressed by
     <code><a href="cpt_penalty.html">cpt_penalty()</a></code>'s function of \(n\) and \(k\) alone.
     This is the one place in the package where the real
-    Zhang-Siegmund penalty is computed.</p></dd>
+    Zhang-Siegmund penalty is computed. It is derived for a change in
+    mean; where a segment has two parameters the \(3\) becomes
+    \(4\), as in the <span class="pkg">changepoint</span> package.</p></dd>
 
   <dt><code>"aic"</code></dt>
-<dd><p>Gaussian AIC over the ladder,
-    \(n\log(\mathrm{RSS}/n) + 2(2K + 1)\): the same cost and the
+<dd><p>AIC over the ladder: the same cost and the
     same parameter count as <code>"bic"</code>, with \(2\) in place of
     \(\log n\). That penalty does not grow with \(n\), so it
     over-selects changepoints, often taking every rung offered: on a
@@ -168,15 +166,19 @@ to one or two rungs and the function warns.</p></dd>
     consistency guarantee. It chooses \(K\) with that package's own
     least-squares estimator (a change in the <em>mean</em>), not by
     re-running <code>method</code>, which then supplies the segmentation at
-    that \(K\). Note that <code>cpss</code>, the authors' own
-    package, was removed from CRAN; <span class="pkg">crossvalidationCP</span> is the
-    supportable route.</p></dd>
+    that \(K\) (the least-squares one where <code>method</code> returns
+    none with \(K\) changepoints). Note that <code>cpss</code>, the
+    authors' own package, was removed from CRAN;
+    <span class="pkg">crossvalidationCP</span> is the supportable route.</p></dd>
 
   <dt><code>"stability"</code></dt>
-<dd><p>the \(K\) whose changepoints are
-    re-detected most often under within-segment bootstrap resampling.
-    A robustness criterion, not a model-selection one; use it to
-    cross-check the others. It <strong>cannot return</strong> \(K = 0\).</p></dd>
+<dd><p>the largest \(K\) whose changepoints
+    are all re-detected, within five positions, in at least 95% of
+    within-segment bootstrap replicates; where no \(K\) reaches
+    that, the one whose least stable changepoint does best. That
+    lowest re-detection rate is the <code>value</code> column. A robustness
+    criterion, not a model-selection one; use it to cross-check the
+    others. It <strong>cannot return</strong> \(K = 0\).</p></dd>
 
 
 </dl><p><code>"bic"</code>, <code>"mbic"</code> and <code>"cv"</code> can return \(K = 0\);
@@ -205,20 +207,8 @@ Defaults to <code>100</code>.</p></dd>
 
 <dt id="arg-change-in">change_in<a class="anchor" aria-label="anchor" href="#arg-change-in"></a></dt>
 <dd><p>Passed to the detector, and inherited from <code>x</code>
-  when <code>x</code> is a <code>ggcpt</code> (an explicit value still wins).
-  Defaults to <code>"mean"</code>.</p>
-<p><strong>The three closed-form criteria assume a change in the mean
-  whatever this is set to.</strong> <code>"bic"</code>, <code>"aic"</code> and
-  <code>"mbic"</code> all score the ladder with the Gaussian profile cost
-  \(n\log(\mathrm{RSS}/n)\) (the deviance for a change in mean with
-  a common variance), so on a <code>change_in = "var"</code> ladder the
-  <em>candidates</em> come from the variance detector while the
-  <em>score</em> does not, and splitting a segment whose mean did not move
-  barely reduces \(\mathrm{RSS}\): the criterion will tend to choose
-  \(K = 0\) on a real variance change. Use <code>"stability"</code>
-  there, which scores by re-detection with the same <code>change_in</code> and
-  so carries no such assumption. <code>"cv"</code> does not help: its
-  estimator is a least-squares change in the mean as well.</p></dd>
+when <code>x</code> is a <code>ggcpt</code> (an explicit value still wins).
+Defaults to <code>"mean"</code>.</p></dd>
 
 
 <dt id="arg-index">index<a class="anchor" aria-label="anchor" href="#arg-index"></a></dt>
@@ -236,8 +226,11 @@ simulation loop does not pin the loop's own stream.</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
-<dd><p>Additional arguments passed to <code><a href="cpt_detect.html">cpt_detect()</a></code> when
-the ladder is built by repeated detection.</p></dd>
+<dd><p>Additional arguments for <code><a href="cpt_detect.html">cpt_detect()</a></code>:
+<code>family</code>, <code>min_segment</code> and the engine's own. A fit passed
+as <code>x</code> brings the ones it was made with. <code>penalty</code> is what
+the ladder varies, so a value given here is used only where
+<code>criterion = "stability"</code> runs the detector again.</p></dd>
 
 
 <dt id="arg-object">object<a class="anchor" aria-label="anchor" href="#arg-object"></a></dt>
@@ -269,6 +262,47 @@ choice inspectable rather than asserted).</p></dd>
   <code>"ladder"</code>.</p>
     </div>
     <div class="section level2">
+    <h2 id="the-ladder">The ladder<a class="anchor" aria-label="anchor" href="#the-ladder"></a></h2>
+
+
+<p>A rung is a segmentation the method returns, so what a ladder holds
+depends on the method:</p><ul><li><p><code>"segneigh"</code>: the optimal segmentation with exactly
+    \(K\) changepoints, for every \(K\).</p></li>
+<li><p><code>"binseg"</code> and <code>"binsegrcpp"</code>: the nested path of
+    binary segmentation, one split at a time.</p></li>
+<li><p>The methods with a penalty (<code>"pelt"</code>, <code>"fpop"</code>,
+    <code>"np"</code>, <code>"cpop"</code>, ...): every segmentation with up to
+    <code>k_max</code> changepoints that is returned as the penalty moves over
+    its range, found by interval subdivision as CROPS does (Haynes,
+    Eckley and Fearnhead 2017). Some values of \(K\) are optimal under
+    no penalty and are absent. The fit chosen from such a ladder records
+    the penalty that gives it, so tools that run it again find the same
+    changepoints.</p></li>
+<li><p><code>"amoc"</code>: no change, or its one change.</p></li>
+<li><p>Methods that tune themselves in another way return one
+    segmentation; the function warns that there is nothing to choose.</p></li>
+</ul></div>
+    <div class="section level2">
+    <h2 id="the-score">The score<a class="anchor" aria-label="anchor" href="#the-score"></a></h2>
+
+
+<p>The criteria score a candidate with the model it was found under. With
+\(l_i\) the length of segment \(i\), the <code>cost</code> column is</p><ul><li><p>change in mean: \(n\log(\mathrm{RSS}/n)\), \(2K + 1\)
+    parameters;</p></li>
+<li><p>change in variance: \(\sum_i l_i\log s_i^2\) about the mean of
+    the series, \(2K + 1\) parameters;</p></li>
+<li><p>change in mean and variance: the same about each segment's own
+    mean, \(3K + 2\) parameters;</p></li>
+<li><p>change in slope: \(n\log(\mathrm{RSS}/n)\) of the best
+    continuous broken line, \(2K + 2\) parameters;</p></li>
+<li><p><code>family = "poisson"</code> and the others: minus twice that
+    family's log-likelihood, \(2K + 1\) parameters.</p></li>
+</ul><p>For any other change type (a change in distribution, say) the score is
+the one for a change in mean and the function warns;
+<code>criterion = "stability"</code> scores by re-detection and carries no
+such assumption. <code>"cv"</code> always looks for changes in the mean.</p>
+    </div>
+    <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
     <p>Zou C, Wang G, Li R (2020).
 “Consistent selection of the number of change-points via sample-splitting.”
@@ -282,7 +316,9 @@ choice inspectable rather than asserted).</p></dd>
 .</p>
 <p>Haynes K, Eckley IA, Fearnhead P (2017).
 “Computationally efficient changepoint detection for a range of penalties.”
-<em>Journal of Computational and Graphical Statistics</em>, <b>26</b>(1), 134–143.</p>
+<em>Journal of Computational and Graphical Statistics</em>, <b>26</b>(1), 134–143.
+<a href="https://doi.org/10.1080/10618600.2015.1116445" class="external-link">doi:10.1080/10618600.2015.1116445</a>
+.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
@@ -308,9 +344,9 @@ choice inspectable rather than asserted).</p></dd>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">2</span>     1 233.  217.   FALSE </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">3</span>     2  20.8  -<span style="color: #BB0000;">6.60</span> TRUE  </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">4</span>     3  25.4 -<span style="color: #BB0000;">13.0</span>  FALSE </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">5</span>     4  30.1 -<span style="color: #BB0000;">19.2</span>  FALSE </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">6</span>     5  35.3 -<span style="color: #BB0000;">24.9</span>  FALSE </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">7</span>     6  40.9 -<span style="color: #BB0000;">30.3</span>  FALSE </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">5</span>     4  29.8 -<span style="color: #BB0000;">19.5</span>  FALSE </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">6</span>     5  34.4 -<span style="color: #BB0000;">25.9</span>  FALSE </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">7</span>     6  39.5 -<span style="color: #BB0000;">31.8</span>  FALSE </span>
 <span class="r-in"><span><span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/autoplot.html" class="external-link">autoplot</a></span><span class="op">(</span><span class="va">sel</span><span class="op">)</span></span></span>
 <span class="r-plt img"><img src="cpt_select-1.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span><span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/autoplot.html" class="external-link">autoplot</a></span><span class="op">(</span><span class="va">sel</span>, plot_type <span class="op">=</span> <span class="st">"ladder"</span><span class="op">)</span></span></span>

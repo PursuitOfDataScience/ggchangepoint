@@ -12,7 +12,8 @@ cpt_test(
   object,
   type = c("jump", "segment"),
   correction = "none",
-  relevance = NULL
+  relevance = NULL,
+  variance = c("segment", "longrun", "selfnorm")
 )
 ```
 
@@ -44,6 +45,16 @@ cpt_test(
   Applies to the Welch route (the changepoints of a series fit); the
   `p_value` column is then the relevance test's, and a `relevance`
   column records the threshold in the data's units.
+
+- variance:
+
+  How the noise around the segment means is measured. `"segment"` (the
+  default) is for independent observations. `"longrun"` corrects the
+  Welch test for autocorrelation around the fit's segments, and
+  `"selfnorm"` divides by the variability of the cumulative sums
+  instead, as in
+  [`cpt_test_at()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_test_at.md).
+  Either replaces an engine's own test, which assumes independence.
 
 ## Value
 

@@ -12,9 +12,10 @@ locations.
 ``` r
 cpt_replay(
   x,
-  method = c("edetector", "cpm", "ocd", "cusum", "ewma"),
+  method = c("edetector", "cpm", "ocd", "cusum", "ewma", "focus"),
   baseline = NULL,
-  ...
+  ...,
+  index = NULL
 )
 ```
 
@@ -32,13 +33,19 @@ cpt_replay(
 - baseline:
 
   Number of leading observations used as pre-change training data (an
-  integer), or an explicit baseline vector. Defaults to
-  `min(100, floor(n / 4))`.
+  integer), or an explicit baseline vector. Defaults to a quarter of the
+  series, at least 5 and at most 100 observations, and to none with
+  `self_start = TRUE`.
 
 - ...:
 
   Additional arguments passed to
   [`cpt_monitor()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_monitor.md).
+
+- index:
+
+  Optional time stamps, one per observation of `x`; a `ts`, `xts`, `zoo`
+  or `tsibble` brings its own.
 
 ## Value
 
@@ -57,12 +64,10 @@ returns, described there, with `alarms` filled in for whatever fired.
 set.seed(2026)
 mon <- cpt_replay(c(rnorm(200), rnorm(200, 3)), method = "edetector")
 alarms(mon)
-#> # A tibble: 5 × 3
-#>    time statistic threshold
-#>   <int>     <dbl>     <dbl>
-#> 1    56      112.       100
-#> 2    87      360.       100
-#> 3   116      198.       100
-#> 4   217      174.       100
-#> 5   263      114.       100
+#> # A tibble: 3 × 4
+#>    time statistic threshold    cp
+#>   <int>     <dbl>     <dbl> <int>
+#> 1    56      112.       100    17
+#> 2   110     1590.       100   106
+#> 3   217      309.       100   214
 ```

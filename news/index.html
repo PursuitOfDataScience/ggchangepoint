@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -52,7 +52,213 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="0.8.0" id="ggchangepoint-080">ggchangepoint 0.8.0<a class="anchor" aria-label="anchor" href="#ggchangepoint-080"></a></h2>
+<h2 class="pkg-version" data-toc-text="0.9.0" id="ggchangepoint-090">ggchangepoint 0.9.0<a class="anchor" aria-label="anchor" href="#ggchangepoint-090"></a></h2>
+<p>Numbers that hold. The package answers many questions around a changepoint, and this release makes each answer mean what it says. Error rates are calibrated to the series at hand instead of quoted from a table, tools that assumed independent Gaussian noise stop assuming it or say so, tools that re-run a fit replay how it was made, and every defect a line-by-line audit of 0.8.0 found is fixed. With three new methods the dispatcher reaches 56 wired methods: <code>wcm</code> for autocorrelated noise, <code>kernel</code> for anything that has a distance, and <code>sbs</code> for many series.</p>
+<div class="section level3">
+<h3 id="changes-to-results-0-9-0">Changes to results<a class="anchor" aria-label="anchor" href="#changes-to-results-0-9-0"></a></h3>
+<p>These change numbers that code written for 0.8.0 may rely on. The section <em>Fixes</em> lists the answers that were wrong.</p>
+<ul><li>
+<code><a href="../reference/cpt_test_null.html">cpt_test_null()</a></code> and <code>cpt_screen(test = "cusum")</code> scale by the long-run standard deviation. The old scale came from first differences, and with no change at all the test rejected 50% of series with heavy-tailed noise (t with two degrees of freedom) and 93% with an autocorrelation of 0.6, at a nominal 5% and 200 observations. Now 3.0% and 5.8%. <code>variance = "segment"</code> assumes independence, as before.</li>
+<li>A monitor learns its new level from 50 observations after an alarm instead of 20 (<code>relearn</code>; still 5 for <code>cpm</code>). A chart promised one false alarm per 500 observations, but with a baseline of 20 it raised one within 50 observations in 29% of streams.</li>
+<li>
+<code><a href="../reference/cpt_delay.html">cpt_delay()</a></code> counts an alarm at the last observation before a change as a false alarm. It was a detection with a delay of 0.</li>
+<li>
+<code><a href="../reference/cpt_metrics_annotated.html">cpt_metrics_annotated()</a></code> is the score of the Turing change point benchmark, checked against its own code: precision against the union of the annotators, recall averaged over them, index 0 in every set. On the three cases in the tests it gives 0.909, 0.8 and 1.0 where it gave 0.333, 0.333 and 0.833. Its covering was right.</li>
+<li>
+<code><a href="../reference/cpt_metrics.html">cpt_metrics()</a></code> and the other tools that match locations pair them one to one by distance: as many pairs as the margin allows, and the closest such pairs. The first prediction in range used to win, so 96 was matched to a change at 100 with 100 also predicted.</li>
+<li>
+<code><a href="../reference/cpt_select.html">cpt_select()</a></code> takes its candidates from the method it is given: the exact optimum for each number of changes for <code>segneigh</code>, segmentations the method can return for the penalised ones. It used binary segmentation for all of them. A count or variance fit is scored by its own likelihood, and <code>criterion = "stability"</code> takes the largest number of changes that survives, not the smallest, among equally stable ones.</li>
+<li>
+<code><a href="../reference/cpt_recommend.html">cpt_recommend()</a></code> ranks by the errors a method makes per series, missed and false together, at the length and under the noise you give, and prints the call that answers your question, with its <code>change_in</code> and <code>family</code>. A method that finds fewer than a quarter of the changes is not recommended for being quiet. For autocorrelated noise at 5,000 observations it named <code>binseg</code>, <code>fpop</code> and <code>pelt</code>; it now names <code>wcm</code> and <code>decafs</code>. For a change in the mean it no longer lists methods that look for a change in slope or covariance.</li>
+<li>
+<code>cpt_panel(pooling = "none")</code> joins changepoints into an event only within <code>tolerance</code> of each other, compares series by date when they carry one, and gives each event a <code>p_value</code> (below). Chains of neighbours used to make events far wider than printed.</li>
+<li>
+<code><a href="../reference/ggcpt_compare.html">ggcpt_compare_table()</a></code> has the columns <code>status</code> and <code>message</code>: a method that is not installed or cannot take the series is a row that says so, instead of an error for the whole table.</li>
+<li>A setting that fails is <code>NA</code> changepoints in <code><a href="../reference/cpt_sensitivity.html">cpt_sensitivity()</a></code> and <code><a href="../reference/cpt_robustness.html">cpt_robustness()</a></code>, not 0.</li>
+<li>
+<code><a href="../reference/cpt_counterfactual.html">cpt_counterfactual()</a></code>, <code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code> and <code><a href="../reference/cpt_segment_models.html">cpt_segment_models()</a></code> use the model of the fit’s own family (<code>engine = NULL</code>, the new default). A prediction interval for a count could start below zero. On a multivariate fit they ask for <code>coordinate</code>.</li>
+<li>
+<code>capa</code> keeps the <code>min_segment</code> it prints: anomalies closer than it are joined and the result says so (<code>min_gap</code> sets the distance for the wrapper). <code>hdcov</code> keeps the stronger of two changepoints that are too close, not the earlier. <code>segmented</code> refuses a series too short for its own fit.</li>
+<li>
+<code>fmean</code> and <code>fcov</code> with <code>type = "single"</code> report a changepoint only when their test rejects. The location stays in the diagnostics.</li>
+<li>A penalty name <code>fastcpd</code> does not know (<code>"AIC"</code>, <code>"None"</code>, <code>"Hannan-Quinn"</code>) is an error. It ran MBIC under that name. A penalty given to a method that takes none warns and names the argument that does the job.</li>
+<li>
+<code><a href="../reference/cpt_confint.html">cpt_confint()</a></code> reports the level of an engine’s own interval, and <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> shows it. SMUCE’s is 50% at its default <code>alpha</code>; the <code>level</code> column was <code>NA</code>.</li>
+<li>
+<code><a href="../reference/cpt_verify.html">cpt_verify()</a></code> answers <code>NA</code> for a method that draws random numbers and was given no seed. It said “CHANGED”.</li>
+<li>
+<code><a href="../reference/cpt_influence.html">cpt_influence()</a></code>’s <code>max_shift</code> leaves out changepoints that were lost altogether, which it reports on their own.</li>
+<li>
+<code><a href="../reference/cpt_gof.html">cpt_gof()</a></code> measures spread around the fitted line of each segment, not around its mean, so a slope is not called a change in spread.</li>
+<li>
+<code><a href="../reference/as_cpt_labels.html">as_cpt_labels()</a></code> splits the ground between two close changes instead of overlapping their labels.</li>
+<li>The tests of <code><a href="../reference/cpt_test_null.html">cpt_test_null()</a></code>, <code><a href="../reference/cpt_test_at.html">cpt_test_at()</a></code> and <code><a href="../reference/cpt_screen.html">cpt_screen()</a></code> warn with class <code>ggchangepoint_dependence</code> when the series is autocorrelated and their scale assumes it is not.</li>
+<li>With more than 24 coordinates <code><a href="https://ggplot2.tidyverse.org/reference/autoplot.html" class="external-link">autoplot()</a></code> draws a heatmap, one row each (<code>type = "heatmap"</code>, <code>"panels"</code> for the old plot).</li>
+<li>The planned methods <code>robust</code> and <code>focus</code> are retired from <code><a href="../reference/cpt_methods.html">cpt_methods()</a></code>. <code>gfpop</code> with <code>robust_k</code> and <code>binsegrcpp</code> with <code>family = "l1"</code> do the first; the second is a monitor (below). <code>changeforest</code> is the one method still planned.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="a-penalty-for-your-own-noise-0-9-0">A penalty for your own noise<a class="anchor" aria-label="anchor" href="#a-penalty-for-your-own-noise-0-9-0"></a></h3>
+<ul><li>New <code><a href="../reference/cpt_calibrate.html">cpt_calibrate()</a></code> finds the smallest penalty at which a method stays silent on 95% of series like yours that contain no change. It estimates the noise around the levels of the series, draws from it (shuffled residuals, an autoregression, blocks, or the family of the data) and returns a calibration that goes where a penalty goes: <code>cpt_detect(x, penalty = cpt_calibrate(x))</code>. The printed result says what the noise looked like, the rate at the method’s default, and when the dependence is strong enough that a method which models it is the better choice. It works for every method with a penalty.</li>
+<li>Measured with <code>pelt</code> on 400 series per row, at 200 and 1,000 observations: independent noise 5.2% and 2.8% false alarms, t with three degrees of freedom 3.2% and 4.0%, autocorrelation 0.4 2.2% and 2.5%, 0.7 2.5% and 2.0%.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="how-many-changes-are-certain-0-9-0">How many changes are certain<a class="anchor" aria-label="anchor" href="#how-many-changes-are-certain-0-9-0"></a></h3>
+<ul><li>New <code><a href="../reference/cpt_count_bound.html">cpt_count_bound()</a></code>: a lower confidence bound on the number of changes that holds for any distribution of the noise (Hore and Ramdas 2026). Given a fit it sets the two side by side: 5 reported, 3 certain. At 95% it exceeded the truth in 4.0% to 4.7% of series without a change (Gaussian, t with two degrees of freedom, Cauchy, Poisson with ties), and it equalled the truth in 96% of series with three changes of two standard deviations.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="monitors-that-hold-from-the-first-observation-0-9-0">Monitors that hold from the first observation<a class="anchor" aria-label="anchor" href="#monitors-that-hold-from-the-first-observation-0-9-0"></a></h3>
+<ul><li>
+<code>cpt_monitor(self_start = TRUE)</code> needs no baseline. Each observation is standardised by the ones before it, so in-control normal data are exactly standard normal however short the history (Hawkins 1987). A chart set to one false alarm per 500 observations raised one within 50 in 6% (<code>cusum</code>), 8% (<code>ewma</code>), 8% (<code>focus</code>) and 4% (<code>edetector</code>) of streams, where 10% is the most the promise allows (Ramdas 2026).</li>
+<li>New monitor <code>focus</code> (Romano et al. 2023) looks for a shift of any size from any start, so there is no <code>k</code> or <code>lambda</code> to choose. It is implemented here, with limits calibrated for run lengths of 20 and more.</li>
+<li>
+<code><a href="../reference/cpt_confint.html">cpt_confint()</a></code> on a monitor answers when the change behind each alarm began, with a confidence set that is valid although the alarm chose when to stop (Saha and Ramdas 2026). It covered 99% to 100% of the time at a nominal 95%, for normal, heavy-tailed and skewed streams.</li>
+<li>
+<code><a href="../reference/alarms.html">alarms()</a></code> has a column <code>cp</code>, the estimated start of the change, and <code><a href="../reference/cpt_update.html">cpt_update()</a></code> and <code><a href="../reference/cpt_replay.html">cpt_replay()</a></code> take the time stamps (<code>index</code>).</li>
+</ul></div>
+<div class="section level3">
+<h3 id="three-methods-0-9-0">Three methods<a class="anchor" aria-label="anchor" href="#three-methods-0-9-0"></a></h3>
+<ul><li>New method <code>kernel</code> (<code><a href="../reference/kernel_wrapper.html">kernel_wrapper()</a></code>) detects changes in anything that has a distance: pass a <code>dist</code> object of texts, networks, images or curves to <code><a href="../reference/cpt_detect.html">cpt_detect()</a></code>, or numbers, and get the exact optimum of an energy or Gaussian kernel cost with a penalty calibrated by permutation (Arlot, Celisse and Harchaoui 2019). On 200 sequences of 150 strings with two changes both were located within 3 in every one; of 150 networks in 90%. At its 5% level it reported a change in 5.0% to 5.2% of sequences without one. <code><a href="https://ggplot2.tidyverse.org/reference/autoplot.html" class="external-link">autoplot()</a></code> draws the distances with the segments marked.</li>
+<li>New method <code>wcm</code> (<code><a href="../reference/wcm_wrapper.html">wcm_wrapper()</a></code>, from breakfast): wild contrast maximisation with a criterion that weighs a change against autocorrelation (Cho and Fryzlewicz 2024). In the noise benchmark, at an autocorrelation of 0.7, it found 1.7 of 2 changes with 0.55 false ones per series.</li>
+<li>New method <code>sbs</code> (<code><a href="../reference/sbs_wrapper.html">sbs_wrapper()</a></code>, from hdbinseg, which needs R 4.5): sparsified binary segmentation for changes in the mean or the covariance of many series (Cho and Fryzlewicz 2015), and the double CUSUM (Cho 2016) as <code>aggregate = "dcbs"</code>.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="more-of-what-was-there-0-9-0">More of what was there<a class="anchor" aria-label="anchor" href="#more-of-what-was-there-0-9-0"></a></h3>
+<ul><li>
+<code><a href="../reference/cpt_test_null.html">cpt_test_null()</a></code>, <code><a href="../reference/cpt_screen.html">cpt_screen()</a></code>, <code><a href="../reference/cpt_test.html">cpt_test()</a></code> and <code><a href="../reference/cpt_test_at.html">cpt_test_at()</a></code> take <code>variance = "longrun"</code> or <code>"selfnorm"</code> for autocorrelated noise. The self-normalised test (Shao and Zhang 2010) needs no bandwidth.</li>
+<li>
+<code>cpt_confint(method = "conformal", score = )</code> chooses what the set measures a change by. <code>"rank"</code> (Peng et al. 2026) held 9 locations on average where the mean held 55, on heavy-tailed noise. A function of your own works too.</li>
+<li>An event of <code>cpt_panel(pooling = "none")</code> has the probability that as many series change together by chance. Of 2,000 panels of 40 series with a change each at its own place, 5% had an event below 0.05; a change shared by 5 of 20 series was below it in 99% of 800.</li>
+<li>
+<code>gfpop</code> takes <code>family = "poisson"</code>, <code>"exponential"</code> or <code>"variance"</code> (also as <code>change_in = "var"</code>), and <code>decay</code> for levels that fall exponentially toward zero. Both of two clear changes were found in 92% to 100% of series for each.</li>
+<li>
+<code>idetect</code> finds changes in slope (<code>change_in = "slope"</code>).</li>
+<li>
+<code><a href="../reference/ggcpt_compare.html">ggcpt_compare()</a></code>, <code><a href="../reference/ggcpt_compare.html">ggcpt_compare_table()</a></code>, <code><a href="../reference/cpt_consensus.html">cpt_consensus()</a></code> and <code><a href="../reference/cpt_benchmark.html">cpt_benchmark()</a></code> take finished fits, a time index, missing values and multivariate series. <code>cpt_batch(on_error = "record")</code> goes on past a series that fails.</li>
+<li>
+<code><a href="../reference/cpt_min_detectable.html">cpt_min_detectable()</a></code> takes several series lengths at once.</li>
+<li>
+<code><a href="../reference/signal_blocks.html">signal_blocks()</a></code>, <code><a href="../reference/signal_fms.html">signal_fms()</a></code>, <code><a href="../reference/signal_mix.html">signal_mix()</a></code>, <code><a href="../reference/signal_teeth.html">signal_teeth()</a></code> and <code><a href="../reference/signal_stairs.html">signal_stairs()</a></code> have <code>version = "published"</code>, the signals of Fryzlewicz
+<ol start="2014" style="list-style-type: decimal"><li>with their noise levels. The default ones are this package’s own, and now say so.</li>
+</ol></li>
+<li>A result records the arguments its engine was given (<code>$engine_args</code>), and every tool that re-runs it replays them. An argument with one value per observation is recorded by name, and a tool that would need its values says so.</li>
+<li>
+<code><a href="../reference/as_json.html">as_json()</a></code> writes schema 1.1.0, with <code>target</code> and <code>noise</code> for a calibrated penalty and the engine arguments. It reads 1.0.</li>
+<li>Short fits take about half the time. <code>pelt</code> on 200 observations went from 8.6 to 4.0 ms (median ratio 2.11, 95% interval 2.10 to 2.16, over 300 interleaved pairs of five fits; the worst pair 0.70), on 2,000 from 10.2 to 5.4 ms (1.88, 1.86 to 1.90; worst 1.12).</li>
+</ul></div>
+<div class="section level3">
+<h3 id="fixes-tests-intervals-and-effects-0-9-0">Fixes: tests, intervals and effects<a class="anchor" aria-label="anchor" href="#fixes-tests-intervals-and-effects-0-9-0"></a></h3>
+<ul><li>
+<code><a href="../reference/cpt_test.html">cpt_test()</a></code> on a <code>segmented</code> fit runs the Davies test it promises. The test failed inside and a Welch test was reported in its place: p = 0.454 for a kink Davies puts at 4e-87.</li>
+<li>
+<code><a href="../reference/cpt_test.html">cpt_test()</a></code> on a <code>strucchange</code> fit compares each segment with its neighbour, not everything before a break with everything after it. With levels 0, 4, 0, 4 the middle change had an estimate of -0.18.</li>
+<li>
+<code><a href="../reference/cpt_test_at.html">cpt_test_at()</a></code> with a date that is the fit’s own changepoint warns and sets <code>selection_adjusted = FALSE</code>. It rejected on 48% of noise series. With <code>window</code>, it says that the p-value is adjusted for the search and the interval is not. With a formula it refuses the arguments that do not apply.</li>
+<li>
+<code><a href="../reference/cpt_attribute_event.html">cpt_attribute_event()</a></code> supports an event on the first day of the new regime, the best match there is.</li>
+<li>
+<code><a href="../reference/cpt_annotate_events.html">cpt_annotate_events()</a></code> reports an event outside the series as outside. It was moved to the first observation. Dates are matched to a date-time index, and refused without an index.</li>
+<li>
+<code><a href="../reference/cpt_regimes.html">cpt_regimes()</a></code> standardises the coordinates of a multivariate series and counts them in its criterion. With two regimes it chose one, in ten of ten series at 5, 10 and 20 dimensions. It works on a dated multivariate fit.</li>
+<li>
+<code><a href="../reference/cpt_robustness.html">cpt_robustness()</a></code> compares a fit with itself, not with a mean fit nobody ran, and a series with the noise model it is given: with <code>change_in = "meanvar"</code> it examined the nine changepoints of the mean cost, not the two of the one asked for. <code><a href="../reference/cpt_consensus.html">cpt_consensus()</a></code> records what its members were held to.</li>
+<li>
+<code><a href="../reference/cpt_stability.html">cpt_stability()</a></code>, <code>cpt_confint(method = "bootstrap")</code> and <code>cpt_select(criterion = "stability")</code> take a fit to counts, 0/1 outcomes or waiting times and resample it as observed. They refused it. <code>cpt_influence(type = "outlier")</code> puts a count among counts; every re-run failed on one that was not.</li>
+<li>
+<code><a href="../reference/cpt_null_power.html">cpt_null_power()</a></code> counts the changes that <code>min_effect</code> would drop.</li>
+<li>
+<code>relevance</code> in <code><a href="../reference/cpt_test.html">cpt_test()</a></code> works next to a gap and with <code>type = "segment"</code>.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="fixes-detection-0-9-0">Fixes: detection<a class="anchor" aria-label="anchor" href="#fixes-detection-0-9-0"></a></h3>
+<ul><li>Tools that re-run a fit replay its engine arguments. <code><a href="../reference/cpt_influence.html">cpt_influence()</a></code> on a <code>pelt</code> fit with <code>minseglen = 100</code> reported that deleting any observation adds two changepoints.</li>
+<li>A constraint that dropped nothing is recorded too, so a re-run applies it.</li>
+<li>
+<code>fixed</code> keeps the fitted signal of <code>smuce</code> and the regions of <code>nsp</code> and <code>capa</code>, which it dropped. <code>min_effect</code> and <code>within</code> refit the signal to the changepoints that are left, and a location next to a gap stays inside <code>within</code>.</li>
+<li>
+<code>geomcp</code> uses the numeric penalty it is given.</li>
+<li>A misspelt penalty name is an argument error that suggests the right one, so <code><a href="../reference/cpt_benchmark.html">cpt_benchmark()</a></code> stops at it. <code>penalty = "CROPS"</code> returned a fit without changepoints and now says to use <code><a href="../reference/cpt_crops.html">cpt_crops()</a></code>.</li>
+<li>
+<code>bfast</code> refuses missing values. One made it find nothing. Its <code>min_segment</code> no longer loses an observation to rounding.</li>
+<li>
+<code><a href="https://rdrr.io/r/stats/offset.html" class="external-link">offset()</a></code> in a formula is subtracted, or refused by an engine that cannot take one. It was ignored. <code>segmented</code> takes transformed terms.</li>
+<li>
+<code>strucchange_wrapper(y ~ x)</code> refuses a covariate with gaps, which moved its changepoints.</li>
+<li>A covariate called <code>time</code> or <code>value</code> keeps its values in <code><a href="../reference/cpt_segment_models.html">cpt_segment_models()</a></code>. After <code>y ~ .</code> it regressed on the response and the row number; it now takes the covariates, a matrix among them, and leaves the knots of a spline as they were given.</li>
+<li>
+<code>strucchange_wrapper(y ~ x)</code>, <code>fastcpd_wrapper(covariates = )</code> and <code>nsp_wrapper(variant = "tvreg")</code> return the coefficients of every segment. Their changes were described by the mean of the response: “+99.8%” for a slope that went from 1 to 2.</li>
+<li>
+<code>decafs</code> survives a noise estimate a rounding error below zero, which made it report a changepoint after every observation.</li>
+<li>
+<code>ecp</code> with <code>algorithm = "agglo"</code> refuses <code>min_segment</code>, which it cannot honour. <code>binsegrcpp</code> returns as many segments as asked for above 20. <code>sn</code> takes a one-column data frame. <code>inspect</code> says that it takes at most 92,681 observations.</li>
+<li>Arguments with one value per observation are cut with the series under <code>na_action = "omit"</code> and <code>fixed</code>.</li>
+<li>
+<code><a href="../reference/cpt_select.html">cpt_select()</a></code> and <code><a href="../reference/cpt_crops.html">cpt_crops()</a></code> take <code>na_action = "omit"</code> for a series. They stopped at the gap with the advice to pass it.</li>
+<li>Groups are split on their key columns, so <code>("a/b", "c")</code> and <code>("a", "b/c")</code> are two. A <code>tsibble</code> without a key keeps its own index.</li>
+<li>Monthly, quarterly and yearly dates and fast clocks are regular; they warned “not equally spaced”.</li>
+<li>
+<code><a href="../reference/cpt_sensitivity.html">cpt_sensitivity()</a></code> says so when a setting is both swept and held. Every row was “formal argument matched by multiple actual arguments”.</li>
+<li>
+<code>cpt_simulate(transition = )</code> ramps from the level of the design. The second ramp started from the first and added a jump. A missing changepoint is refused.</li>
+<li>The upstream notices of <code>segneigh</code>, <code>segmented</code> and <code>decafs</code> on every call or on short series no longer reach you.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="fixes-monitors-0-9-0">Fixes: monitors<a class="anchor" aria-label="anchor" href="#fixes-monitors-0-9-0"></a></h3>
+<ul><li>
+<code>ocd</code> standardises once. With a baseline of mean 100 and standard deviation 10 it raised an alarm at the first in-control observation.</li>
+<li>The <code>cpm</code> monitor’s <code>statistic</code> is the one its threshold belongs to, the largest over all splits. It was that of the last split. The alarms were right.</li>
+<li>A chart that cannot reach a run length says which it can. It stopped with an error from <code><a href="https://rdrr.io/r/stats/uniroot.html" class="external-link">uniroot()</a></code>.</li>
+<li>
+<code><a href="../reference/cpt_replay.html">cpt_replay()</a></code> takes ten observations, as documented.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="fixes-comparing-supervising-reporting-0-9-0">Fixes: comparing, supervising, reporting<a class="anchor" aria-label="anchor" href="#fixes-comparing-supervising-reporting-0-9-0"></a></h3>
+<ul><li>
+<code><a href="../reference/cpt_benchmark.html">cpt_benchmark()</a></code> uses every coordinate of a multivariate data set and goes on past one with gaps.</li>
+<li>
+<code><a href="../reference/cpt_batch.html">cpt_batch()</a></code> and <code><a href="../reference/cpt_panel.html">cpt_panel()</a></code> keep the time index of each series in a list. <code>cpt_panel(...)$data$value</code> holds the values; it held the names.</li>
+<li>
+<code><a href="../reference/cpt_screen.html">cpt_screen()</a></code> goes on past a series with gaps, with a <code>message</code> in its row, and refuses a misspelt method before testing anything.</li>
+<li>
+<code><a href="../reference/cpt_label_error_curve.html">cpt_label_error_curve()</a></code> warns once instead of at every penalty, and not at all about the low penalties it tries on purpose.</li>
+<li>
+<code><a href="../reference/cpt_assumptions.html">cpt_assumptions()</a></code> gives the false-alarm rate measured for the fit’s own penalty and length, as a number.</li>
+<li>
+<code><a href="../reference/cpt_export.html">cpt_import()</a></code> restores regions, dependence, thresholds and the states of a model, numbers exactly (<code>digits = NA</code>), and <code>yearmon</code> and sub-second indexes.</li>
+<li>
+<code><a href="../reference/cpt_verify.html">cpt_verify()</a></code> runs a regression again on the covariates it carries. It refused, saying they were not stored.</li>
+<li>
+<code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code> names the variable that <code>newdata</code> lacks. It took one of that name from the session, or stopped with “object is not a matrix”.</li>
+<li>Tables from robustness, sensitivity, abruptness, events and panels carry <code>cp_index</code>, and their plots show dates, when the fit has them.</li>
+<li>
+<code><a href="https://ggplot2.tidyverse.org/reference/autoplot.html" class="external-link">autoplot()</a></code> draws the regions and points of a multivariate fit. <code><a href="../reference/stat_changepoint.html">stat_changepoint()</a></code> passes <code>penalty</code>, <code>min_segment</code> and other detector arguments on. Bars and tiles are as wide as the spacing of a monthly series. A series with gaps draws without a warning. <code><a href="../reference/ggcpt_posterior.html">ggcpt_posterior()</a></code> draws the series above the probabilities for every method.</li>
+<li>The anomalous windows of <code>capa</code> are no longer called significance regions in alt text, reports and <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code>.</li>
+<li>Small p-values print as “p &lt; 0.001”.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="measured-not-asserted-0-9-0">Measured, not asserted<a class="anchor" aria-label="anchor" href="#measured-not-asserted-0-9-0"></a></h3>
+<ul><li>
+<code>cpt_calibration</code> has 65 rows instead of 23, off Gaussian noise and under autocorrelation, with a new kind: early false alarms. The website’s calibration article shows all of them.</li>
+<li>
+<code>cpt_null_sizes</code> has five lengths and four kinds of noise, and the engine tables have rows for the three new methods. All were measured again.</li>
+<li>
+<code>cpt_methods()$na_handling</code> lists <code>ga</code> and <code>wbsts</code> as losing changepoints when a gap reaches them, which is what they do. They were listed as refusing it.</li>
+<li>
+<code><a href="../reference/fastcpd_wrapper.html">?fastcpd_wrapper</a></code> and <code><a href="../reference/cpm_wrapper.html">?cpm_wrapper</a></code> say how late each puts a change in 0/1 outcomes: 3 and 5 observations on average, where <code>smuce</code> is centred on it. <code>cpt_recommend(family = "binomial")</code> now names <code>smuce</code> first.</li>
+<li>
+<code><a href="../reference/cpt_confint.html">?cpt_confint</a></code> has the coverage of its intervals for counts, waiting times and 0/1 outcomes.</li>
+<li>
+<code>data-raw/engine_answers.R</code> records what every engine answers on six fixed series. The weekly workflow compares, so an upstream release that changes an answer is noticed.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="documentation-0-9-0">Documentation<a class="anchor" aria-label="anchor" href="#documentation-0-9-0"></a></h3>
+<ul><li>Four references were to papers that do not exist and two carried another paper’s DOI. All are corrected, and <code>data-raw/check_references.R</code> compares every entry with Crossref and arXiv.</li>
+<li>
+<code><a href="../reference/cpt_cite.html">cpt_cite()</a></code> covers the monitors and the tools, and cites the offline method for <code>network</code>.</li>
+<li>The vignettes and articles were read against their output. <em>Inference</em> and <em>Streaming</em> have new sections, <em>Choosing a method</em> has branches for panels, distances, monitors and calibrated penalties, and every exported function appears on a page.</li>
+</ul></div>
+</div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.8.0" id="ggchangepoint-080">ggchangepoint 0.8.0<a class="anchor" aria-label="anchor" href="#ggchangepoint-080"></a></h2><p class="text-muted">CRAN release: 2026-12-14</p>
 <p>Panels and regimes. Two situations a single segmentation does not fit: many related series, where the question is whether they changed together and which of them did, and a series that changes and comes back, where the question is which of its segments are the same state. Each has a function, and the panel’s statistical promises (its false positive rate, the level of its support tests, their false discovery rate) were measured before they shipped. Two engines join the dispatcher, which reaches 53 wired methods: <code>gfpop</code>, optimal partitioning under constraints on the changes, and <code>ga</code>, a genetic search for mean changes under autocorrelated errors.</p>
 <div class="section level3">
 <h3 id="changes-to-results-0-8-0">Changes to results<a class="anchor" aria-label="anchor" href="#changes-to-results-0-8-0"></a></h3>
@@ -1288,10 +1494,10 @@ as_ggcpt(c(50, 50), x)   -&gt;  1 changepoint at 50   (deduplicated)</code></pre
 <li>
 <code><a href="../reference/cpt_metrics.html">cpt_metrics()</a></code>’s one-to-one matching is verified to be a genuine maximum matching, which is what <code><a href="../reference/cpt_metrics.html">?cpt_metrics</a></code> claims and what precision and recall are derived from: if the greedy scan ever fell short, both would be silently understated. Checked against an exact maximum bipartite matching on 300 random configurations plus seven clustered and interleaved patterns chosen to break a greedy rule: it never falls short (R48).</li>
 <li>The Bayesian displays’ remaining documented paths are tested: <code><a href="../reference/ggcpt_posterior.html">ggcpt_posterior()</a></code> on a <code><a href="../reference/beast_wrapper.html">beast_wrapper()</a></code> result (the help says it handles both bcp and BEAST, but only the bcp branch of the profile extractor was ever run), and every guard on <code><a href="../reference/ggcpt_posterior.html">ggcpt_posterior()</a></code>/<code><a href="../reference/ggcpt_runlength.html">ggcpt_runlength()</a></code>: non-<code>ggcpt</code> input, a result with no posterior, and a <code>prob_floor</code> that leaves nothing to draw (R47).</li>
-<li>Test coverage rose to cover the exported surface that had none. A coverage run found two exported functions with no test at all (<code><a href="../reference/ggcpt_compare_table.html">ggcpt_compare_table()</a></code> and <code><a href="../reference/cpt_metrics_annotated.html">cpt_metrics_annotated()</a></code>) alongside a set of documented modes and arguments that nothing exercised: <code>ecp_wrapper(algorithm = "agglo")</code>, <code>sn_wrapper(parameter = "bivcor")</code>, <code>cpt_simulate(noise = "ar1" | "rw")</code>, <code><a href="../reference/signal_mix.html">signal_mix()</a></code>, <code>autoplot(show_segments = TRUE)</code>, the “no changepoints detected” print paths, and the <code>sd</code>/<code>breaks</code>/<code>model_param</code>/<code>lambda</code>/<code>threshold</code>/<code>G</code> arguments of the cpop, strucchange, DeCAFS, inspect and mosum wrappers. All of them worked; none of them was guarded against a future refactor (R45).</li>
+<li>Test coverage rose to cover the exported surface that had none. A coverage run found two exported functions with no test at all (<code><a href="../reference/ggcpt_compare.html">ggcpt_compare_table()</a></code> and <code><a href="../reference/cpt_metrics_annotated.html">cpt_metrics_annotated()</a></code>) alongside a set of documented modes and arguments that nothing exercised: <code>ecp_wrapper(algorithm = "agglo")</code>, <code>sn_wrapper(parameter = "bivcor")</code>, <code>cpt_simulate(noise = "ar1" | "rw")</code>, <code><a href="../reference/signal_mix.html">signal_mix()</a></code>, <code>autoplot(show_segments = TRUE)</code>, the “no changepoints detected” print paths, and the <code>sd</code>/<code>breaks</code>/<code>model_param</code>/<code>lambda</code>/<code>threshold</code>/<code>G</code> arguments of the cpop, strucchange, DeCAFS, inspect and mosum wrappers. All of them worked; none of them was guarded against a future refactor (R45).</li>
 <li>The test suite now really does run with none of the Suggests installed. Two assertions reached a Suggests-only engine without a guard (<code>expect_error(fpop_wrapper(X), "univariate")</code> and the fpop half of the scale-sensitivity note) so on a machine with no fpop they met “Package ‘fpop’ is required” instead of the message under test, which is an ERROR rather than a skip on CRAN’s noSuggests flavour. The earlier <code>_R_CHECK_DEPENDS_ONLY_</code> run had missed both because the fallback library it used still exposed part of Suggests; the suite is now verified against a library holding the Imports and nothing else. Both assertions are guarded and the pelt half of each stayed unguarded, so the cases that need no Suggests still run. A static sweep of every <code>test_that()</code> block for a Suggests package used without a matching guard found no others (R62).</li>
 <li>
-<code><a href="../reference/ggcpt_compare.html">ggcpt_compare()</a></code> and <code><a href="../reference/ggcpt_compare_table.html">ggcpt_compare_table()</a></code> refuse a multi-column <code>x</code> instead of flattening it. Both run univariate detectors but took <code>as.numeric(x)</code> on trust, so a 160x2 matrix was unrolled column after column and the join between the columns read as a level shift: the table came back with changepoints at 80 <em>and</em> 160, and 160 is the seam, not a feature of either series. Every wrapper already refused wide input through the same check; these two entry points were the only ones that did not. Non-numeric input now names the argument as well, rather than failing inside <code><a href="https://rdrr.io/r/base/numeric.html" class="external-link">as.numeric()</a></code> with “cannot coerce type ‘object’ to vector of type ‘double’”. The message points at <code><a href="../reference/cpt_batch.html">cpt_batch()</a></code>, which is what runs a detector over a panel (R63).</li>
+<code><a href="../reference/ggcpt_compare.html">ggcpt_compare()</a></code> and <code><a href="../reference/ggcpt_compare.html">ggcpt_compare_table()</a></code> refuse a multi-column <code>x</code> instead of flattening it. Both run univariate detectors but took <code>as.numeric(x)</code> on trust, so a 160x2 matrix was unrolled column after column and the join between the columns read as a level shift: the table came back with changepoints at 80 <em>and</em> 160, and 160 is the seam, not a feature of either series. Every wrapper already refused wide input through the same check; these two entry points were the only ones that did not. Non-numeric input now names the argument as well, rather than failing inside <code><a href="https://rdrr.io/r/base/numeric.html" class="external-link">as.numeric()</a></code> with “cannot coerce type ‘object’ to vector of type ‘double’”. The message points at <code><a href="../reference/cpt_batch.html">cpt_batch()</a></code>, which is what runs a detector over a panel (R63).</li>
 <li>
 <code><a href="../reference/ggcpt_compare.html">ggcpt_compare()</a></code> hands <code>future.apply</code> a documented <code>future.seed</code> value. It passed <code>seed</code> straight through, and <code>seed</code> defaults to <code>NULL</code>, which is not among the logical/integer/list values <code>future_lapply()</code> documents, so every parallel comparison run without an explicit seed was outside that contract. It now sends <code>TRUE</code> in that case, asking for parallel-safe L’Ecuyer streams, which is what <code><a href="../reference/cpt_batch.html">cpt_batch()</a></code> already did. Sequential runs are unaffected. Found by exercising the parallel branch of both functions for the first time: it is documented in three vignettes and both help pages, and no test had ever set a non-sequential <code><a href="https://future.futureverse.org/reference/plan.html" class="external-link">future::plan()</a></code>. The branch is otherwise correct: same changepoints as the sequential path, series names preserved, <code>...</code> forwarded, and the “which series failed” error still named (R64).</li>
 <li>
@@ -1369,7 +1575,7 @@ as_ggcpt(c(50, 50), x)   -&gt;  1 changepoint at 50   (deduplicated)</code></pre
 <li>New geoms: <code><a href="../reference/geom_changepoint.html">geom_changepoint()</a></code>, <code><a href="../reference/geom_cpt_segment.html">geom_cpt_segment()</a></code>, <code><a href="../reference/geom_cpt_ci.html">geom_cpt_ci()</a></code>, <code><a href="../reference/stat_changepoint.html">stat_changepoint()</a></code>
 </li>
 <li>New first-wave wrappers: WBS/WBS2, NOT, MOSUM, FPOP, Isolate-Detect, TGUH</li>
-<li>New <code><a href="../reference/ggcpt_compare.html">ggcpt_compare()</a></code> and <code><a href="../reference/ggcpt_compare_table.html">ggcpt_compare_table()</a></code> for method comparison</li>
+<li>New <code><a href="../reference/ggcpt_compare.html">ggcpt_compare()</a></code> and <code><a href="../reference/ggcpt_compare.html">ggcpt_compare_table()</a></code> for method comparison</li>
 <li>New evaluation module: <code><a href="../reference/cpt_metrics.html">cpt_metrics()</a></code>, <code><a href="../reference/cpt_metrics_annotated.html">cpt_metrics_annotated()</a></code>, <code><a href="../reference/ggcpt_eval.html">ggcpt_eval()</a></code>
 </li>
 <li>New simulator: <code><a href="../reference/cpt_simulate.html">cpt_simulate()</a></code>/<code><a href="../reference/cpt_simulate.html">rcpt()</a></code> and canonical test signals</li>

@@ -18,6 +18,7 @@ cpt_batch(
   index = NULL,
   seed = NULL,
   keep_fit = TRUE,
+  on_error = c("stop", "record"),
   ...
 )
 
@@ -36,8 +37,10 @@ autoplot(object, ...)
 - x:
 
   For `cpt_batch()`, a numeric matrix or data frame (columns are series)
-  or a list of numeric vectors; for the
-  [`print()`](https://rdrr.io/r/base/print.html) and
+  or a list of numeric vectors. Series that bring their own time stamps
+  (`ts`, `xts`, `zoo`, `tsibble`) keep them, as in
+  [`cpt_detect()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_detect.md).
+  For the [`print()`](https://rdrr.io/r/base/print.html) and
   [`tidy()`](https://generics.r-lib.org/reference/tidy.html) methods, a
   `ggcpt_batch` object.
 
@@ -62,6 +65,7 @@ autoplot(object, ...)
   used by [`tidy()`](https://generics.r-lib.org/reference/tidy.html) and
   [`autoplot()`](https://ggplot2.tidyverse.org/reference/autoplot.html),
   so a faceted plot of fifty series shows dates rather than positions.
+  Replaces the time stamps the series bring themselves.
 
 - seed:
 
@@ -88,7 +92,19 @@ autoplot(object, ...)
   is unaffected; only accessors that read `$fit`
   ([`cpt_statistic()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_statistic.md),
   [`ggcpt_posterior()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/ggcpt_posterior.md),
-  `cpt_confint(engine = \"native\")`) need it.
+  [`cpt_confint`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_confint.md)`(type = "native")`)
+  need it.
+
+- on_error:
+
+  What to do about a series that cannot be segmented (too short for the
+  method, missing values without `na_action`, an engine that fails on
+  it): `"stop"` (the default) ends the run and names the series;
+  `"record"` keeps its row, with `NA` for the number of changepoints and
+  the message in an `error` column, and carries on. A member that is not
+  a numeric series, and a request that could not work for any series (an
+  unknown method, an engine that is not installed, a change type the
+  method does not offer), stop either way.
 
 - ...:
 
@@ -105,13 +121,16 @@ autoplot(object, ...)
 
 A `ggcpt_batch` object: a tibble with one row per series and columns
 `series`, `n_changepoints`, `changepoints` (a list-column of tidy
-tibbles), and `result` (a list-column of `ggcpt` objects). Methods:
+tibbles), and `result` (a list-column of `ggcpt` objects), plus `error`
+under `on_error = "record"` (`NA` for a series that was segmented; one
+that was not has `NULL` for its `result`). Methods:
 [`print()`](https://rdrr.io/r/base/print.html),
 [`tidy()`](https://generics.r-lib.org/reference/tidy.html) (one row per
 changepoint across all series, with columns `series`, `cp` and
-`cp_value`), and
+`cp_value`, and `cp_index` when the series carry a time index), and
 [`autoplot()`](https://ggplot2.tidyverse.org/reference/autoplot.html)
-(faceted small-multiples with each series' changepoints).
+(faceted small-multiples with each series' changepoints; a series that
+was not segmented is named in the caption instead of drawn).
 
 ## Examples
 
@@ -133,4 +152,16 @@ tidy(batch)
 #>   <chr>  <int>    <dbl>
 #> 1 a         60   -0.999
 ggplot2::autoplot(batch)
+
+
+# One bad series need not cost the other 99
+cpt_batch(list(a = X[, "a"], b = c(1, 2)), on_error = "record")
+#> ggcpt_batch (2 series, method: pelt)
+#> Not segmented: 1 of 2 series (first: `b`: `x` must have at least 3 observations.)
+#> 
+#> # A tibble: 2 × 3
+#>   series n_changepoints error                                 
+#>   <chr>           <int> <chr>                                 
+#> 1 a                   1 NA                                    
+#> 2 b                  NA `x` must have at least 3 observations.
 ```

@@ -37,7 +37,8 @@ A tibble with columns:
 
 - engine:
 
-  The upstream R package that implements the method.
+  The R package that implements the method: `"ggchangepoint"` itself for
+  `kernel`.
 
 - status:
 
@@ -91,11 +92,11 @@ A tibble with columns:
   it reports roughly \\n / \mathrm{arl0}\\ changepoints by construction.
   It does **not** mean the method can be passed to
   [`cpt_monitor()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_monitor.md),
-  which takes its own five: `"edetector"`, `"cpm"`, `"ocd"`, `"cusum"`
-  and `"ewma"`. The two sets overlap without coinciding: `bocpd` is an
-  online algorithm this table marks but the monitor does not offer, and
-  `edetector`, `cusum` and `ewma` are native to this package rather than
-  wrapped engines, so they have no row here at all.
+  which takes its own six: `"edetector"`, `"cpm"`, `"ocd"`, `"cusum"`,
+  `"ewma"` and `"focus"`. The two sets overlap without coinciding:
+  `bocpd` is an online algorithm this table marks but the monitor does
+  not offer, and `edetector`, `cusum`, `ewma` and `focus` are native to
+  the monitor and have no row here at all.
 
 - families, choices, formula, min_segment, na_handling,
   cp_convention_upstream:

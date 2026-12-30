@@ -10,7 +10,10 @@ that come next, and that a bare list of locations cannot answer:
     [`cpt_test()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_test.md),
     and why the answer is harder than it looks.
 3.  **How many changes are there?**
-    [`cpt_select()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_select.md).
+    [`cpt_select()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_select.md),
+    and
+    [`cpt_count_bound()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_count_bound.md)
+    for how many are certain.
 4.  **What is driving this answer?**
     [`cpt_influence()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_influence.md),
     [`cpt_sensitivity()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_sensitivity.md),
@@ -48,7 +51,7 @@ covers the rest and, because the five routes mean genuinely different
 things, reports which one it used in a `source` column rather than
 presenting them as interchangeable.
 
-The conformal route (Hore and Ramdas 2026) is the one `method = "auto"`
+The conformal route (Hore and Ramdas 2026a) is the one `method = "auto"`
 takes for a change between exchangeable segments. Each candidate split
 of the window is tested by permuting the observations within each side
 of it, and the candidates that survive form a set that holds the true
@@ -82,6 +85,28 @@ ggplot(attr(ci, "profile"), aes(position, p_value)) +
 ![Conformal p-value of every candidate location around each
 changepoint](inference_files/figure-html/confint-profile-1.png)
 
+What the permutations compare is the `score`. The default, `"mean"` for
+a change in mean, is the most precise when the noise is close to normal.
+One wild observation can stretch it a long way, and ranks cannot be
+stretched (Peng, Wu, Yan, Shen, et al. 2026). On Student t noise with
+two degrees of freedom, the ranks give a set a fraction of the size at
+the same guarantee:
+
+``` r
+
+set.seed(8)
+heavy <- c(rt(100, 2), rt(100, 2) + 2)
+heavy_fit <- as_ggcpt(100, heavy, method = "known date")
+rbind(cpt_confint(heavy_fit, method = "conformal", score = "mean", seed = 1),
+      cpt_confint(heavy_fit, method = "conformal", score = "rank", seed = 1)
+      )[, c("cp", "ci_lower", "ci_upper", "set_size")]
+#> # A tibble: 2 × 4
+#>      cp ci_lower ci_upper set_size
+#>   <int>    <int>    <int>    <int>
+#> 1   100       93      111       14
+#> 2   100       97      105        8
+```
+
 The bootstrap route remains for everything else:
 
 ``` r
@@ -109,13 +134,15 @@ cpt_confint(sm)
 #> # A tibble: 2 × 5
 #>      cp ci_lower ci_upper level source
 #>   <int>    <int>    <int> <dbl> <chr> 
-#> 1   120      117      120    NA native
-#> 2   240      239      244    NA native
+#> 1   120      117      120   0.5 native
+#> 2   240      239      244   0.5 native
 ```
 
 Those are SMUCE’s *simultaneous* confidence sets, a different object
 from a bootstrap frequency band, which is exactly why the `source`
-column exists.
+column exists. Their level is the engine’s own: SMUCE’s is `1 - alpha`,
+and its default `alpha = 0.5` is chosen for counting changes. Ask for
+`smuce_wrapper(x, alpha = 0.05)` to have 95% intervals.
 
 ### A changepoint that is an interval
 
@@ -152,15 +179,20 @@ so the `cp` column holds the interval midpoint, is labelled
 The region is the inferential object.
 
 The self-normalised and autoregressive variants keep the guarantee under
-heavy tails, heteroscedasticity and serial dependence:
+heavy tails, heteroscedasticity and serial dependence. The guarantee is
+paid for in power: in autoregressive noise with a coefficient of 0.6, a
+shift of 5 is found in most series and one of 3 in few.
 
 ``` r
 
+set.seed(2026)
 y_ar <- as.numeric(stats::arima.sim(list(ar = 0.6), 300)) +
-  rep(c(0, 3), each = 150)
+  rep(c(0, 5), each = 150)
 cpt_regions(nsp_wrapper(y_ar, variant = "ar", ord = 1, M = 200, seed = 1))
-#> # A tibble: 0 × 3
-#> # ℹ 3 variables: start <int>, end <int>, length <int>
+#> # A tibble: 1 × 4
+#>   start   end length value
+#>   <int> <int>  <int> <dbl>
+#> 1   143   154     12  3.84
 ```
 
 ## 2. Is the change real?
@@ -194,10 +226,10 @@ suppressWarnings(cpt_test(fit))
 
 suppressWarnings(cpt_test(strucchange_wrapper(x)))
 #> # A tibble: 2 × 6
-#>      cp estimate statistic     p_value method                 selection_adjusted
-#>   <int>    <dbl>     <dbl>       <dbl> <chr>                  <lgl>             
-#> 1   120    1.95      149.  0           Chow F at estimated b… FALSE             
-#> 2   240   -0.976      28.3 0.000000182 Chow F at estimated b… FALSE
+#>      cp estimate statistic  p_value method                    selection_adjusted
+#>   <int>    <dbl>     <dbl>    <dbl> <chr>                     <lgl>             
+#> 1   120     3.25      654. 3.15e-70 Chow F at estimated brea… FALSE             
+#> 2   240    -2.60      472. 2.05e-58 Chow F at estimated brea… FALSE
 ```
 
 If you need a guarantee that survives selection, the route is NSP
@@ -216,6 +248,33 @@ cpt_confint(fit, method = "nsp", level = 0.9, seed = 1)
 #> 2   240      222      253   0.9 nsp_region
 ```
 
+### Two tests with nothing to adjust for
+
+Two questions carry no selection, because neither uses a detected
+location. *Did the series change on a date known in advance?* is
+[`cpt_test_at()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_test_at.md).
+*Did it change at all?* is
+[`cpt_test_null()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_test_null.md).
+Correlated noise can still fool a test that assumes independence, so
+[`cpt_test_null()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_test_null.md)
+scales by the long-run standard deviation. `variance = "selfnorm"`
+avoids estimating one (Shao and Zhang 2010). This series is correlated
+and does not change:
+
+``` r
+
+set.seed(8)
+drifting <- as.numeric(arima.sim(list(ar = 0.6), 300))
+vapply(c("segment", "longrun", "selfnorm"), function(v) {
+  suppressWarnings(cpt_test_null(drifting, variance = v)$p_value)
+}, numeric(1))
+#>   segment   longrun  selfnorm 
+#> 0.0217446 0.4153782 0.3955600
+```
+
+`"segment"`, the scale of independent noise, sees a change that is not
+there.
+
 ## 3. How many changepoints?
 
 [`cpt_crops()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_crops.md)
@@ -230,22 +289,19 @@ not of two different searches.
 sel <- cpt_select(x, criterion = "mbic", k_max = 8)
 sel
 #> ggcpt_selection (criterion: mbic, method: pelt)
-#>   Candidates scored: K = 0 to 8
+#>   Candidates scored: K = 0, 2, 3, 5, 7, 8
 #>   Chosen K:          2
 #>   Locations:         120, 240
 #> 
-#> # A tibble: 9 × 4
+#> # A tibble: 6 × 4
 #>       k  value  cost chosen
 #>   <int>  <dbl> <dbl> <lgl> 
 #> 1     0 382.   382.  FALSE 
-#> 2     1 273.   257.  FALSE 
-#> 3     2  -1.55 -33.6 TRUE  
-#> 4     3   3.01 -41.5 FALSE 
-#> 5     4  11.3  -47.5 FALSE 
-#> 6     5  19.4  -54.1 FALSE 
-#> 7     6  26.6  -58.5 FALSE 
-#> 8     7  33.9  -63.0 FALSE 
-#> 9     8  43.1  -67.5 FALSE
+#> 2     2  -1.55 -33.6 TRUE  
+#> 3     3   3.01 -41.5 FALSE 
+#> 4     5  15.5  -57.2 FALSE 
+#> 5     7  29.2  -71.8 FALSE 
+#> 6     8  36.2  -78.3 FALSE
 ```
 
 `criterion = "mbic"` is the segment-length modified BIC of Zhang and
@@ -286,6 +342,47 @@ A note on AIC: its $`2k`$ penalty does not grow with $`n`$, so it
 over-selects and will usually take every rung the ladder offers. It is
 available because people ask for it and because seeing the curve is
 instructive, not because it is a good default.
+
+### How many are certain?
+
+A criterion picks one number.
+[`cpt_count_bound()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_count_bound.md)
+answers a different question: what is the *smallest* number of changes
+these data are compatible with, at 95% confidence? It uses ranks, so it
+needs no noise model, only independent observations between changes
+(Hore and Ramdas 2026b).
+
+``` r
+
+bound <- cpt_count_bound(fit)
+bound
+#> ggcpt_count_bound (n = 360)
+#> At least 2 changes in level (95% confidence).
+#> `pelt` reports 2: none beyond what is certain.
+```
+
+``` r
+
+autoplot(bound)
+```
+
+![P-value of every number of changes up to the bound, against the 5 per
+cent line](inference_files/figure-html/count-bound-plot-1.png)
+
+When a detector reports more than the bound, the rest are changes too
+small to be certain about, or no changes at all. On the heavy-tailed
+series below, which changes once in the middle, `pelt` takes outliers
+for changes. The bound does not:
+
+``` r
+
+set.seed(6)
+outliers <- c(rt(150, 3), rt(150, 3) + 2)
+cpt_count_bound(cpt_detect(outliers, method = "pelt"))
+#> ggcpt_count_bound (n = 300)
+#> At least 1 change in level (95% confidence).
+#> `pelt` reports 5: 4 more than is certain.
+```
 
 ## 4. What is driving the answer?
 
@@ -464,11 +561,11 @@ head(cpt_solution_path(cpt_detect(x, method = "wbs")), 5)
 #> # A tibble: 5 × 6
 #>    step    cp contrast start   end selected
 #>   <int> <int>    <dbl> <int> <int> <lgl>   
-#> 1     1   120    24.9      1   360 TRUE    
+#> 1     1   120    25.2      1   360 TRUE    
 #> 2     2   240    20.2    121   360 TRUE    
-#> 3     3   318     4.26   241   360 FALSE   
+#> 3     3   318     4.24   241   360 FALSE   
 #> 4     4   314     3.65   241   318 FALSE   
-#> 5     5    23     3.18     1   120 FALSE
+#> 5     5    15     3.30     1   120 FALSE
 ```
 
 An engine that exposes none of these says so, and names the ones that
@@ -489,7 +586,7 @@ Four questions follow a detection, and each has a function.
 [`cpt_attribute()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_attribute.md)
 certifies the coordinates that changed at each changepoint, with
 family-wise error control that holds however the location was found
-(Peng et al. 2026):
+(Peng, Wu, Yan, Chen, et al. 2026):
 
 ``` r
 
@@ -557,20 +654,17 @@ turns the criterion curve into weights over K:
 
 cpt_k_weights(cpt_select(x, criterion = "bic", k_max = 6))
 #> ggcpt_k_weights (weights over the number of changepoints, from bic)
-#>   Chosen:             K = 2, weight 0.868
-#>   Largest weights:    K = 2: 0.868; K = 3: 0.125; K = 4: 0.007
+#>   Chosen:             K = 2, weight 0.872
+#>   Largest weights:    K = 2: 0.872; K = 3: 0.125; K = 5: 0.003
 #>   95% of the weight:  K in {2, 3}
 #> 
-#> # A tibble: 7 × 5
+#> # A tibble: 4 × 5
 #>       k   value  delta   weight chosen
 #>   <int>   <dbl>  <dbl>    <dbl> <lgl> 
-#> 1     0 387.    392.   7.96e-86 FALSE 
-#> 2     1 274.    278.   3.06e-61 FALSE 
-#> 3     2  -4.14    0    8.68e- 1 TRUE  
-#> 4     3  -0.254   3.88 1.25e- 1 FALSE 
-#> 5     4   5.46    9.60 7.14e- 3 FALSE 
-#> 6     5  10.7    14.8  5.24e- 4 FALSE 
-#> 7     6  18.0    22.1  1.35e- 5 FALSE
+#> 1     0 387.    392.   8.00e-86 FALSE 
+#> 2     2  -4.14    0    8.72e- 1 TRUE  
+#> 3     3  -0.254   3.88 1.25e- 1 FALSE 
+#> 4     5   7.56   11.7  2.52e- 3 FALSE
 ```
 
 For many series at once,
@@ -594,7 +688,7 @@ cat(head(cpt_report(fit, session = FALSE), 20), sep = "\n")
     #> - Penalty: MBIC
     #> - Series length: 360
     #> - Changepoints found: 2
-    #> - Detection runtime: 0.034 s
+    #> - Detection runtime: 0.037 s
     #> 
     #> ## Changepoints
     #> 
@@ -615,12 +709,28 @@ Multiple Change-Points in Linear Models.” *Journal of the American
 Statistical Association* 119 (546): 1633–46.
 <https://doi.org/10.1080/01621459.2023.2211733>.
 
-Hore, Rohan, and Aaditya Ramdas. 2026. “Conformal Changepoint
-Localization.” *arXiv Preprint arXiv:2602.06267*.
+Hore, Rohan, and Aaditya Ramdas. 2026a. “Conformal Changepoint
+Localization.” *Biometrika*, asag074.
+<https://doi.org/10.1093/biomet/asag074>.
+
+Hore, Rohan, and Aaditya Ramdas. 2026b. “Distribution-Free Inference on
+the Number of Changepoints.” *arXiv Preprint arXiv:2609.08234*, ahead of
+print. <https://doi.org/10.48550/arXiv.2609.08234>.
 
 Peng, Chenchen, Mixia Wu, Qijing Yan, Da Chen, and Zhiqi Shen. 2026.
 “ARM: Detector-Agnostic Changepoint Attribution with Finite-Sample Error
-Control.” *arXiv Preprint arXiv:2608.01691*.
+Control.” *arXiv Preprint arXiv:2608.01691*, ahead of print.
+<https://doi.org/10.48550/arXiv.2608.01691>.
+
+Peng, Chenchen, Mixia Wu, Qijing Yan, Zhiqi Shen, and Jie Zhang. 2026.
+“ARC: Augmented-Rank Conformalization for Changepoint Localization:
+Finite-Sample Validity and Distribution-Robust Efficiency.” *arXiv
+Preprint arXiv:2608.08424*, ahead of print.
+<https://doi.org/10.48550/arXiv.2608.08424>.
+
+Shao, Xiaofeng, and Xianyang Zhang. 2010. “Testing for Change Points in
+Time Series.” *Journal of the American Statistical Association* 105
+(491): 1228–40. <https://doi.org/10.1198/jasa.2010.tm10103>.
 
 Wilms, Ines, Rebecca Killick, and David S Matteson. 2022. “Graphical
 Influence Diagnostics for Changepoint Models.” *Journal of Computational

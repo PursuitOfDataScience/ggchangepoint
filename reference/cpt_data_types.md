@@ -1,10 +1,11 @@
 # False positives and power by data type
 
-Ten replicates of a 400-point series with one change at 200, at
+Forty replicates of a 400-point series with one change at 200, at
 comparable effect sizes across four data types: Gaussian (a shift of 1.4
 standard deviations), Bernoulli (probability 0.15 to 0.75), Poisson
 (rate 2 to 10) and a proportion (binomial of 20, 0.25 to 0.6). Each
-engine is at its default, as a user who does not set `family` gets it.
+engine is at its default, as a user who does not set `family` gets it,
+and, where it can fit the data's own family, with that `family` too.
 
 ## Usage
 
@@ -14,11 +15,12 @@ cpt_data_types
 
 ## Format
 
-A tibble with one row per engine and data type:
+A tibble with one row per engine, setting and data type:
 
-- method:
+- method, setting:
 
-  the engine.
+  the engine and the argument setting (`"default"` or the argument as
+  written).
 
 - data_type:
 
@@ -54,12 +56,12 @@ Other measurement tables:
 ``` r
 b <- subset(cpt_data_types, data_type == "bernoulli")
 b[order(-b$fp), ][1:5, ]
-#> # A tibble: 5 × 5
-#>   method  data_type  reps hit_rate    fp
-#>   <chr>   <chr>     <int>    <dbl> <dbl>
-#> 1 decafs  bernoulli    10        1 102. 
-#> 2 nsp     bernoulli    10        1 102. 
-#> 3 smuce   bernoulli    10        1 102. 
-#> 4 wbs2    bernoulli    10        1 102. 
-#> 5 idetect bernoulli    10        1  96.1
+#> # A tibble: 5 × 6
+#>   method  setting data_type  reps hit_rate    fp
+#>   <chr>   <chr>   <chr>     <int>    <dbl> <dbl>
+#> 1 decafs  default bernoulli    40        1  111.
+#> 2 nsp     default bernoulli    40        1  111.
+#> 3 smuce   default bernoulli    40        1  111.
+#> 4 wbs2    default bernoulli    40        1  111.
+#> 5 idetect default bernoulli    40        1  101.
 ```

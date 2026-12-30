@@ -21,7 +21,7 @@ detect on positions and report on dates."><meta property="og:image" content="htt
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -103,7 +103,8 @@ numeric vector.</p></dd>
 <dd><p>Warn when the index is not equally spaced? Defaults
 to <code>TRUE</code>. Every engine in the package assumes equal spacing, so an
 irregular index means the positions the engine sees are not the times
-the user means.</p></dd>
+the user means. Monthly, quarterly and yearly dates count as equally
+spaced, although the months differ in length.</p></dd>
 
 </dl></div>
     <div class="section level2">

@@ -5,17 +5,21 @@ cpt_metrics_annotated() when a dataset carries several
 annotators). A method that fails on one dataset (its engine errors, is
 not installed, or cannot take that series: see
 ggchangepoint-conditions) records the message and the grid
-continues. Invalid data or arguments, which every method would reject,
-stop the benchmark instead, naming the dataset and method, so a mistake
-in the call is not reported as a finding about an engine."><meta property="og:description" content="Runs a grid of methods over a collection of labelled series and scores
+continues, and so does a dataset with missing values, which no method
+takes unless na_action is given. Invalid arguments, which every
+method would reject, stop the benchmark instead, naming the dataset and
+method, so a mistake in the call is not reported as a finding about an
+engine."><meta property="og:description" content="Runs a grid of methods over a collection of labelled series and scores
 every cell with cpt_metrics() (or
 cpt_metrics_annotated() when a dataset carries several
 annotators). A method that fails on one dataset (its engine errors, is
 not installed, or cannot take that series: see
 ggchangepoint-conditions) records the message and the grid
-continues. Invalid data or arguments, which every method would reject,
-stop the benchmark instead, naming the dataset and method, so a mistake
-in the call is not reported as a finding about an engine."><meta property="og:image" content="https://pursuitofdatascience.github.io/ggchangepoint/logo.png"></head><body>
+continues, and so does a dataset with missing values, which no method
+takes unless na_action is given. Invalid arguments, which every
+method would reject, stop the benchmark instead, naming the dataset and
+method, so a mistake in the call is not reported as a finding about an
+engine."><meta property="og:image" content="https://pursuitofdatascience.github.io/ggchangepoint/logo.png"></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -23,7 +27,7 @@ in the call is not reported as a finding about an engine."><meta property="og:im
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -75,9 +79,11 @@ every cell with <code><a href="cpt_metrics.html">cpt_metrics()</a></code> (or
 annotators). A method that fails on one dataset (its engine errors, is
 not installed, or cannot take that series: see
 <a href="ggchangepoint-conditions.html">ggchangepoint-conditions</a>) records the message and the grid
-continues. Invalid data or arguments, which every method would reject,
-stop the benchmark instead, naming the dataset and method, so a mistake
-in the call is not reported as a finding about an engine.</p>
+continues, and so does a dataset with missing values, which no method
+takes unless <code>na_action</code> is given. Invalid arguments, which every
+method would reject, stop the benchmark instead, naming the dataset and
+method, so a mistake in the call is not reported as a finding about an
+engine.</p>
     </div>
 
     <div class="section level2">
@@ -121,7 +127,9 @@ or a list with <code>series</code> and one of <code>truth</code>,
 <code>changepoints</code> (an integer vector) or <code>annotations</code> (a list
 of integer vectors, one per annotator). A list carrying none of those
 is scored <code>NA</code> and warns. A <code>series</code> with several columns
-stays a matrix, so only the multivariate methods can score it.
+(a matrix or a data frame) stays one multivariate series, which only
+the multivariate methods can score; a <code>ts</code> or another time series
+object reaches each method as it is.
 <code><a href="cpt_datasets.html">cpt_datasets()</a></code> builds a ready-made collection.</p></dd>
 
 
@@ -161,7 +169,9 @@ simulation loop does not pin the loop's own stream.</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
-<dd><p>Additional arguments passed to every <code><a href="cpt_detect.html">cpt_detect()</a></code> call.</p></dd>
+<dd><p>Additional arguments passed to every <code><a href="cpt_detect.html">cpt_detect()</a></code> call;
+<code>na_action = "omit"</code> scores series with missing values on the
+values they have.</p></dd>
 
 
 <dt id="arg-x">x<a class="anchor" aria-label="anchor" href="#arg-x"></a></dt>

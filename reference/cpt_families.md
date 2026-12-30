@@ -72,9 +72,9 @@ exponential and gamma requests use `change_in = "mean"`.
 A grammar that marks the changing parameter (`poisson(rate = NA)`,
 `normal(mean = NA, sd = 1)`) would unify `change_in`, `family` and the
 formula interface in one expression, and measured against the fifty
-methods it fits 42 of them cleanly. It is deferred to 1.0, where
-`change_in` can be replaced rather than joined by a second idiom, and
-this table is the first half of it:
+methods of 0.6.0 it fits 42 of them cleanly. It is deferred to 1.0,
+where `change_in` can be replaced rather than joined by a second idiom,
+and this table is the first half of it:
 `change_in = "mean", family = "poisson"` already means
 `poisson(rate = NA)` internally.
 
@@ -101,8 +101,8 @@ cpt_families("pelt")
 #> 6 pelt   var       gaussian    "changepoint::cpt.var(method = \"PELT\")"   NA   
 # every method that can fit a Poisson rate
 unique(subset(cpt_families(), family == "poisson")$method)
-#> [1] "pelt"       "binseg"     "segneigh"   "amoc"       "smuce"     
-#> [6] "bocpd"      "segmented"  "fastcpd"    "binsegrcpp"
+#>  [1] "pelt"       "binseg"     "segneigh"   "amoc"       "smuce"     
+#>  [6] "bocpd"      "segmented"  "fastcpd"    "binsegrcpp" "gfpop"     
 
 set.seed(1)
 counts <- c(rpois(100, 3), rpois(100, 9))

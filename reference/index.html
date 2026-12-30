@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -470,9 +470,9 @@
         </dt>
         <dd>What would have happened without the change? Observed against counterfactual</dd>
       </dl></div><div class="section level2">
-      <h2 id="choosing-the-number-of-changepoints">Choosing the number of changepoints<a class="anchor" aria-label="anchor" href="#choosing-the-number-of-changepoints"></a></h2>
+      <h2 id="how-many-changepoints">How many changepoints<a class="anchor" aria-label="anchor" href="#how-many-changepoints"></a></h2>
 
-
+      <div class="section-desc"><p>A criterion’s choice, a penalty calibrated to the noise in the series, the weights of the alternatives, and how many changes are certain.</p></div>
 
       <dl></dl></div><div class="section level2">
 
@@ -485,6 +485,20 @@
 
         </dt>
         <dd>Choose the number of changepoints</dd>
+
+        <dt>
+
+          <code><a href="cpt_calibrate.html">cpt_calibrate()</a></code> <code><a href="cpt_calibrate.html">print(<i>&lt;ggcpt_calibration&gt;</i>)</a></code> <code><a href="cpt_calibrate.html">tidy(<i>&lt;ggcpt_calibration&gt;</i>)</a></code> <code><a href="cpt_calibrate.html">glance(<i>&lt;ggcpt_calibration&gt;</i>)</a></code> <code><a href="cpt_calibrate.html">autoplot(<i>&lt;ggcpt_calibration&gt;</i>)</a></code>
+
+        </dt>
+        <dd>Calibrate a penalty to your own series</dd>
+
+        <dt>
+
+          <code><a href="cpt_count_bound.html">cpt_count_bound()</a></code> <code><a href="cpt_count_bound.html">print(<i>&lt;ggcpt_count_bound&gt;</i>)</a></code> <code><a href="cpt_count_bound.html">tidy(<i>&lt;ggcpt_count_bound&gt;</i>)</a></code> <code><a href="cpt_count_bound.html">glance(<i>&lt;ggcpt_count_bound&gt;</i>)</a></code> <code><a href="cpt_count_bound.html">autoplot(<i>&lt;ggcpt_count_bound&gt;</i>)</a></code>
+
+        </dt>
+        <dd>How many changes are certain</dd>
 
         <dt>
 
@@ -855,6 +869,13 @@
 
         </dt>
         <dd>Self-normalisation wrapper (SNSeg)</dd>
+
+        <dt>
+
+          <code><a href="kernel_wrapper.html">kernel_wrapper()</a></code>
+
+        </dt>
+        <dd>Kernel wrapper: changes in anything that has a distance</dd>
       </dl></div><div class="section level2">
       <h2 id="robust-and-model-selection-wrappers">Robust and model-selection wrappers<a class="anchor" aria-label="anchor" href="#robust-and-model-selection-wrappers"></a></h2>
 
@@ -871,6 +892,13 @@
 
         </dt>
         <dd>DeCAFS wrapper: changes amid drift and autocorrelated noise</dd>
+
+        <dt>
+
+          <code><a href="wcm_wrapper.html">wcm_wrapper()</a></code>
+
+        </dt>
+        <dd>WCM wrapper: mean changes in autocorrelated noise</dd>
 
         <dt>
 
@@ -943,6 +971,13 @@
 
         </dt>
         <dd>High-dimensional covariance changepoints</dd>
+
+        <dt>
+
+          <code><a href="sbs_wrapper.html">sbs_wrapper()</a></code>
+
+        </dt>
+        <dd>SBS wrapper: binary segmentation of many series at once</dd>
 
         <dt>
 
@@ -1156,7 +1191,7 @@
 
         <dt>
 
-          <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_selection&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_stability&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_sensitivity&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_influence&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_batch&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_benchmark&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_consensus&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_monitor&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_delay&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_path&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_power&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_effect&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_robustness&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_recommendation&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_events&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_label_curve&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_attribution&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_coverage&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_counterfactual&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_abruptness&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_screen&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_k_weights&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_panel&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_regimes&gt;</i>)</a></code>
+          <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_selection&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_stability&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_sensitivity&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_influence&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_batch&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_benchmark&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_consensus&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_monitor&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_delay&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_path&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_power&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_effect&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_robustness&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_recommendation&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_events&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_label_curve&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_attribution&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_coverage&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_counterfactual&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_abruptness&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_screen&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_k_weights&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_panel&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_regimes&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_calibration&gt;</i>)</a></code> <code><a href="ggcpt_plot_methods.html">plot(<i>&lt;ggcpt_count_bound&gt;</i>)</a></code>
 
         </dt>
         <dd>Base plot() methods for ggchangepoint result objects</dd>
@@ -1323,17 +1358,10 @@
 
       <dl><dt>
 
-          <code><a href="ggcpt_compare.html">ggcpt_compare()</a></code>
+          <code><a href="ggcpt_compare.html">ggcpt_compare()</a></code> <code><a href="ggcpt_compare.html">ggcpt_compare_table()</a></code>
 
         </dt>
         <dd>Compare multiple changepoint detection methods</dd>
-
-        <dt>
-
-          <code><a href="ggcpt_compare_table.html">ggcpt_compare_table()</a></code>
-
-        </dt>
-        <dd>Comparison table</dd>
 
         <dt>
 
@@ -1407,7 +1435,7 @@
           <code><a href="signal_fms.html">signal_fms()</a></code>
 
         </dt>
-        <dd>FMS (Four-Metric-Segments) test signal</dd>
+        <dd>FMS test signal</dd>
 
         <dt>
 
@@ -1472,7 +1500,7 @@
           <code><a href="cpt_null_sizes.html">cpt_null_sizes</a></code>
 
         </dt>
-        <dd>False alarms on pure noise at scale</dd>
+        <dd>False alarms on pure noise, by length and kind of noise</dd>
 
         <dt>
 

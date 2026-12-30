@@ -112,9 +112,10 @@ continuous in the location.
 ## Details
 
 Precision/recall use a one-to-one matching: each truth may be claimed by
-at most one prediction (predictions are scanned in order and take the
-earliest unmatched truth within `margin`, which yields a maximum
-matching for interval-structured problems). The covering metric follows
+at most one prediction. As many pairs as possible within `margin` are
+matched, and among the matchings of that size the one with the smallest
+total distance is used, so a prediction that is exactly right is never
+passed over for one that is merely close. The covering metric follows
 van den Burg and Williams (2020): the prediction-side partition is
 always well defined, so an empty `pred` scores the covering of the
 trivial single-segment partition rather than 0.

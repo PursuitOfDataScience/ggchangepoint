@@ -15,7 +15,7 @@ interrupted-time-series exhibit."><meta property="og:image" content="https://pur
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -74,7 +74,7 @@ interrupted-time-series exhibit.</p>
 <span>  <span class="va">fit</span>,</span>
 <span>  model <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  data <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  engine <span class="op">=</span> <span class="fu">stats</span><span class="fu">::</span><span class="va"><a href="https://rdrr.io/r/stats/lm.html" class="external-link">lm</a></span>,</span>
+<span>  engine <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  level <span class="op">=</span> <span class="fl">0.95</span>,</span>
 <span>  <span class="va">...</span></span>
 <span><span class="op">)</span></span>
@@ -104,7 +104,8 @@ interrupted-time-series exhibit.</p>
 <dd><p>Passed to <code><a href="cpt_segment_models.html">cpt_segment_models()</a></code>:
 the model fitted to each segment (by default its level, its line for a
 change in slope, or the formula of a formula fit), covariates it uses,
-and the fitting function.</p></dd>
+and the fitting function (by default the one the fit's <code>family</code>
+calls for: a Poisson model for counts, and so on).</p></dd>
 
 
 <dt id="arg-level">level<a class="anchor" aria-label="anchor" href="#arg-level"></a></dt>
@@ -127,11 +128,13 @@ Defaults to <code>0.95</code>.</p></dd>
   change it belongs to), <code>position</code>, <code>index</code> (the time index,
   or the position when there is none), <code>observed</code>,
   <code>counterfactual</code>, <code>lower</code> and <code>upper</code> (the prediction
-  interval, <code>NA</code> when the model supplies none) and <code>effect</code>
-  (<code>observed - counterfactual</code>). <code><a href="https://ggplot2.tidyverse.org/reference/autoplot.html" class="external-link">autoplot()</a></code> draws the series
-  with each counterfactual and its band; <code><a href="https://generics.r-lib.org/reference/glance.html" class="external-link">glance()</a></code> gives one row
-  per change with the mean and cumulative effect; <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> and
-  <code><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">tidy()</a></code> work as usual.</p>
+  interval, as <code><a href="predict.ggcpt.html">predict.ggcpt()</a></code> gives it; <code>NA</code> where
+  there is none, as for a binary outcome) and <code>effect</code>
+  (<code>observed - counterfactual</code>, <code>NA</code> at a gap in the series).
+  <code><a href="https://ggplot2.tidyverse.org/reference/autoplot.html" class="external-link">autoplot()</a></code> draws the series with each counterfactual and its
+  band; <code><a href="https://generics.r-lib.org/reference/glance.html" class="external-link">glance()</a></code> gives one row per change with the number of
+  observations and their mean and cumulative effect (a gap adds nothing
+  to either); <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> and <code><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">tidy()</a></code> work as usual.</p>
     </div>
     <div class="section level2">
     <h2 id="reading-it">Reading it<a class="anchor" aria-label="anchor" href="#reading-it"></a></h2>

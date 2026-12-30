@@ -16,6 +16,7 @@ cpt_screen(
   alpha = 0.05,
   control = c("fdr", "fdr_dependent", "fwer", "none"),
   method = NULL,
+  variance = c("longrun", "segment", "selfnorm"),
   ...
 )
 
@@ -39,7 +40,8 @@ autoplot(object, ...)
   A list of numeric vectors, or a matrix or data frame with one column
   per series, as for
   [`cpt_batch()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_batch.md).
-  For [`print()`](https://rdrr.io/r/base/print.html),
+  A series with missing values is tested on the values it has. For
+  [`print()`](https://rdrr.io/r/base/print.html),
   [`tidy()`](https://generics.r-lib.org/reference/tidy.html) and
   [`glance()`](https://generics.r-lib.org/reference/glance.html), a
   `ggcpt_screen` object.
@@ -49,14 +51,13 @@ autoplot(object, ...)
   Which test gives each series its p-value: `"pettitt"` (default),
   `"cusum"` or `"supF"`; see
   [`cpt_test_null()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_test_null.md).
-  Pettitt's rank test is the default because a panel adjustment works in
-  the far tail of each test's null distribution, and there its p-value
-  errs on the safe side while the CUSUM's Kolmogorov limit does not at
-  moderate lengths: measured on panels of 100 series of 120
-  observations, ten of them with a shift of one standard deviation, the
-  false discovery rate at `alpha = 0.05` was 0.030 with Pettitt and
-  0.065 with the CUSUM, for the same power (0.97 and 0.98; 300 panels).
-  At 500 observations both held (0.039 and 0.052).
+  Pettitt's rank test is the default: it needs no estimate of the noise,
+  and an outlier does not move it. On independent observations the CUSUM
+  does as well: in panels of 100 series of 120 observations, ten of them
+  with a shift of one standard deviation, the false discovery rate at
+  `alpha = 0.05` was 0.023 with Pettitt and 0.031 with the CUSUM, and
+  the share of shifts found 0.98 and 0.97 (600 panels). At 500
+  observations the rates were 0.034 and 0.032.
 
 - alpha:
 
@@ -79,11 +80,18 @@ autoplot(object, ...)
   and the result kept in a `result` column. Defaults to `NULL` (screen
   only).
 
+- variance:
+
+  The noise scale of `test = "cusum"`, as in
+  [`cpt_test_null()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_test_null.md).
+  Defaults to `"longrun"`.
+
 - ...:
 
   Passed to
   [`cpt_detect()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_detect.md)
-  when `method` is given.
+  when `method` is given. A flagged series with missing values is
+  segmented with `na_action = "omit"` unless this says otherwise.
 
 - object:
 
@@ -93,11 +101,14 @@ autoplot(object, ...)
 ## Value
 
 A `ggcpt_screen` tibble with one row per series, ordered by p-value:
-`series`, `rank`, `n`, `statistic`, `p_value`, `p_adjusted`, `flagged`
-and `location` (where the test statistic peaks), plus `n_changepoints`
-and `result` (a list-column of `ggcpt` fits, `NULL` for series not
-flagged) when `method` is given.
-[`print()`](https://rdrr.io/r/base/print.html),
+`series`, `rank`, `n` (observations tested, missing values not counted),
+`statistic`, `p_value`, `p_adjusted`, `flagged`, `location` (where the
+test statistic peaks, as a position in the series given) and `message`
+(`NA` unless the series could not be tested or segmented), plus
+`location_index` after `location` when every series brings time stamps
+of its own (a `ts`, say), and `n_changepoints` and `result` (a
+list-column of `ggcpt` fits, `NULL` for series not flagged) when
+`method` is given. [`print()`](https://rdrr.io/r/base/print.html),
 [`autoplot()`](https://ggplot2.tidyverse.org/reference/autoplot.html)
 (the sorted p-values against the rejection line),
 [`tidy()`](https://generics.r-lib.org/reference/tidy.html) and
@@ -111,10 +122,28 @@ stable series, testing each at `alpha` flags about \\m \alpha\\ of them,
 and nothing in a per-series answer says so. The adjustment is over the
 series, so its guarantee is about the panel: under `"fdr"`, of the
 series flagged, the expected share that did not change is at most
-`alpha`. The tests assume independent observations within a series, and
-autocorrelation makes every one of them reject too often;
+`alpha`.
+
+## Series correlated in time
+
+Pettitt's test and sup-F assume independent observations within a
+series, and autocorrelation makes both reject too often. For such panels
+use `test = "cusum"`, whose noise scale allows for it, and
+`variance = "selfnorm"` when the series are short. In the panels above
+with autocorrelated noise (lag-one correlation 0.4) the false discovery
+rate at 500 observations was 0.62 with Pettitt, 0.055 with the CUSUM and
+0.049 with the self-normalised one (shifts found: 1.00, 1.00 and 0.96).
+At 120 observations it was 0.53, 0.19 and 0.08 (0.95, 0.61 and 0.33):
+little can be said there.
 [`cpt_assumptions()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_assumptions.md)
-checks a single fit for it.
+checks a single fit.
+
+## Series that cannot be tested
+
+One bad series does not cost the panel its answer. A series too short
+for the test, or with infinite values, keeps its row, with `NA` for the
+p-value and the reason in `message`. It is left out of the adjustment,
+which is over the series tested.
 
 ## See also
 
@@ -128,6 +157,7 @@ Other inference:
 [`cpt_attribute()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_attribute.md),
 [`cpt_attribute_event()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_attribute_event.md),
 [`cpt_confint_coverage()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_confint_coverage.md),
+[`cpt_count_bound()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_count_bound.md),
 [`cpt_effect()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_effect.md),
 [`cpt_gof()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_gof.md),
 [`cpt_k_weights()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_k_weights.md),

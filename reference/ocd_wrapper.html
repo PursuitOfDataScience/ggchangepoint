@@ -21,7 +21,7 @@ found."><meta property="og:image" content="https://pursuitofdatascience.github.i
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -178,7 +178,9 @@ second.</p>
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
     <p>Chen Y, Wang T, Samworth RJ (2022).
 “High-dimensional, multiscale online changepoint detection.”
-<em>Journal of the Royal Statistical Society: Series B</em>, <b>84</b>(1), 234–266.</p>
+<em>Journal of the Royal Statistical Society: Series B</em>, <b>84</b>(1), 234–266.
+<a href="https://doi.org/10.1111/rssb.12447" class="external-link">doi:10.1111/rssb.12447</a>
+.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
@@ -209,6 +211,7 @@ second.</p>
 <code><a href="idetect_wrapper.html">idetect_wrapper()</a></code>,
 <code><a href="inspect_wrapper.html">inspect_wrapper()</a></code>,
 <code><a href="kcp_wrapper.html">kcp_wrapper()</a></code>,
+<code><a href="kernel_wrapper.html">kernel_wrapper()</a></code>,
 <code><a href="kwc_wrapper.html">kwc_wrapper()</a></code>,
 <code><a href="mcp_wrapper.html">mcp_wrapper()</a></code>,
 <code><a href="mosum_wrapper.html">mosum_wrapper()</a></code>,
@@ -217,6 +220,7 @@ second.</p>
 <code><a href="npmojo_wrapper.html">npmojo_wrapper()</a></code>,
 <code><a href="nsp_wrapper.html">nsp_wrapper()</a></code>,
 <code><a href="pilliat_wrapper.html">pilliat_wrapper()</a></code>,
+<code><a href="sbs_wrapper.html">sbs_wrapper()</a></code>,
 <code><a href="segmented_wrapper.html">segmented_wrapper()</a></code>,
 <code><a href="smuce_wrapper.html">smuce_wrapper()</a></code>,
 <code><a href="sn_wrapper.html">sn_wrapper()</a></code>,
@@ -227,7 +231,8 @@ second.</p>
 <code><a href="var_wrapper.html">var_wrapper()</a></code>,
 <code><a href="wbs2_wrapper.html">wbs2_wrapper()</a></code>,
 <code><a href="wbs_wrapper.html">wbs_wrapper()</a></code>,
-<code><a href="wbsts_wrapper.html">wbsts_wrapper()</a></code></p></div>
+<code><a href="wbsts_wrapper.html">wbsts_wrapper()</a></code>,
+<code><a href="wcm_wrapper.html">wcm_wrapper()</a></code></p></div>
     </div>
 
     <div class="section level2">
@@ -235,11 +240,8 @@ second.</p>
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="co"># \donttest{</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">2026</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">X</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">60</span> <span class="op">*</span> <span class="fl">3</span><span class="op">)</span>, <span class="fl">60</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">40</span> <span class="op">*</span> <span class="fl">3</span>, <span class="fl">3</span><span class="op">)</span>, <span class="fl">40</span><span class="op">)</span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="co"># `mc_reps = 2`, not the default 100 and not the 5 this example used to</span></span></span>
-<span class="r-in"><span><span class="co"># pass: the calibration is linear in `mc_reps` and is nearly all of the</span></span></span>
-<span class="r-in"><span><span class="co"># cost, so 5 measured 9.7 s here against CRAN's 5 s budget and 2</span></span></span>
-<span class="r-in"><span><span class="co"># measures 3.8 s for the same answer. Neither is a calibration you</span></span></span>
-<span class="r-in"><span><span class="co"># would trust (see the timing section above).</span></span></span>
+<span class="r-in"><span><span class="co"># Two Monte Carlo runs keep the example short. Leave `mc_reps` at its</span></span></span>
+<span class="r-in"><span><span class="co"># default for thresholds to rely on (see the timing section above).</span></span></span>
 <span class="r-in"><span><span class="va">res</span> <span class="op">&lt;-</span> <span class="fu">ocd_wrapper</span><span class="op">(</span><span class="va">X</span>, mc_reps <span class="op">=</span> <span class="fl">2</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">res</span><span class="op">$</span><span class="va">changepoints</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># A tibble: 1 × 3</span></span>

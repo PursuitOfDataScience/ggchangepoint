@@ -51,12 +51,13 @@ autoplot(object, ...)
 
 ## Value
 
-A `ggcpt_abruptness` tibble with one row per changepoint: `cp`,
-`window_start`, `window_end`, `width` (the best ramp width, in
-observations), `width_lower` and `width_upper` (its interval), `centre`
-(the ramp's centre), `statistic` (the likelihood-ratio statistic against
-the step), `p_value` and `verdict` (`"abrupt"` when the step is not
-rejected, `"gradual"` when it is).
+A `ggcpt_abruptness` tibble with one row per changepoint: `cp` (and
+`cp_index` when the fit has a time index), `window_start`, `window_end`,
+`width` (the best ramp width, in observations), `width_lower` and
+`width_upper` (its interval), `centre` (the ramp's centre), `statistic`
+(the likelihood-ratio statistic against the step), `p_value` and
+`verdict` (`"abrupt"` when the step is not rejected, `"gradual"` when it
+is).
 [`autoplot()`](https://ggplot2.tidyverse.org/reference/autoplot.html)
 draws each window with the step and the ramp;
 [`print()`](https://rdrr.io/r/base/print.html) and
@@ -99,6 +100,7 @@ Other inference:
 [`cpt_attribute()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_attribute.md),
 [`cpt_attribute_event()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_attribute_event.md),
 [`cpt_confint_coverage()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_confint_coverage.md),
+[`cpt_count_bound()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_count_bound.md),
 [`cpt_effect()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_effect.md),
 [`cpt_gof()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_gof.md),
 [`cpt_k_weights()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_k_weights.md),

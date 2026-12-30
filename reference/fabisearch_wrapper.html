@@ -15,7 +15,7 @@ separately than together, and significance is assessed by permutation."><meta pr
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -204,6 +204,7 @@ the duration of the call and detaches it again afterwards.</p>
 <code><a href="idetect_wrapper.html">idetect_wrapper()</a></code>,
 <code><a href="inspect_wrapper.html">inspect_wrapper()</a></code>,
 <code><a href="kcp_wrapper.html">kcp_wrapper()</a></code>,
+<code><a href="kernel_wrapper.html">kernel_wrapper()</a></code>,
 <code><a href="kwc_wrapper.html">kwc_wrapper()</a></code>,
 <code><a href="mcp_wrapper.html">mcp_wrapper()</a></code>,
 <code><a href="mosum_wrapper.html">mosum_wrapper()</a></code>,
@@ -213,6 +214,7 @@ the duration of the call and detaches it again afterwards.</p>
 <code><a href="nsp_wrapper.html">nsp_wrapper()</a></code>,
 <code><a href="ocd_wrapper.html">ocd_wrapper()</a></code>,
 <code><a href="pilliat_wrapper.html">pilliat_wrapper()</a></code>,
+<code><a href="sbs_wrapper.html">sbs_wrapper()</a></code>,
 <code><a href="segmented_wrapper.html">segmented_wrapper()</a></code>,
 <code><a href="smuce_wrapper.html">smuce_wrapper()</a></code>,
 <code><a href="sn_wrapper.html">sn_wrapper()</a></code>,
@@ -223,7 +225,8 @@ the duration of the call and detaches it again afterwards.</p>
 <code><a href="var_wrapper.html">var_wrapper()</a></code>,
 <code><a href="wbs2_wrapper.html">wbs2_wrapper()</a></code>,
 <code><a href="wbs_wrapper.html">wbs_wrapper()</a></code>,
-<code><a href="wbsts_wrapper.html">wbsts_wrapper()</a></code></p></div>
+<code><a href="wbsts_wrapper.html">wbsts_wrapper()</a></code>,
+<code><a href="wcm_wrapper.html">wcm_wrapper()</a></code></p></div>
     </div>
 
     <div class="section level2">
@@ -231,17 +234,8 @@ the duration of the call and detaches it again afterwards.</p>
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="co"># \donttest{</span></span></span>
 <span class="r-in"><span><span class="co"># A change in *structure*, not in scale: two latent factors drive</span></span></span>
 <span class="r-in"><span><span class="co"># different halves of the node set before and after the change.</span></span></span>
-<span class="r-in"><span><span class="co"># Deliberately tiny: this is by far the most expensive engine in the</span></span></span>
-<span class="r-in"><span><span class="co"># package (n_runs x n_reps factorisations per candidate split). Measured</span></span></span>
-<span class="r-in"><span><span class="co"># at 5-6 s across fresh sessions, against 27 s for the 2 x 25 /</span></span></span>
-<span class="r-in"><span><span class="co"># n_reps = 4</span></span></span>
-<span class="r-in"><span><span class="co"># version this replaced, and this is the floor: `n_reps = 1` fails</span></span></span>
-<span class="r-in"><span><span class="co"># inside fabisearch with "not enough 'x' observations" (the permutation</span></span></span>
-<span class="r-in"><span><span class="co"># test needs two), and smaller matrices are not reliably cheaper because</span></span></span>
-<span class="r-in"><span><span class="co"># the search then evaluates more splits relative to `min_dist` (2 x 10 at</span></span></span>
-<span class="r-in"><span><span class="co"># min_dist = 8 measured 6.6 s). So this one example stays near CRAN's 5 s</span></span></span>
-<span class="r-in"><span><span class="co"># budget by necessity; `cran-comments.md` says so. Use the defaults on</span></span></span>
-<span class="r-in"><span><span class="co"># real data; the settings here are for the budget, not for detection.</span></span></span>
+<span class="r-in"><span><span class="co"># The settings keep the example short: every candidate split costs</span></span></span>
+<span class="r-in"><span><span class="co"># n_runs x n_reps factorisations. Use the defaults on real data.</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">2026</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">block</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">n</span>, <span class="va">cols</span><span class="op">)</span> <span class="op">{</span></span></span>
 <span class="r-in"><span>  <span class="va">f</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">abs</a></span><span class="op">(</span><span class="fu">stats</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="va">n</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span> <span class="fl">0.5</span></span></span>

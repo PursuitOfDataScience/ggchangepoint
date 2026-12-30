@@ -17,7 +17,7 @@ middle of a transition rather than a moment."><meta property="og:image" content=
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -120,7 +120,8 @@ half the window.</p></dd>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A <code>ggcpt_abruptness</code> tibble with one row per changepoint:
-  <code>cp</code>, <code>window_start</code>, <code>window_end</code>, <code>width</code> (the
+  <code>cp</code> (and <code>cp_index</code> when the fit has a time index),
+  <code>window_start</code>, <code>window_end</code>, <code>width</code> (the
   best ramp width, in observations), <code>width_lower</code> and
   <code>width_upper</code> (its interval), <code>centre</code> (the ramp's centre),
   <code>statistic</code> (the likelihood-ratio statistic against the step),
@@ -164,6 +165,7 @@ not an adequate description", and look at <code><a href="https://ggplot2.tidyver
 <code><a href="cpt_attribute.html">cpt_attribute()</a></code>,
 <code><a href="cpt_attribute_event.html">cpt_attribute_event()</a></code>,
 <code><a href="cpt_confint_coverage.html">cpt_confint_coverage()</a></code>,
+<code><a href="cpt_count_bound.html">cpt_count_bound()</a></code>,
 <code><a href="cpt_effect.html">cpt_effect()</a></code>,
 <code><a href="cpt_gof.html">cpt_gof()</a></code>,
 <code><a href="cpt_k_weights.html">cpt_k_weights()</a></code>,

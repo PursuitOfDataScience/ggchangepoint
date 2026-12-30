@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -211,14 +211,14 @@ level shift.</li>
 <span><span class="co">#&gt; ggcpt_assumptions (method: strucchange)</span></span>
 <span><span class="co">#&gt;    residual_dependence       Ljung-Box at lag 10; lag-1 autocorrelation 0.16</span></span>
 <span><span class="co">#&gt;    scale_sensitivity         noise sd 115; this engine's answer does not depend on the units</span></span>
-<span><span class="co">#&gt;    expected_false_positives  measured on pure noise at n = 1,000 (50 replicates)</span></span>
-<span><span class="co">#&gt;    count_plausibility        1 changepoints in 100 observations (1 per hundred)</span></span>
+<span><span class="co">#&gt;    expected_false_positives  0 per series of independent noise at n = 300, at the method's default penalty</span></span>
+<span><span class="co">#&gt;    count_plausibility        1 changepoint in 100 observations (1 per hundred)</span></span>
 <span><span class="co">#&gt;    data_type                 looks continuous; family gaussian</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; No assumption check raised a concern.</span></span></code></pre></div>
 <p>The flow fell by about a fifth. Had the date been fixed in advance
 (the first Aswan dam was built between 1898 and 1902),
-<code><a href="../reference/cpt_test_at.html">cpt_test_at()</a></code> is an exact test with no selection to adjust
+<code><a href="../reference/cpt_test_at.html">cpt_test_at()</a></code> is a valid test with no selection to adjust
 for; a test at the detected date, chosen by the same data, is not.</p>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

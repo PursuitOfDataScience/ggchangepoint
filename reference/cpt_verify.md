@@ -45,12 +45,15 @@ tidy(x, ...)
 ## Value
 
 A `ggcpt_verification` object: a list with `verified` (`TRUE` when every
-changepoint reproduces within `tolerance`), `then` and `now` (the two
-sets of locations), `added` and `removed` (locations in one set with no
-partner in the other), `versions` (a tibble with `component`, `then`,
-`now` and `changed`), `not_recovered` (call arguments that could not be
-replayed) and `refit`, the new `ggcpt`. With a
-[`print()`](https://rdrr.io/r/base/print.html) method.
+changepoint reproduces within `tolerance`; `NA` when they do not but the
+method draws random numbers and was run without a `seed`, so that no
+re-run could tell a changed engine from different draws), `then` and
+`now` (the two sets of locations), `added` and `removed` (locations in
+one set with no partner in the other), `versions` (a tibble with
+`component`, `then`, `now` and `changed`), `not_recovered` (call
+arguments that could not be replayed), `unseeded` (does the method take
+a `seed` that the fit was not given?) and `refit`, the new `ggcpt`. With
+a [`print()`](https://rdrr.io/r/base/print.html) method.
 
 ## Details
 
@@ -60,14 +63,15 @@ produced last year and re-run today can differ without anything saying
 so. This is the check to run when re-opening an analysis, and before
 quoting an old result as current.
 
-The re-run uses the series stored on the result, its method, the change
-type it can be asked for, its penalty and family, the missing-value
-handling and constraints it recorded (`na_action`, `fixed`, `within`,
-`min_segment`, `min_effect`), and every engine argument of the original
-call that was written as a literal (`seed = 42`, `n_intervals = 500`).
-An argument written as a variable cannot be recovered from the object,
-and is listed in `not_recovered`; pass it again through `...` if it
-mattered. A result read back with
+The re-run uses the series stored on the result (and the covariates of a
+regression), its method, the change type it can be asked for, its
+penalty and family, the missing-value handling and constraints it
+recorded (`na_action`, `fixed`, `within`, `min_segment`, `min_effect`),
+and every engine argument of the original call that was written as a
+literal (`seed = 42`, `n_intervals = 500`). An argument written as a
+variable cannot be recovered from the object, and is listed in
+`not_recovered`; pass it again through `...` if it mattered. A result
+read back with
 [`cpt_import()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_export.md)
 from JSON keeps the call it was written with, so it replays the same
 way; one made by anything but
@@ -113,6 +117,6 @@ cpt_verify(fit)
 #>   component            then  now   changed
 #>   <chr>                <chr> <chr> <lgl>  
 #> 1 changepoint (engine) 2.3   2.3   FALSE  
-#> 2 ggchangepoint        0.8.0 0.8.0 FALSE  
+#> 2 ggchangepoint        0.9.0 0.9.0 FALSE  
 #> 3 R                    4.6.2 4.6.2 FALSE  
 ```

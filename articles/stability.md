@@ -48,11 +48,15 @@ res$supported
 
 1.  **A default that changes results** is announced in NEWS under
     “Changes to results”, with the old behaviour one argument away.
-    0.6.0 has three: a two-observation minimum segment for the
-    `changepoint` engines, `cpm`’s false-alarm budget scaling with the
-    series, and
-    [`cpt_consensus()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_consensus.md)
-    requiring a majority by default.
+    0.9.0 has two of the kind: a monitor learns its new level from 50
+    observations after an alarm instead of 20 (`relearn = 20` restores
+    that), and the CUSUM tests of
+    [`cpt_test_null()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_test_null.md)
+    and
+    [`cpt_screen()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_screen.md)
+    scale by the long-run standard deviation (`variance = "segment"`
+    assumes independence, as before). NEWS also lists every result that
+    changed because the old one was wrong.
 2.  **A deprecated function or argument** warns once per session
     (through `lifecycle`) for at least two minor releases, then errors
     for one, then goes. NEWS lists it under “Deprecated” with its
@@ -78,14 +82,16 @@ matter of routine. When one goes:
 - [`cpt_detect()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_detect.md)
   and
   [`cpt_install_engines()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_install_engines.md)
-  say where the engine can be installed from (`fpop`, archived in
-  September 2026, from R-Forge, where it is developed; `ocp`, archived
-  in October 2026, from the website) and
+  say where the engine can be installed from (`fpop` and `ocp`, archived
+  in September and October 2026, from the website) and
   [`cpt_detect()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_detect.md)
   names the installed methods that detect the same kind of change;
 - a scheduled check (the all-engines workflow) compares every declared
   dependency with the live CRAN index each week, so an archival is found
-  by the check, not by a user.
+  by the check, not by a user;
+- the same run repeats a fixed set of fits and compares them with
+  recorded answers, so an engine that answers differently after an
+  update is found too.
 
 An engine that is installed but will not load, usually because a package
 it depends on changed underneath it, is reported as that, with the load
@@ -100,9 +106,9 @@ str(fit$versions)
 #> List of 5
 #>  $ engine        : chr "strucchange"
 #>  $ engine_version: chr "1.6-0"
-#>  $ ggchangepoint : chr "0.8.0"
+#>  $ ggchangepoint : chr "0.9.0"
 #>  $ r             : chr "4.6.2"
-#>  $ created       : chr "2026-12-14T19:07:48+0000"
+#>  $ created       : chr "2026-12-30T09:33:31+0000"
 ```
 
 `glance(fit)` carries the engine version as a column, so a table of

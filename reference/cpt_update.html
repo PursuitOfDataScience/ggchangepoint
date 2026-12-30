@@ -11,7 +11,7 @@ the idiom is mon &amp;lt;- cpt_update(mon, new_obs)."><meta property="og:image" 
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -64,7 +64,7 @@ the idiom is <code>mon &lt;- cpt_update(mon, new_obs)</code>.</p>
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">cpt_update</span><span class="op">(</span><span class="va">monitor</span>, <span class="va">new_obs</span><span class="op">)</span></span></code></pre></div>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">cpt_update</span><span class="op">(</span><span class="va">monitor</span>, <span class="va">new_obs</span>, index <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -77,7 +77,15 @@ the idiom is <code>mon &lt;- cpt_update(mon, new_obs)</code>.</p>
 
 <dt id="arg-new-obs">new_obs<a class="anchor" aria-label="anchor" href="#arg-new-obs"></a></dt>
 <dd><p>New observations: a numeric vector, or a matrix with rows
-as time points for a multivariate monitor.</p></dd>
+as time points for a multivariate monitor. A <code>ts</code>, <code>xts</code>,
+<code>zoo</code> or <code>tsibble</code> object brings its own time stamps.</p></dd>
+
+
+<dt id="arg-index">index<a class="anchor" aria-label="anchor" href="#arg-index"></a></dt>
+<dd><p>Optional time stamps, one per new observation. The alarm log
+then says when each alarm and the change behind it were, as
+<code>alarm_index</code> and <code>cp_index</code>. A monitor takes time stamps
+with every update or with none.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -100,10 +108,10 @@ as time points for a multivariate monitor.</p></dd>
 <span class="r-in"><span><span class="va">mon</span> <span class="op">&lt;-</span> <span class="fu"><a href="cpt_monitor.html">cpt_monitor</a></span><span class="op">(</span><span class="st">"edetector"</span>, baseline <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">100</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">mon</span> <span class="op">&lt;-</span> <span class="fu">cpt_update</span><span class="op">(</span><span class="va">mon</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">50</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">50</span>, <span class="fl">3</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="alarms.html">alarms</a></span><span class="op">(</span><span class="va">mon</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># A tibble: 1 × 3</span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>    time statistic threshold</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">1</span>    51      134.       100</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># A tibble: 1 × 4</span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>    time statistic threshold    cp</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;int&gt;</span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">1</span>    51      134.       100    50</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

@@ -15,7 +15,7 @@ question about a changepoint analysis: &quot;is this robust to the penalty?&quot
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -120,10 +120,14 @@ simulation loop does not pin the loop's own stream.</p></dd>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A <code>ggcpt_sensitivity</code> object: a list with a <code>grid</code>
-  tibble (one row per setting: the parameter columns, <code>n_cp</code>, and a
-  <code>cpts</code> list-column), the <code>data</code>, and the swept parameter
+  tibble (one row per setting: the parameter columns, <code>n_cp</code>, a
+  <code>cpts</code> list-column, and <code>error</code>, the message of a setting
+  that failed, whose <code>n_cp</code> is <code>NA</code>), the <code>data</code>, its
+  time <code>index</code> if it has one, and the swept parameter
   names. Methods: <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code>, <code><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">tidy()</a></code> (one row per detected
-  changepoint) and <code><a href="https://ggplot2.tidyverse.org/reference/autoplot.html" class="external-link">autoplot()</a></code> (a location heatmap over the grid).</p>
+  changepoint, with <code>cp_index</code> when there is a time index) and
+  <code><a href="https://ggplot2.tidyverse.org/reference/autoplot.html" class="external-link">autoplot()</a></code> (the series once per setting, with the changepoints
+  that setting finds; a setting that failed says so in its strip).</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

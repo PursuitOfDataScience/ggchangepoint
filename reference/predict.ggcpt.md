@@ -60,7 +60,11 @@ predict(
 ## Value
 
 A tibble with `time` (when forecasting by horizon), `.pred`, and
-`.lower`/`.upper` when the model supplies a prediction interval.
+`.lower`/`.upper` when a prediction interval exists: from the model for
+a Gaussian segment, from the negative binomial predictive distribution
+for counts, and from the F distribution for waiting times. Both of the
+latter carry the uncertainty of the estimated rate. A binary outcome has
+a predicted probability and no interval.
 
 ## See also
 

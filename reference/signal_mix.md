@@ -1,11 +1,14 @@
 # Mix test signal
 
-A piecewise-constant/linear signal from the literature.
+This package's own signal mixes constant stretches with linear ramps.
+The published `mix` is different: piecewise constant, with levels that
+shrink as the segments grow, from two short tall ones to two long faint
+ones, so every change is about equally hard to see.
 
 ## Usage
 
 ``` r
-signal_mix(n = 2000, seed = NULL)
+signal_mix(n = 2000, seed = NULL, version = c("package", "published"))
 ```
 
 ## Arguments
@@ -20,9 +23,22 @@ signal_mix(n = 2000, seed = NULL)
   saved and restored, so a seeded call inside a simulation loop does not
   pin the loop's own stream.
 
+- version:
+
+  `"package"` (the default) for this package's own signal of any length,
+  or `"published"` for the one in Appendix B of Fryzlewicz (2014), whose
+  length is fixed at 560 and whose noise has standard deviation 4. Use
+  the published one to compare with numbers in the literature.
+
 ## Value
 
 A tibble with columns `index` and `value`.
+
+## References
+
+Fryzlewicz, P. (2014). Wild binary segmentation for multiple
+change-point detection. *Annals of Statistics*, 42(6), 2243-2281.
+[doi:10.1214/14-AOS1245](https://doi.org/10.1214/14-AOS1245)
 
 ## See also
 

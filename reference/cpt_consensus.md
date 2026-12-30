@@ -44,10 +44,10 @@ print(x, ...)
 
 - methods:
 
-  Character vector of method names. A method that fails on this series
-  (its engine errors or is not installed, or it does not offer
-  `change_in`) is left out of the vote with a warning; invalid data or
-  arguments stop the call.
+  Character vector of method names, or a list that mixes names and
+  finished fits. A method that fails on this series (its engine errors
+  or is not installed, or it does not offer `change_in`) is left out of
+  the vote with a warning; invalid data or arguments stop the call.
 
 - tolerance:
 

@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -66,7 +66,7 @@ integration via <code><a href="https://ggplot2.tidyverse.org/reference/autoplot.
 (<code><a href="geom_changepoint.html">geom_changepoint()</a></code>, <code><a href="geom_cpt_segment.html">geom_cpt_segment()</a></code>,
 <code><a href="geom_cpt_ci.html">geom_cpt_ci()</a></code>, <code><a href="geom_cpt_region.html">geom_cpt_region()</a></code>, <code><a href="geom_cpt_label.html">geom_cpt_label()</a></code>,
 <code><a href="geom_cpt_event.html">geom_cpt_event()</a></code>, <code><a href="stat_changepoint.html">stat_changepoint()</a></code>), and a unified
-dispatcher <code><a href="cpt_detect.html">cpt_detect()</a></code> that reaches 53 methods.</p>
+dispatcher <code><a href="cpt_detect.html">cpt_detect()</a></code> that reaches 56 methods.</p>
 <p><strong>Detection engines.</strong> <code><a href="cpt_detect.html">cpt_detect()</a></code> dispatches to the methods in
 <code><a href="cpt_methods.html">cpt_methods()</a></code>, across ten families:</p><ul><li><p><strong>Penalised/optimal:</strong> PELT, BinSeg, SegNeigh, AMOC
     (<span class="pkg">changepoint</span>); FPOP (<span class="pkg">fpop</span>); fast binary segmentation
@@ -79,21 +79,24 @@ dispatcher <code><a href="cpt_detect.html">cpt_detect()</a></code> that reaches 
     (<span class="pkg">mosum</span>), Isolate-Detect (<span class="pkg">IDetect</span>), SMUCE/HSMUCE with
     confidence intervals (<span class="pkg">stepR</span>), WBS for nonstationary series
     (<span class="pkg">wbsts</span>), genetic search under AR or ARMA errors
-    (<span class="pkg">changepointGA</span>).</p></li>
+    (<span class="pkg">changepointGA</span>), wild contrast maximisation under
+    autocorrelation (<code>wcm</code>, <span class="pkg">breakfast</span>).</p></li>
 <li><p><strong>Inference:</strong> Narrowest Significance Pursuit (<span class="pkg">nsp</span>),
     which returns intervals rather than points.</p></li>
 <li><p><strong>Nonparametric/kernel:</strong> NP (<span class="pkg">changepoint.np</span>),
     E-Divisive/E-Agglo (<span class="pkg">ecp</span>), kernel running statistics
     (<span class="pkg">kcpRS</span>), NP-MOJO (<span class="pkg">CptNonPar</span>), sequential CPM (<span class="pkg">cpm</span>),
     self-normalisation (<span class="pkg">SNSeg</span>), depth ranks
-    (<span class="pkg">KWCChangepoint</span>).</p></li>
+    (<span class="pkg">KWCChangepoint</span>), and kernel or energy segmentation of anything
+    with a distance (<code>kernel</code>, implemented here).</p></li>
 <li><p><strong>Bayesian:</strong> Barry-Hartigan posterior (<span class="pkg">bcp</span>), online
     BOCPD (<span class="pkg">ocp</span>), BEAST model averaging (<span class="pkg">Rbeast</span>),
     formula-based regression with changepoints (<span class="pkg">mcp</span>).</p></li>
 <li><p><strong>High-dimensional:</strong> sparse projection
     (<span class="pkg">InspectChangepoint</span>), online ocd (<span class="pkg">ocd</span>), geometric mapping
     (<span class="pkg">changepoint.geo</span>), sparsity-adaptive ESAC and Pilliat
-    (<span class="pkg">HDCD</span>), and covariance, network, VAR and
+    (<span class="pkg">HDCD</span>), sparsified binary segmentation for the mean and the
+    covariance (<span class="pkg">hdbinseg</span>), and covariance, network, VAR and
     high-dimensional-regression changes (<span class="pkg">changepoints</span>).</p></li>
 <li><p><strong>Functional and network:</strong> functional mean and covariance
     (<span class="pkg">fChange</span>), NMF-based network structure (<span class="pkg">fabisearch</span>).</p></li>
@@ -132,7 +135,9 @@ significance regions and diagnostics. Around that:</p><ul><li><p><strong>What to
     states as a result).</p></li>
 <li><p><strong>What would have happened, and how:</strong>
     <code><a href="cpt_counterfactual.html">cpt_counterfactual()</a></code>, <code><a href="cpt_abruptness.html">cpt_abruptness()</a></code>.</p></li>
-<li><p><strong>Choosing K:</strong> <code><a href="cpt_select.html">cpt_select()</a></code> (BIC, Zhang-Siegmund
+<li><p><strong>Choosing K:</strong> <code><a href="cpt_calibrate.html">cpt_calibrate()</a></code> (a penalty for the
+    noise in this series), <code><a href="cpt_count_bound.html">cpt_count_bound()</a></code> (how many changes are
+    certain), <code><a href="cpt_select.html">cpt_select()</a></code> (BIC, Zhang-Siegmund
     mBIC, AIC, CROPS elbow, cross-validation, stability),
     <code><a href="cpt_k_weights.html">cpt_k_weights()</a></code>, <code><a href="cpt_crops.html">cpt_crops()</a></code>, <code><a href="cpt_penalty.html">cpt_penalty()</a></code>.</p></li>
 <li><p><strong>Diagnostics:</strong> <code><a href="cpt_influence.html">cpt_influence()</a></code>, <code><a href="cpt_leverage.html">cpt_leverage()</a></code>,
@@ -148,8 +153,10 @@ significance regions and diagnostics. Around that:</p><ul><li><p><strong>What to
     <code><a href="cpt_metrics_annotated.html">cpt_metrics_annotated()</a></code>, <code><a href="cpt_benchmark.html">cpt_benchmark()</a></code>,
     <code><a href="cpt_datasets.html">cpt_datasets()</a></code>, <code><a href="cpt_load_tcpd.html">cpt_load_tcpd()</a></code>.</p></li>
 <li><p><strong>Streaming:</strong> <code><a href="cpt_monitor.html">cpt_monitor()</a></code> (e-detector, CUSUM and
-    EWMA control charts, <span class="pkg">cpm</span>, <span class="pkg">ocd</span>), <code><a href="cpt_update.html">cpt_update()</a></code>,
-    <code><a href="alarms.html">alarms()</a></code>, <code><a href="cpt_replay.html">cpt_replay()</a></code>, <code><a href="cpt_delay.html">cpt_delay()</a></code>.</p></li>
+    EWMA control charts, FOCuS for shifts of any size, <span class="pkg">cpm</span>,
+    <span class="pkg">ocd</span>; with or without a baseline), <code><a href="cpt_update.html">cpt_update()</a></code>,
+    <code><a href="alarms.html">alarms()</a></code>, <code><a href="cpt_replay.html">cpt_replay()</a></code>, <code><a href="cpt_delay.html">cpt_delay()</a></code>, and
+    <code><a href="cpt_confint.html">cpt_confint()</a></code> for when the change behind an alarm began.</p></li>
 <li><p><strong>Study design:</strong> <code><a href="cpt_simulate.html">cpt_simulate()</a></code>, <code><a href="cpt_power.html">cpt_power()</a></code>,
     <code><a href="cpt_min_detectable.html">cpt_min_detectable()</a></code>, <code><a href="cpt_scenarios.html">cpt_scenarios()</a></code>.</p></li>
 <li><p><strong>Communication:</strong> <code><a href="cpt_annotate_events.html">cpt_annotate_events()</a></code>,
@@ -180,6 +187,7 @@ significance regions and diagnostics. Around that:</p><ul><li><p><strong>What to
 <li><p><strong>Inference and selection:</strong> <code><a href="cpt_confint.html">cpt_confint()</a></code>,
       <code><a href="cpt_test.html">cpt_test()</a></code>, <code><a href="cpt_attribute.html">cpt_attribute()</a></code>,
       <code><a href="cpt_screen.html">cpt_screen()</a></code>, <code><a href="cpt_select.html">cpt_select()</a></code>,
+      <code><a href="cpt_calibrate.html">cpt_calibrate()</a></code>, <code><a href="cpt_count_bound.html">cpt_count_bound()</a></code>,
       <code><a href="cpt_k_weights.html">cpt_k_weights()</a></code>.</p></li>
 <li><p><strong>What if:</strong> <code><a href="cpt_counterfactual.html">cpt_counterfactual()</a></code>,
       <code><a href="cpt_abruptness.html">cpt_abruptness()</a></code>.</p></li>

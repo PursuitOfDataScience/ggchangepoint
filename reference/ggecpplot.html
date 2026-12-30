@@ -15,7 +15,7 @@ for customization."><meta property="og:image" content="https://pursuitofdatascie
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -102,8 +102,9 @@ the default.</p></dd>
 
 <dt id="arg-min-size">min_size<a class="anchor" aria-label="anchor" href="#arg-min-size"></a></dt>
 <dd><p>Minimum number of observations between change points. By
-default is 2. This argument is only applied when <code>algorithm =
-"divisive"</code>.</p></dd>
+default is 2. Only <code>algorithm = "divisive"</code> has one, so naming it
+(or <code>min_segment</code> in <code><a href="cpt_detect.html">cpt_detect()</a></code>) together with
+<code>"agglo"</code> is an error.</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
@@ -157,7 +158,7 @@ length as <code>data</code>.</p></dd>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
     <div class="dont-index"><p>Other plotting:
-<code><a href="ggcpt_compare_table.html">ggcpt_compare_table()</a></code>,
+<code><a href="ggcpt_compare.html">ggcpt_compare()</a></code>,
 <code><a href="ggcpt_eval.html">ggcpt_eval()</a></code>,
 <code><a href="ggcpt_interactive.html">ggcpt_interactive()</a></code>,
 <code><a href="ggcptplot.html">ggcptplot()</a></code></p></div>

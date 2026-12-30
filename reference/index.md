@@ -193,13 +193,28 @@ happened without each change.
   : What would have happened without the change? Observed against
   counterfactual
 
-## Choosing the number of changepoints
+## How many changepoints
+
+A criterion’s choice, a penalty calibrated to the noise in the series,
+the weights of the alternatives, and how many changes are certain.
 
 - [`cpt_select()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_select.md)
   [`print(`*`<ggcpt_selection>`*`)`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_select.md)
   [`tidy(`*`<ggcpt_selection>`*`)`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_select.md)
   [`autoplot(`*`<ggcpt_selection>`*`)`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_select.md)
   : Choose the number of changepoints
+- [`cpt_calibrate()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_calibrate.md)
+  [`print(`*`<ggcpt_calibration>`*`)`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_calibrate.md)
+  [`tidy(`*`<ggcpt_calibration>`*`)`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_calibrate.md)
+  [`glance(`*`<ggcpt_calibration>`*`)`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_calibrate.md)
+  [`autoplot(`*`<ggcpt_calibration>`*`)`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_calibrate.md)
+  : Calibrate a penalty to your own series
+- [`cpt_count_bound()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_count_bound.md)
+  [`print(`*`<ggcpt_count_bound>`*`)`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_count_bound.md)
+  [`tidy(`*`<ggcpt_count_bound>`*`)`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_count_bound.md)
+  [`glance(`*`<ggcpt_count_bound>`*`)`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_count_bound.md)
+  [`autoplot(`*`<ggcpt_count_bound>`*`)`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_count_bound.md)
+  : How many changes are certain
 - [`cpt_k_weights()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_k_weights.md)
   [`print(`*`<ggcpt_k_weights>`*`)`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_k_weights.md)
   [`tidy(`*`<ggcpt_k_weights>`*`)`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_k_weights.md)
@@ -377,11 +392,15 @@ and a learned penalty.
   : Nonparametric MOSUM wrapper (NP-MOJO)
 - [`sn_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/sn_wrapper.md)
   : Self-normalisation wrapper (SNSeg)
+- [`kernel_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/kernel_wrapper.md)
+  : Kernel wrapper: changes in anything that has a distance
 
 ## Robust and model-selection wrappers
 
 - [`decafs_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/decafs_wrapper.md)
   : DeCAFS wrapper: changes amid drift and autocorrelated noise
+- [`wcm_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/wcm_wrapper.md)
+  : WCM wrapper: mean changes in autocorrelated noise
 - [`envcpt_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/envcpt_wrapper.md)
   : EnvCpt wrapper: changepoints versus trends versus autocorrelation
 - [`fastcpd_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/fastcpd_wrapper.md)
@@ -405,6 +424,8 @@ and a learned penalty.
   tests
 - [`hdcov_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/hdcov_wrapper.md)
   : High-dimensional covariance changepoints
+- [`sbs_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/sbs_wrapper.md)
+  : SBS wrapper: binary segmentation of many series at once
 - [`network_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/network_wrapper.md)
   : Dynamic-network changepoints
 - [`var_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/var_wrapper.md)
@@ -498,6 +519,8 @@ Stretches that leave a baseline and return to it, and single outliers.
   [`plot(`*`<ggcpt_k_weights>`*`)`](https://pursuitofdatascience.github.io/ggchangepoint/reference/ggcpt_plot_methods.md)
   [`plot(`*`<ggcpt_panel>`*`)`](https://pursuitofdatascience.github.io/ggchangepoint/reference/ggcpt_plot_methods.md)
   [`plot(`*`<ggcpt_regimes>`*`)`](https://pursuitofdatascience.github.io/ggchangepoint/reference/ggcpt_plot_methods.md)
+  [`plot(`*`<ggcpt_calibration>`*`)`](https://pursuitofdatascience.github.io/ggchangepoint/reference/ggcpt_plot_methods.md)
+  [`plot(`*`<ggcpt_count_bound>`*`)`](https://pursuitofdatascience.github.io/ggchangepoint/reference/ggcpt_plot_methods.md)
   : Base plot() methods for ggchangepoint result objects
 
 ## Theming, palettes and accessibility
@@ -559,9 +582,8 @@ Stretches that leave a baseline and return to it, and single outliers.
 ## Method comparison, batch, and stability
 
 - [`ggcpt_compare()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/ggcpt_compare.md)
+  [`ggcpt_compare_table()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/ggcpt_compare.md)
   : Compare multiple changepoint detection methods
-- [`ggcpt_compare_table()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/ggcpt_compare_table.md)
-  : Comparison table
 - [`cpt_batch()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_batch.md)
   [`print(`*`<ggcpt_batch>`*`)`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_batch.md)
   [`tidy(`*`<ggcpt_batch>`*`)`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_batch.md)
@@ -590,7 +612,7 @@ Stretches that leave a baseline and return to it, and single outliers.
 - [`signal_blocks()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/signal_blocks.md)
   : Blocks test signal
 - [`signal_fms()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/signal_fms.md)
-  : FMS (Four-Metric-Segments) test signal
+  : FMS test signal
 - [`signal_mix()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/signal_mix.md)
   : Mix test signal
 - [`signal_teeth()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/signal_teeth.md)
@@ -614,7 +636,7 @@ read them.
 - [`cpt_data_types`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_data_types.md)
   : False positives and power by data type
 - [`cpt_null_sizes`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_null_sizes.md)
-  : False alarms on pure noise at scale
+  : False alarms on pure noise, by length and kind of noise
 - [`cpt_calibration`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_calibration.md)
   : What the package promises, against what it delivers
 

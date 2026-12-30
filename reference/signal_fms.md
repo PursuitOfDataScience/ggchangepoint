@@ -1,11 +1,13 @@
-# FMS (Four-Metric-Segments) test signal
+# FMS test signal
 
-A piecewise-constant test signal from the WBS/NOT literature.
+A piecewise-constant test signal with short and long segments. The
+published one is named after Frick, Munk and Sieling, who introduced it
+with SMUCE; this package's own has the same character at any length.
 
 ## Usage
 
 ``` r
-signal_fms(n = 2000, seed = NULL)
+signal_fms(n = 2000, seed = NULL, version = c("package", "published"))
 ```
 
 ## Arguments
@@ -20,9 +22,22 @@ signal_fms(n = 2000, seed = NULL)
   saved and restored, so a seeded call inside a simulation loop does not
   pin the loop's own stream.
 
+- version:
+
+  `"package"` (the default) for this package's own signal of any length,
+  or `"published"` for the one in Appendix B of Fryzlewicz (2014), whose
+  length is fixed at 497 and whose noise has standard deviation 0.3. Use
+  the published one to compare with numbers in the literature.
+
 ## Value
 
 A tibble with columns `index` and `value`.
+
+## References
+
+Fryzlewicz, P. (2014). Wild binary segmentation for multiple
+change-point detection. *Annals of Statistics*, 42(6), 2243-2281.
+[doi:10.1214/14-AOS1245](https://doi.org/10.1214/14-AOS1245)
 
 ## See also
 

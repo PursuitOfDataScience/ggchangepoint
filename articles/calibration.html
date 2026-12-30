@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -90,37 +90,24 @@ succeeds: before 0.5.0 the e-detector’s run-length bound was off by a
 factor of two, and it was found only because someone measured it.</p>
 <p>This page is the measurement. Each row is one guarantee the
 documentation states, checked by simulation, with the realised value and
-its Monte Carlo standard error. The table ships with the package as
-<code>cpt_calibration</code> and is regenerated for each release by
+its Monte Carlo standard error. The 65 rows ship with the package as
+<code>cpt_calibration</code> and are regenerated for each release by
 <code>data-raw/calibration.R</code>.</p>
 <div class="section level2">
-<h2 id="the-table">The table<a class="anchor" aria-label="anchor" href="#the-table"></a>
+<h2 id="intervals-do-they-cover">Intervals: do they cover?<a class="anchor" aria-label="anchor" href="#intervals-do-they-cover"></a>
 </h2>
-<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">show</span> <span class="op">&lt;-</span> <span class="va">cal</span></span>
-<span><span class="va">rl</span> <span class="op">&lt;-</span> <span class="va">show</span><span class="op">$</span><span class="va">kind</span> <span class="op">==</span> <span class="st">"run_length"</span></span>
-<span><span class="va">show</span><span class="op">$</span><span class="va">nominal</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span><span class="va">rl</span>, <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">as.character</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">show</span><span class="op">$</span><span class="va">nominal</span><span class="op">)</span><span class="op">)</span>,</span>
-<span>                       <span class="fu">pct</span><span class="op">(</span><span class="va">show</span><span class="op">$</span><span class="va">nominal</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="va">show</span><span class="op">$</span><span class="va">realised</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span><span class="va">rl</span>, <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">as.character</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">show</span><span class="op">$</span><span class="va">realised</span><span class="op">)</span><span class="op">)</span>,</span>
-<span>                        <span class="fu">pct</span><span class="op">(</span><span class="va">show</span><span class="op">$</span><span class="va">realised</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="va">show</span><span class="op">$</span><span class="va">mcse</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span><span class="va">rl</span>, <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">as.character</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">show</span><span class="op">$</span><span class="va">mcse</span><span class="op">)</span><span class="op">)</span>, <span class="fu">pct</span><span class="op">(</span><span class="va">show</span><span class="op">$</span><span class="va">mcse</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="va">show</span><span class="op">$</span><span class="va">kind</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">sub</a></span><span class="op">(</span><span class="st">"_"</span>, <span class="st">" "</span>, <span class="va">show</span><span class="op">$</span><span class="va">kind</span><span class="op">)</span></span>
-<span><span class="fu">knitr</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/knitr/man/kable.html" class="external-link">kable</a></span><span class="op">(</span><span class="va">show</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"call"</span>, <span class="st">"kind"</span>, <span class="st">"nominal"</span>, <span class="st">"realised"</span>, <span class="st">"mcse"</span>,</span>
-<span>                      <span class="st">"reps"</span><span class="op">)</span><span class="op">]</span>,</span>
-<span>             col.names <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Call"</span>, <span class="st">"Kind"</span>, <span class="st">"Promised"</span>, <span class="st">"Delivered"</span>,</span>
-<span>                           <span class="st">"MC s.e."</span>, <span class="st">"Replicates"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-<table class="table">
+<table style="width:100%;" class="table">
 <colgroup>
+<col width="29%">
 <col width="50%">
-<col width="17%">
-<col width="7%">
-<col width="8%">
-<col width="6%">
-<col width="9%">
+<col width="4%">
+<col width="5%">
+<col width="4%">
+<col width="5%">
 </colgroup>
 <thead><tr class="header">
 <th align="left">Call</th>
-<th align="left">Kind</th>
+<th align="left">Setting</th>
 <th align="left">Promised</th>
 <th align="left">Delivered</th>
 <th align="left">MC s.e.</th>
@@ -128,242 +115,728 @@ its Monte Carlo standard error. The table ships with the package as
 </tr></thead>
 <tbody>
 <tr class="odd">
-<td align="left">cpt_detect(x, method = “strucchange”)</td>
-<td align="left">coverage</td>
+<td align="left"><code>cpt_detect(x, method = "strucchange")</code></td>
+<td align="left">native 95% interval, one change of 1.5 sd, n = 200</td>
 <td align="left">95.0%</td>
 <td align="left">95.3%</td>
 <td align="left">0.5%</td>
 <td align="right">2000</td>
 </tr>
 <tr class="even">
-<td align="left">cpt_detect(x, method = “smuce”, alpha = 0.05)</td>
-<td align="left">coverage</td>
+<td align="left"><code>cpt_detect(x, method = "smuce", alpha = 0.05)</code></td>
+<td align="left">stepR jump interval at 1 - alpha, one change of 1.5 sd,
+n = 200</td>
 <td align="left">95.0%</td>
 <td align="left">100.0%</td>
 <td align="left">0.0%</td>
 <td align="right">2000</td>
 </tr>
 <tr class="odd">
-<td align="left">cpt_confint(cpt_detect(x), method = “bootstrap”)</td>
-<td align="left">coverage</td>
+<td align="left"><code>cpt_confint(cpt_detect(x), method = "bootstrap")</code></td>
+<td align="left">residual bootstrap, B = 199, one change of 1.5 sd, n =
+200</td>
 <td align="left">95.0%</td>
 <td align="left">96.8%</td>
 <td align="left">0.6%</td>
 <td align="right">999</td>
 </tr>
 <tr class="even">
-<td align="left">cpt_test_at(x, when = 51)</td>
-<td align="left">size</td>
-<td align="left">5.0%</td>
-<td align="left">4.0%</td>
-<td align="left">0.4%</td>
-<td align="right">2000</td>
-</tr>
-<tr class="odd">
-<td align="left">cpt_test_at(x, when = 51, family = “poisson”)</td>
-<td align="left">size</td>
-<td align="left">5.0%</td>
-<td align="left">3.8%</td>
-<td align="left">0.4%</td>
-<td align="right">2000</td>
-</tr>
-<tr class="even">
-<td align="left">cpt_test_at(x, when = 51, family = “binomial”)</td>
-<td align="left">size</td>
-<td align="left">5.0%</td>
-<td align="left">2.9%</td>
-<td align="left">0.4%</td>
-<td align="right">2000</td>
-</tr>
-<tr class="odd">
-<td align="left">cpt_test_at(x, when = 51, family = “exponential”)</td>
-<td align="left">size</td>
-<td align="left">5.0%</td>
-<td align="left">5.9%</td>
-<td align="left">0.5%</td>
-<td align="right">2000</td>
-</tr>
-<tr class="even">
-<td align="left">cpt_test_at(x, when = 51, family = “l1”)</td>
-<td align="left">size</td>
-<td align="left">5.0%</td>
-<td align="left">4.9%</td>
-<td align="left">0.5%</td>
-<td align="right">2000</td>
-</tr>
-<tr class="odd">
-<td align="left">cpt_test_at(x, when = 51, window = 5)</td>
-<td align="left">size</td>
-<td align="left">5.0%</td>
-<td align="left">4.8%</td>
-<td align="left">0.5%</td>
-<td align="right">2000</td>
-</tr>
-<tr class="even">
-<td align="left">cpt_test_null(x)</td>
-<td align="left">size</td>
-<td align="left">5.0%</td>
-<td align="left">4.9%</td>
-<td align="left">0.5%</td>
-<td align="right">2000</td>
-</tr>
-<tr class="odd">
-<td align="left">cpt_test_null(x, method = “pettitt”)</td>
-<td align="left">size</td>
-<td align="left">5.0%</td>
-<td align="left">3.1%</td>
-<td align="left">0.4%</td>
-<td align="right">2000</td>
-</tr>
-<tr class="even">
-<td align="left">cpt_test_null(x, method = “supF”)</td>
-<td align="left">size</td>
-<td align="left">5.0%</td>
-<td align="left">5.0%</td>
-<td align="left">0.5%</td>
-<td align="right">2000</td>
-</tr>
-<tr class="odd">
-<td align="left">cpt_test(cpt_detect(x, method = “amoc”, penalty =
-“None”))</td>
-<td align="left">size</td>
-<td align="left">5.0%</td>
-<td align="left">54.6%</td>
-<td align="left">1.1%</td>
-<td align="right">1899</td>
-</tr>
-<tr class="even">
-<td align="left">cpt_monitor(“cpm”, arl0 = 500)</td>
-<td align="left">run length</td>
-<td align="left">500</td>
-<td align="left">548</td>
-<td align="left">27</td>
-<td align="right">400</td>
-</tr>
-<tr class="odd">
-<td align="left">cpt_monitor(“edetector”, baseline = b, alpha =
-0.01)</td>
-<td align="left">run length</td>
-<td align="left">100</td>
-<td align="left">186</td>
-<td align="left">11</td>
-<td align="right">400</td>
-</tr>
-<tr class="even">
-<td align="left">cpt_confint(cpt_detect(x), method = “conformal”)</td>
-<td align="left">coverage</td>
+<td align="left"><code>cpt_confint(cpt_detect(x), method = "conformal")</code></td>
+<td align="left">CONCH, B = 199, one change of 1.5 sd, n = 200</td>
 <td align="left">95.0%</td>
 <td align="left">97.0%</td>
 <td align="left">0.5%</td>
 <td align="right">1000</td>
 </tr>
 <tr class="odd">
-<td align="left">cpt_attribute(fit, alpha = 0.05)</td>
-<td align="left">size</td>
+<td align="left"><code>cpt_confint(&lt;cpt_monitor&gt;)</code></td>
+<td align="left">CUSUM with a baseline of 100, a shift of 1 sd after
+150, N(0, 1)</td>
+<td align="left">95.0%</td>
+<td align="left">99.5%</td>
+<td align="left">0.3%</td>
+<td align="right">643</td>
+</tr>
+<tr class="even">
+<td align="left"><code>cpt_confint(&lt;cpt_monitor&gt;)</code></td>
+<td align="left">CUSUM with a baseline of 100, a shift of 1 sd after
+150, t(3) at unit variance</td>
+<td align="left">95.0%</td>
+<td align="left">100.0%</td>
+<td align="left">0.0%</td>
+<td align="right">393</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>cpt_confint(&lt;cpt_monitor&gt;)</code></td>
+<td align="left">CUSUM with a baseline of 100, a shift of 1 sd after
+150, exponential, skewed</td>
+<td align="left">95.0%</td>
+<td align="left">99.1%</td>
+<td align="left">0.5%</td>
+<td align="right">430</td>
+</tr>
+<tr class="even">
+<td align="left"><code>cpt_confint(fit, method = "conformal", score = "rank")</code></td>
+<td align="left">CONCH on a rank score, B = 199, located by Pettitt’s
+test, t(2) noise, one change of 2, n = 200</td>
+<td align="left">95.0%</td>
+<td align="left">95.6%</td>
+<td align="left">0.7%</td>
+<td align="right">999</td>
+</tr>
+</tbody>
+</table>
+<p>Coverage is scored on one change after observation 100 of 200,
+conditional on a changepoint landing within 20 positions of the truth.
+SMUCE’s jump intervals are simultaneous over all changepoints at level
+<code>1 - alpha</code>, and conservative for a single change. The
+conformal sets assume no distribution, and <code>score = "rank"</code>
+keeps them short when the noise has heavy tails.</p>
+<p><code><a href="../reference/cpt_confint.html">cpt_confint()</a></code> on a monitor answers another question,
+when the shift behind an alarm began, and covers 99.1% to 100.0% of the
+time on normal, heavy-tailed and skewed streams.</p>
+</div>
+<div class="section level2">
+<h2 id="tests-do-they-reject-5-of-the-time">Tests: do they reject 5% of the time?<a class="anchor" aria-label="anchor" href="#tests-do-they-reject-5-of-the-time"></a>
+</h2>
+<table style="width:100%;" class="table">
+<colgroup>
+<col width="26%">
+<col width="57%">
+<col width="3%">
+<col width="4%">
+<col width="3%">
+<col width="4%">
+</colgroup>
+<thead><tr class="header">
+<th align="left">Call</th>
+<th align="left">Setting</th>
+<th align="left">Promised</th>
+<th align="left">Delivered</th>
+<th align="left">MC s.e.</th>
+<th align="right">Replicates</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td align="left"><code>cpt_test_at(x, when = 51)</code></td>
+<td align="left">Welch t, Gaussian noise, n = 100</td>
+<td align="left">5.0%</td>
+<td align="left">4.0%</td>
+<td align="left">0.4%</td>
+<td align="right">2000</td>
+</tr>
+<tr class="even">
+<td align="left"><code>cpt_test_at(x, when = 51, family = "poisson")</code></td>
+<td align="left">exact test of two rates, Poisson(4) counts, n =
+100</td>
+<td align="left">5.0%</td>
+<td align="left">3.8%</td>
+<td align="left">0.4%</td>
+<td align="right">2000</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>cpt_test_at(x, when = 51, family = "binomial")</code></td>
+<td align="left">Fisher’s exact test, Bernoulli(0.3), n = 100</td>
+<td align="left">5.0%</td>
+<td align="left">2.9%</td>
+<td align="left">0.4%</td>
+<td align="right">2000</td>
+</tr>
+<tr class="even">
+<td align="left"><code>cpt_test_at(x, when = 51, family = "exponential")</code></td>
+<td align="left">exact F test of two rates, exponential waits, n =
+100</td>
+<td align="left">5.0%</td>
+<td align="left">5.9%</td>
+<td align="left">0.5%</td>
+<td align="right">2000</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>cpt_test_at(x, when = 51, family = "l1")</code></td>
+<td align="left">Wilcoxon rank-sum, t(3) noise, n = 100</td>
+<td align="left">5.0%</td>
+<td align="left">4.9%</td>
+<td align="left">0.5%</td>
+<td align="right">2000</td>
+</tr>
+<tr class="even">
+<td align="left"><code>cpt_test_at(x, when = 51, window = 5)</code></td>
+<td align="left">largest statistic over +/-5, permutation, B = 199, n =
+100</td>
+<td align="left">5.0%</td>
+<td align="left">4.8%</td>
+<td align="left">0.5%</td>
+<td align="right">2000</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>cpt_test_null(x)</code></td>
+<td align="left">CUSUM on the long-run standard deviation, Gaussian
+noise, n = 200</td>
+<td align="left">5.0%</td>
+<td align="left">3.5%</td>
+<td align="left">0.4%</td>
+<td align="right">2000</td>
+</tr>
+<tr class="even">
+<td align="left"><code>cpt_test_null(x, method = "pettitt")</code></td>
+<td align="left">Pettitt’s approximation, Gaussian noise, n = 200</td>
+<td align="left">5.0%</td>
+<td align="left">3.1%</td>
+<td align="left">0.4%</td>
+<td align="right">2000</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>cpt_test_null(x, method = "supF")</code></td>
+<td align="left">sup-F, 15% trimming, Gaussian noise, n = 200</td>
+<td align="left">5.0%</td>
+<td align="left">5.0%</td>
+<td align="left">0.5%</td>
+<td align="right">2000</td>
+</tr>
+<tr class="even">
+<td align="left"><code>cpt_test(cpt_detect(x, method = "amoc", penalty = "None"))</code></td>
+<td align="left">Welch t at the one changepoint amoc always returns,
+Gaussian noise, n = 200 (selection_adjusted = FALSE)</td>
+<td align="left">5.0%</td>
+<td align="left">54.6%</td>
+<td align="left">1.1%</td>
+<td align="right">1899</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>cpt_attribute(fit, alpha = 0.05)</code></td>
+<td align="left">ARM, Westfall-Young, B = 199; 8 t(3) coordinates, 2
+shifted by 1, location from an aggregate CUSUM, n = 120</td>
 <td align="left">5.0%</td>
 <td align="left">3.1%</td>
 <td align="left">0.5%</td>
 <td align="right">1000</td>
 </tr>
 <tr class="even">
-<td align="left">cpt_monitor(“cusum”, arl0 = 500)</td>
-<td align="left">run length</td>
-<td align="left">500</td>
-<td align="left">495</td>
-<td align="left">25</td>
-<td align="right">400</td>
-</tr>
-<tr class="odd">
-<td align="left">cpt_monitor(“ewma”, arl0 = 500)</td>
-<td align="left">run length</td>
-<td align="left">500</td>
-<td align="left">531</td>
-<td align="left">28</td>
-<td align="right">400</td>
-</tr>
-<tr class="even">
-<td align="left">cpt_screen(panel)</td>
-<td align="left">false discovery_rate</td>
-<td align="left">5.0%</td>
-<td align="left">2.9%</td>
-<td align="left">0.2%</td>
-<td align="right">400</td>
-</tr>
-<tr class="odd">
-<td align="left">cpt_abruptness(cpt_detect(x))</td>
-<td align="left">size</td>
+<td align="left"><code>cpt_abruptness(cpt_detect(x))</code></td>
+<td align="left">step rejected for a ramp, level 0.95; one abrupt change
+of 2 sd, n = 300</td>
 <td align="left">5.0%</td>
 <td align="left">1.8%</td>
 <td align="left">0.3%</td>
 <td align="right">2000</td>
 </tr>
-<tr class="even">
-<td align="left">cpt_panel(X, pooling = “common”, control = “none”)</td>
-<td align="left">size</td>
+<tr class="odd">
+<td align="left"><code>cpt_panel(X, pooling = "common", control = "none")</code></td>
+<td align="left">Wilcoxon at a location the other series chose; three
+series of 200, one shifted by 1 sd; an unchanged series at the common
+changepoint</td>
 <td align="left">5.0%</td>
 <td align="left">5.0%</td>
 <td align="left">0.5%</td>
 <td align="right">1985</td>
 </tr>
+<tr class="even">
+<td align="left"><code>cpt_detect(x, penalty = cpt_calibrate(x))</code></td>
+<td align="left">pelt, target 0.05, B = 199, independent N(0, 1), n =
+200</td>
+<td align="left">5.0%</td>
+<td align="left">5.2%</td>
+<td align="left">1.1%</td>
+<td align="right">400</td>
+</tr>
 <tr class="odd">
-<td align="left">cpt_panel(X, pooling = “common”)</td>
-<td align="left">false discovery_rate</td>
+<td align="left"><code>cpt_detect(x, penalty = cpt_calibrate(x))</code></td>
+<td align="left">pelt, target 0.05, B = 199, independent t(3), n =
+200</td>
+<td align="left">5.0%</td>
+<td align="left">3.2%</td>
+<td align="left">0.9%</td>
+<td align="right">400</td>
+</tr>
+<tr class="even">
+<td align="left"><code>cpt_detect(x, penalty = cpt_calibrate(x))</code></td>
+<td align="left">pelt, target 0.05, B = 199, AR(1) noise at 0.4, n =
+200</td>
+<td align="left">5.0%</td>
+<td align="left">2.2%</td>
+<td align="left">0.7%</td>
+<td align="right">400</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>cpt_detect(x, penalty = cpt_calibrate(x))</code></td>
+<td align="left">pelt, target 0.05, B = 199, AR(1) noise at 0.7, n =
+200</td>
+<td align="left">5.0%</td>
+<td align="left">2.5%</td>
+<td align="left">0.8%</td>
+<td align="right">400</td>
+</tr>
+<tr class="even">
+<td align="left"><code>cpt_detect(x, penalty = cpt_calibrate(x))</code></td>
+<td align="left">pelt, target 0.05, B = 199, independent N(0, 1), n =
+1,000</td>
+<td align="left">5.0%</td>
+<td align="left">2.8%</td>
+<td align="left">0.8%</td>
+<td align="right">400</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>cpt_detect(x, penalty = cpt_calibrate(x))</code></td>
+<td align="left">pelt, target 0.05, B = 199, independent t(3), n =
+1,000</td>
+<td align="left">5.0%</td>
+<td align="left">4.0%</td>
+<td align="left">1.0%</td>
+<td align="right">400</td>
+</tr>
+<tr class="even">
+<td align="left"><code>cpt_detect(x, penalty = cpt_calibrate(x))</code></td>
+<td align="left">pelt, target 0.05, B = 199, AR(1) noise at 0.4, n =
+1,000</td>
+<td align="left">5.0%</td>
+<td align="left">2.5%</td>
+<td align="left">0.8%</td>
+<td align="right">400</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>cpt_detect(x, penalty = cpt_calibrate(x))</code></td>
+<td align="left">pelt, target 0.05, B = 199, AR(1) noise at 0.7, n =
+1,000</td>
+<td align="left">5.0%</td>
+<td align="left">2.0%</td>
+<td align="left">0.7%</td>
+<td align="right">400</td>
+</tr>
+<tr class="even">
+<td align="left"><code>cpt_count_bound(x)</code></td>
+<td align="left">95% bound, no change, N(0, 1), n = 200</td>
+<td align="left">5.0%</td>
+<td align="left">4.0%</td>
+<td align="left">0.4%</td>
+<td align="right">2000</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>cpt_count_bound(x)</code></td>
+<td align="left">95% bound, no change, t(2), n = 200</td>
+<td align="left">5.0%</td>
+<td align="left">4.2%</td>
+<td align="left">0.4%</td>
+<td align="right">2000</td>
+</tr>
+<tr class="even">
+<td align="left"><code>cpt_count_bound(x)</code></td>
+<td align="left">95% bound, no change, Cauchy, n = 200</td>
+<td align="left">5.0%</td>
+<td align="left">4.0%</td>
+<td align="left">0.4%</td>
+<td align="right">2000</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>cpt_count_bound(x)</code></td>
+<td align="left">95% bound, no change, Poisson(2) with ties, n =
+200</td>
+<td align="left">5.0%</td>
+<td align="left">4.7%</td>
+<td align="left">0.5%</td>
+<td align="right">2000</td>
+</tr>
+<tr class="even">
+<td align="left"><code>cpt_count_bound(x)</code></td>
+<td align="left">95% bound, three changes of 2 sd, N(0, 1), n = 200</td>
+<td align="left">5.0%</td>
+<td align="left">0.7%</td>
+<td align="left">0.2%</td>
+<td align="right">2000</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>cpt_test_null(x)</code></td>
+<td align="left">CUSUM on the long-run standard deviation, t(3) noise, n
+= 200</td>
+<td align="left">5.0%</td>
+<td align="left">3.6%</td>
+<td align="left">0.4%</td>
+<td align="right">2000</td>
+</tr>
+<tr class="even">
+<td align="left"><code>cpt_test_null(x)</code></td>
+<td align="left">CUSUM on the long-run standard deviation, AR(1) noise
+at 0.3, n = 200</td>
+<td align="left">5.0%</td>
+<td align="left">5.9%</td>
+<td align="left">0.5%</td>
+<td align="right">2000</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>cpt_test_null(x)</code></td>
+<td align="left">CUSUM on the long-run standard deviation, AR(1) noise
+at 0.6, n = 200</td>
+<td align="left">5.0%</td>
+<td align="left">6.3%</td>
+<td align="left">0.5%</td>
+<td align="right">2000</td>
+</tr>
+<tr class="even">
+<td align="left"><code>cpt_test_null(x, variance = "selfnorm")</code></td>
+<td align="left">self-normalised CUSUM, AR(1) noise at 0.6, n = 200</td>
+<td align="left">5.0%</td>
+<td align="left">7.5%</td>
+<td align="left">0.6%</td>
+<td align="right">2000</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>cpt_test_null(x, variance = "segment")</code></td>
+<td align="left">CUSUM on the independent-noise standard deviation,
+AR(1) noise at 0.6, n = 200, where it does not apply</td>
+<td align="left">5.0%</td>
+<td align="left">67.3%</td>
+<td align="left">1.0%</td>
+<td align="right">2000</td>
+</tr>
+<tr class="even">
+<td align="left"><code>cpt_test_at(x, when = 51, variance = "longrun")</code></td>
+<td align="left">long-run standard error, AR(1) noise at 0.6, n =
+100</td>
+<td align="left">5.0%</td>
+<td align="left">7.0%</td>
+<td align="left">0.6%</td>
+<td align="right">2000</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>cpt_detect(x, method = "kernel")</code></td>
+<td align="left">99 permutations, level 0.05, t(2) noise, n = 100</td>
+<td align="left">5.0%</td>
+<td align="left">5.1%</td>
+<td align="left">0.5%</td>
+<td align="right">2000</td>
+</tr>
+<tr class="even">
+<td align="left"><code>cpt_detect(X, method = "kernel")</code></td>
+<td align="left">99 permutations, level 0.05, ten coordinates of N(0,
+1), n = 100</td>
+<td align="left">5.0%</td>
+<td align="left">5.0%</td>
+<td align="left">0.5%</td>
+<td align="right">2000</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>cpt_detect(d, method = "kernel")</code></td>
+<td align="left">99 permutations, level 0.05, distances between letter
+counts in strings of 40, n = 100</td>
+<td align="left">5.0%</td>
+<td align="left">5.1%</td>
+<td align="left">0.5%</td>
+<td align="right">2000</td>
+</tr>
+<tr class="even">
+<td align="left"><code>cpt_panel(X, pooling = "none")</code></td>
+<td align="left">199 random shifts; 40 series of 200, each with a change
+of 3 sd at a random place of its own</td>
+<td align="left">5.0%</td>
+<td align="left">5.2%</td>
+<td align="left">0.5%</td>
+<td align="right">2000</td>
+</tr>
+</tbody>
+</table>
+<p><strong>A date fixed in advance.</strong> Every family of
+<code><a href="../reference/cpt_test_at.html">cpt_test_at()</a></code> holds its size. The exact Poisson and Fisher
+tests are conservative, as tests of discrete data are, and the windowed
+search pays for looking across eleven dates with a permutation
+distribution of the maximum.</p>
+<p><strong>A change anywhere.</strong> <code><a href="../reference/cpt_test_null.html">cpt_test_null()</a></code>
+scales its CUSUM by the long-run standard deviation, which keeps it at
+6.3% on strongly autocorrelated noise. The same test on the standard
+deviation of independent noise rejects 67.3% of such series, all without
+a change. That row is here to show what the default avoids.</p>
+<p><strong>A location the data chose.</strong> Forced to report one
+changepoint on pure noise, the naive test at it rejects 54.6% of the
+time at a nominal 5%. This is the row that explains
+<code>selection_adjusted = FALSE</code>: the p-value is valid only for a
+location chosen without the data, which is what
+<code><a href="../reference/cpt_test_at.html">cpt_test_at()</a></code> is for.</p>
+<p><strong>A calibrated penalty.</strong> The penalty
+<code><a href="../reference/cpt_calibrate.html">cpt_calibrate()</a></code> finds on a series keeps <code>pelt</code>
+at 2.0% to 5.2% false alarms at a nominal 5%, for independent,
+heavy-tailed and autocorrelated noise.</p>
+<p><strong>How many changes are certain.</strong>
+<code><a href="../reference/cpt_count_bound.html">cpt_count_bound()</a></code> exceeds the true number in at most 5% of
+series under any noise distribution, Cauchy included; with real changes
+present it is far more careful than that, 0.7%.</p>
+<p><strong>Objects with a distance.</strong> <code>kernel</code>
+compares its scan with permutations of the same data, so its size is
+exact for numbers, vectors and strings alike.</p>
+</div>
+<div class="section level2">
+<h2 id="many-series-how-many-of-the-calls-are-false">Many series: how many of the calls are false?<a class="anchor" aria-label="anchor" href="#many-series-how-many-of-the-calls-are-false"></a>
+</h2>
+<table class="table">
+<colgroup>
+<col width="17%">
+<col width="63%">
+<col width="4%">
+<col width="4%">
+<col width="3%">
+<col width="5%">
+</colgroup>
+<thead><tr class="header">
+<th align="left">Call</th>
+<th align="left">Setting</th>
+<th align="left">Promised</th>
+<th align="left">Delivered</th>
+<th align="left">MC s.e.</th>
+<th align="right">Replicates</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td align="left"><code>cpt_screen(panel)</code></td>
+<td align="left">Pettitt p-values, Benjamini-Hochberg; 100 series of
+120, ten with a shift of 1 sd</td>
+<td align="left">5.0%</td>
+<td align="left">2.9%</td>
+<td align="left">0.2%</td>
+<td align="right">400</td>
+</tr>
+<tr class="even">
+<td align="left"><code>cpt_panel(X, pooling = "common")</code></td>
+<td align="left">Benjamini-Hochberg across the series; 40 series of 200,
+20 shifted by 0.5 sd</td>
 <td align="left">5.0%</td>
 <td align="left">2.4%</td>
 <td align="left">0.2%</td>
+<td align="right">400</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>cpt_screen(panel, test = "cusum")</code></td>
+<td align="left">CUSUM on the long-run standard deviation,
+Benjamini-Hochberg; 100 series of 500 with AR(1) noise at 0.4, ten with
+a shift of 1 sd</td>
+<td align="left">5.0%</td>
+<td align="left">5.6%</td>
+<td align="left">0.4%</td>
 <td align="right">400</td>
 </tr>
 </tbody>
 </table>
 </div>
 <div class="section level2">
-<h2 id="reading-it">Reading it<a class="anchor" aria-label="anchor" href="#reading-it"></a>
+<h2 id="monitors-how-often-do-they-cry-wolf">Monitors: how often do they cry wolf?<a class="anchor" aria-label="anchor" href="#monitors-how-often-do-they-cry-wolf"></a>
 </h2>
-<p><strong>Location intervals.</strong> Coverage is scored on one change
-of 1.5 noise standard deviations after observation 100 of 200,
-conditional on a changepoint landing within 20 positions of the truth.
-<code>strucchange</code>’s interval covers 95.3% of the time and the
-residual bootstrap of <code><a href="../reference/cpt_confint.html">cpt_confint()</a></code> 96.8%, both at a
-promised 95%. SMUCE’s jump intervals are simultaneous over all
-changepoints at level <code>1 - alpha</code>, and conservative for a
-single change: 100.0%.</p>
-<p><strong>Tests of a date fixed in advance.</strong> Every family of
-<code><a href="../reference/cpt_test_at.html">cpt_test_at()</a></code> holds its size to within about two Monte
-Carlo standard errors. The exact Poisson and Fisher tests are
-conservative, as tests of discrete data are (3.8% and 2.9%), and the
-windowed search, which pays for looking across eleven dates with a
-permutation distribution of the maximum, delivers 4.8%.</p>
-<p><strong>Tests for a change anywhere.</strong> At <code>n = 200</code>
-the CUSUM test’s Kolmogorov limit gives 4.9% and the sup-F test 5.0%;
-Pettitt’s approximate p-value is conservative, 3.1%.</p>
-<p><strong>A test at a location the data chose.</strong> Forced to
-report one changepoint on pure noise, the naive test at it rejects 54.6%
-of the time at a nominal 5%. This is the row that explains
-<code>selection_adjusted = FALSE</code>: the p-value is valid only for a
-location chosen without the data, which is what
-<code><a href="../reference/cpt_test_at.html">cpt_test_at()</a></code> is for.</p>
-<p><strong>Monitors.</strong> <code>cpm</code>’s in-control average run
-length is 548 against a promised 500. The e-detector promises a lower
-bound, an average run length of at least <code>1 / alpha</code>, and
-delivers 186 at <code>alpha = 0.01</code>.</p>
+<table class="table">
+<colgroup>
+<col width="27%">
+<col width="53%">
+<col width="4%">
+<col width="5%">
+<col width="4%">
+<col width="5%">
+</colgroup>
+<thead><tr class="header">
+<th align="left">Call</th>
+<th align="left">Setting</th>
+<th align="left">Promised</th>
+<th align="left">Delivered</th>
+<th align="left">MC s.e.</th>
+<th align="right">Replicates</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td align="left"><code>cpt_monitor("cpm", arl0 = 500)</code></td>
+<td align="left">Mann-Whitney statistic, in-control N(0, 1), stream of
+4,000</td>
+<td align="left">500</td>
+<td align="left">548</td>
+<td align="left">27</td>
+<td align="right">400</td>
+</tr>
+<tr class="even">
+<td align="left"><code>cpt_monitor("edetector", baseline = b, alpha = 0.01)</code></td>
+<td align="left">in-control N(0, 1) after a baseline of 100, stream of
+2,000; the guarantee is at least 1 / alpha</td>
+<td align="left">100</td>
+<td align="left">186</td>
+<td align="left">11</td>
+<td align="right">400</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>cpt_monitor("cusum", arl0 = 500)</code></td>
+<td align="left">k = 0.5, limit from the Markov chain, in-control N(0,
+1) after a baseline of 2,000, stream of 4,000</td>
+<td align="left">500</td>
+<td align="left">495</td>
+<td align="left">25</td>
+<td align="right">400</td>
+</tr>
+<tr class="even">
+<td align="left"><code>cpt_monitor("ewma", arl0 = 500)</code></td>
+<td align="left">lambda = 0.2, limit from the Markov chain, in-control
+N(0, 1) after a baseline of 2,000, stream of 4,000</td>
+<td align="left">500</td>
+<td align="left">531</td>
+<td align="left">28</td>
+<td align="right">400</td>
+</tr>
+</tbody>
+</table>
+<p>The e-detector promises a lower bound, an average run length of at
+least <code>1 / alpha</code>, and delivers nearly twice that. An average
+can still hide a bad start, so the next table counts the streams with a
+false alarm in the first observations. For a chart that averages one
+false alarm per 500 observations, <code>n / 500</code> of the streams is
+the most to expect by time <code>n</code> (Ramdas 2026):</p>
+<table style="width:100%;" class="table">
+<colgroup>
+<col width="42%">
+<col width="31%">
+<col width="6%">
+<col width="6%">
+<col width="5%">
+<col width="7%">
+</colgroup>
+<thead><tr class="header">
+<th align="left">Call</th>
+<th align="left">Setting</th>
+<th align="left">Promised</th>
+<th align="left">Delivered</th>
+<th align="left">MC s.e.</th>
+<th align="right">Replicates</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td align="left"><code>cpt_monitor("cusum", arl0 = 500, self_start = TRUE)</code></td>
+<td align="left">no baseline, in-control N(0, 1), n = 50</td>
+<td align="left">10.0%</td>
+<td align="left">6.3%</td>
+<td align="left">0.5%</td>
+<td align="right">2000</td>
+</tr>
+<tr class="even">
+<td align="left"><code>cpt_monitor("cusum", arl0 = 500, self_start = TRUE)</code></td>
+<td align="left">no baseline, in-control N(0, 1), n = 200</td>
+<td align="left">40.0%</td>
+<td align="left">34.4%</td>
+<td align="left">1.1%</td>
+<td align="right">2000</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>cpt_monitor("cusum", arl0 = 500, self_start = TRUE)</code></td>
+<td align="left">no baseline, in-control N(0, 1), n = 250</td>
+<td align="left">50.0%</td>
+<td align="left">37.4%</td>
+<td align="left">1.1%</td>
+<td align="right">2000</td>
+</tr>
+<tr class="even">
+<td align="left"><code>cpt_monitor("ewma", arl0 = 500, self_start = TRUE)</code></td>
+<td align="left">no baseline, in-control N(0, 1), n = 50</td>
+<td align="left">10.0%</td>
+<td align="left">8.1%</td>
+<td align="left">0.6%</td>
+<td align="right">2000</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>cpt_monitor("ewma", arl0 = 500, self_start = TRUE)</code></td>
+<td align="left">no baseline, in-control N(0, 1), n = 200</td>
+<td align="left">40.0%</td>
+<td align="left">32.4%</td>
+<td align="left">1.0%</td>
+<td align="right">2000</td>
+</tr>
+<tr class="even">
+<td align="left"><code>cpt_monitor("ewma", arl0 = 500, self_start = TRUE)</code></td>
+<td align="left">no baseline, in-control N(0, 1), n = 250</td>
+<td align="left">50.0%</td>
+<td align="left">39.6%</td>
+<td align="left">1.1%</td>
+<td align="right">2000</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>cpt_monitor("focus", arl0 = 500, self_start = TRUE)</code></td>
+<td align="left">no baseline, in-control N(0, 1), n = 50</td>
+<td align="left">10.0%</td>
+<td align="left">7.6%</td>
+<td align="left">0.6%</td>
+<td align="right">2000</td>
+</tr>
+<tr class="even">
+<td align="left"><code>cpt_monitor("focus", arl0 = 500, self_start = TRUE)</code></td>
+<td align="left">no baseline, in-control N(0, 1), n = 200</td>
+<td align="left">40.0%</td>
+<td align="left">33.2%</td>
+<td align="left">1.1%</td>
+<td align="right">2000</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>cpt_monitor("focus", arl0 = 500, self_start = TRUE)</code></td>
+<td align="left">no baseline, in-control N(0, 1), n = 250</td>
+<td align="left">50.0%</td>
+<td align="left">40.2%</td>
+<td align="left">1.1%</td>
+<td align="right">2000</td>
+</tr>
+<tr class="even">
+<td align="left"><code>cpt_monitor("edetector", alpha = 1 / 500, self_start = TRUE)</code></td>
+<td align="left">no baseline, in-control N(0, 1), n = 50</td>
+<td align="left">10.0%</td>
+<td align="left">3.6%</td>
+<td align="left">0.4%</td>
+<td align="right">2000</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>cpt_monitor("edetector", alpha = 1 / 500, self_start = TRUE)</code></td>
+<td align="left">no baseline, in-control N(0, 1), n = 200</td>
+<td align="left">40.0%</td>
+<td align="left">17.6%</td>
+<td align="left">0.9%</td>
+<td align="right">2000</td>
+</tr>
+<tr class="even">
+<td align="left"><code>cpt_monitor("edetector", alpha = 1 / 500, self_start = TRUE)</code></td>
+<td align="left">no baseline, in-control N(0, 1), n = 250</td>
+<td align="left">50.0%</td>
+<td align="left">22.0%</td>
+<td align="left">0.9%</td>
+<td align="right">2000</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>cpt_monitor("cusum", baseline = b, arl0 = 500)</code></td>
+<td align="left">a baseline of 20, in-control N(0, 1), n = 50</td>
+<td align="left">10.0%</td>
+<td align="left">29.2%</td>
+<td align="left">1.0%</td>
+<td align="right">2000</td>
+</tr>
+<tr class="even">
+<td align="left"><code>cpt_monitor("cusum", baseline = b, arl0 = 500)</code></td>
+<td align="left">a baseline of 100, in-control N(0, 1), n = 50</td>
+<td align="left">10.0%</td>
+<td align="left">13.8%</td>
+<td align="left">0.8%</td>
+<td align="right">2000</td>
+</tr>
+</tbody>
+</table>
+<p>Every self-starting monitor stays below that line at all three
+lengths. The last two rows are charts set from a short baseline, whose
+estimated mean and standard deviation are then treated as exact: a
+baseline of 20 triples the early alarms. <code>self_start = TRUE</code>
+is the answer to a short history.</p>
 </div>
 <div class="section level2">
-<h2 id="what-is-not-here-yet">What is not here yet<a class="anchor" aria-label="anchor" href="#what-is-not-here-yet"></a>
+<h2 id="what-is-not-measured-here">What is not measured here<a class="anchor" aria-label="anchor" href="#what-is-not-measured-here"></a>
 </h2>
-<p><code><a href="../reference/cpt_select.html">cpt_select()</a></code>’s choice of the number of changepoints,
-<code><a href="../reference/cpt_metrics.html">cpt_metrics()</a></code> against a reference implementation, and the
-intervals of the Bayesian engines have no row, because they have not
-been measured. A guarantee without a row is a claim, not a
-measurement.</p>
+<p><code><a href="../reference/cpt_select.html">cpt_select()</a></code>’s choice of the number of changepoints and
+the intervals of the Bayesian engines have no row. A guarantee without a
+row is a claim, not a measurement.</p>
 </div>
 <div class="section level2">
 <h2 id="regenerating-it">Regenerating it<a class="anchor" aria-label="anchor" href="#regenerating-it"></a>
 </h2>
-<div class="sourceCode" id="cb2"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" tabindex="-1"></a><span class="co"># from the package source, with a pinned R</span></span>
-<span id="cb2-2"><a href="#cb2-2" tabindex="-1"></a>MEASURE_CORES<span class="ot">=</span><span class="dv">8</span> Rscript data<span class="sc">-</span>raw<span class="sc">/</span>calibration.R</span>
-<span id="cb2-3"><a href="#cb2-3" tabindex="-1"></a>Rscript data<span class="sc">-</span>raw<span class="sc">/</span>build_measured_data.R</span></code></pre></div>
+<div class="sourceCode" id="cb1"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" tabindex="-1"></a><span class="co"># from the package source, with a pinned R</span></span>
+<span id="cb1-2"><a href="#cb1-2" tabindex="-1"></a>MEASURE_CORES<span class="ot">=</span><span class="dv">8</span> Rscript data<span class="sc">-</span>raw<span class="sc">/</span>calibration.R</span>
+<span id="cb1-3"><a href="#cb1-3" tabindex="-1"></a>Rscript data<span class="sc">-</span>raw<span class="sc">/</span>build_measured_data.R</span></code></pre></div>
 <p>Each cell draws from its own random stream, so the rows are
 independent measurements.</p>
+</div>
+<div class="section level2">
+<h2 id="reference">Reference<a class="anchor" aria-label="anchor" href="#reference"></a>
+</h2>
+<p>Ramdas, A. (2026). Why ARL control (alone) can be meaningless in
+sequential change detection, and a fix. arXiv:2612.19498.</p>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

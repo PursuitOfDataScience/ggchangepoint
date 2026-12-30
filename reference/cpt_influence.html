@@ -17,7 +17,7 @@ package."><meta property="og:image" content="https://pursuitofdatascience.github
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -130,7 +130,9 @@ diagnostic affordable. Defaults to every observation.</p></dd>
 <dt id="arg-outlier-sd">outlier_sd<a class="anchor" aria-label="anchor" href="#arg-outlier-sd"></a></dt>
 <dd><p>For <code>type = "outlier"</code>, how many residual standard
 deviations the substituted value sits above the fitted level. Defaults
-to <code>5</code>. Used by the recomputation engine, which is what
+to <code>5</code>. For a fit to counts the value is rounded up, and for 0/1
+outcomes it is the outcome the segment holds less often. Used by the
+recomputation engine, which is what
 <code>"auto"</code> picks for an outlier diagnostic;
 <code>engine = "changepoint.influence"</code> places its outliers by its own
 rule and does not read it.</p></dd>
@@ -167,10 +169,14 @@ observation on x, position on y, parameter shift as fill).</p></dd>
 <dd><p>a tibble with one row per perturbed
       observation: <code>index</code>, <code>n_cp</code>, <code>delta_n_cp</code> (against
       the unperturbed fit), <code>max_shift</code> (largest movement of a
-      surviving changepoint, in positions), <code>param_shift</code> (largest
-      absolute change in a segment parameter) and <code>cpts</code> (a
-      list-column of the perturbed changepoint sets). A perturbation
-      whose re-fit failed has <code>n_cp = NA</code>, and is warned about;</p></dd>
+      surviving changepoint, in positions: the changepoints of the two
+      fits are paired one to one by distance, and one that was lost or
+      added is in <code>delta_n_cp</code> and not here), <code>param_shift</code>
+      (largest absolute change in a segment parameter) and <code>cpts</code> (a
+      list-column of the perturbed changepoint sets), plus
+      <code>index_value</code> after <code>index</code> when the fit carries a time
+      index. A perturbation whose re-fit failed has <code>n_cp = NA</code>, and
+      is warned about;</p></dd>
 
     <dt><code>param</code></dt>
 <dd><p>an \(n \times n\) matrix of per-observation

@@ -19,7 +19,7 @@ affects."><meta property="og:image" content="https://pursuitofdatascience.github
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -86,6 +86,7 @@ affects.</p>
 <span>  max_seg_len <span class="op">=</span> <span class="cn">Inf</span>,</span>
 <span>  max_lag <span class="op">=</span> <span class="fl">0</span>,</span>
 <span>  standardise <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  min_gap <span class="op">=</span> <span class="fl">1</span>,</span>
 <span>  <span class="va">...</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
@@ -139,6 +140,16 @@ end may differ between coordinates. Defaults to <code>0</code>.</p></dd>
 median absolute deviation before the search. Defaults to <code>TRUE</code>.
 CAPA assumes a baseline of mean 0 and variance 1, so leave this on
 unless the data are already on that scale.</p></dd>
+
+
+<dt id="arg-min-gap">min_gap<a class="anchor" aria-label="anchor" href="#arg-min-gap"></a></dt>
+<dd><p>Shortest stretch of baseline between two anomalies, or at
+either end of the series. The engine has no such limit, and on a series
+whose level shifts it often leaves a few observations of
+“baseline”. A shorter stretch is joined to the anomaly next to
+it; two anomalies that meet become one unless their levels differ.
+Defaults to <code>1</code> (no limit). <code><a href="cpt_detect.html">cpt_detect</a>(min_segment =)</code>
+sets this and <code>min_seg_len</code>.</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
@@ -221,6 +232,7 @@ step.</p>
 <code><a href="idetect_wrapper.html">idetect_wrapper()</a></code>,
 <code><a href="inspect_wrapper.html">inspect_wrapper()</a></code>,
 <code><a href="kcp_wrapper.html">kcp_wrapper()</a></code>,
+<code><a href="kernel_wrapper.html">kernel_wrapper()</a></code>,
 <code><a href="kwc_wrapper.html">kwc_wrapper()</a></code>,
 <code><a href="mcp_wrapper.html">mcp_wrapper()</a></code>,
 <code><a href="mosum_wrapper.html">mosum_wrapper()</a></code>,
@@ -230,6 +242,7 @@ step.</p>
 <code><a href="nsp_wrapper.html">nsp_wrapper()</a></code>,
 <code><a href="ocd_wrapper.html">ocd_wrapper()</a></code>,
 <code><a href="pilliat_wrapper.html">pilliat_wrapper()</a></code>,
+<code><a href="sbs_wrapper.html">sbs_wrapper()</a></code>,
 <code><a href="segmented_wrapper.html">segmented_wrapper()</a></code>,
 <code><a href="smuce_wrapper.html">smuce_wrapper()</a></code>,
 <code><a href="sn_wrapper.html">sn_wrapper()</a></code>,
@@ -240,7 +253,8 @@ step.</p>
 <code><a href="var_wrapper.html">var_wrapper()</a></code>,
 <code><a href="wbs2_wrapper.html">wbs2_wrapper()</a></code>,
 <code><a href="wbs_wrapper.html">wbs_wrapper()</a></code>,
-<code><a href="wbsts_wrapper.html">wbsts_wrapper()</a></code></p></div>
+<code><a href="wbsts_wrapper.html">wbsts_wrapper()</a></code>,
+<code><a href="wcm_wrapper.html">wcm_wrapper()</a></code></p></div>
     </div>
 
     <div class="section level2">

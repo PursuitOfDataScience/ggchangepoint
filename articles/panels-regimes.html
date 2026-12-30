@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -111,11 +111,15 @@ what one series of 120 weeks can show:</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">alone</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cpt_panel.html">cpt_panel</a></span><span class="op">(</span><span class="va">stores</span>, pooling <span class="op">=</span> <span class="st">"none"</span>, index <span class="op">=</span> <span class="va">weeks</span><span class="op">)</span></span>
 <span><span class="va">alone</span><span class="op">$</span><span class="va">common</span></span>
-<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 2 × 7</span></span></span>
-<span><span class="co">#&gt;      cp cp_index   n_support share support   statistic source </span></span>
-<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;int&gt;</span> <span style="color: #949494; font-style: italic;">&lt;date&gt;</span>         <span style="color: #949494; font-style: italic;">&lt;int&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;list&gt;</span>        <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>  </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>    62 2025-03-03         6 0.2   <span style="color: #949494;">&lt;chr [6]&gt;</span>        <span style="color: #BB0000;">NA</span> aligned</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span>    90 2025-09-15         5 0.167 <span style="color: #949494;">&lt;chr [5]&gt;</span>        <span style="color: #BB0000;">NA</span> aligned</span></span></code></pre></div>
+<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 3 × 8</span></span></span>
+<span><span class="co">#&gt;      cp cp_index   n_support share support   statistic source  p_value</span></span>
+<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;int&gt;</span> <span style="color: #949494; font-style: italic;">&lt;date&gt;</span>         <span style="color: #949494; font-style: italic;">&lt;int&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;list&gt;</span>        <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>    60 2025-02-17         3 0.1   <span style="color: #949494;">&lt;chr [3]&gt;</span>        <span style="color: #BB0000;">NA</span> aligned   0.542</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span>    66 2025-03-31         3 0.1   <span style="color: #949494;">&lt;chr [3]&gt;</span>        <span style="color: #BB0000;">NA</span> aligned   0.542</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span>    90 2025-09-15         5 0.167 <span style="color: #949494;">&lt;chr [5]&gt;</span>        <span style="color: #BB0000;">NA</span> aligned   0.003</span></span></code></pre></div>
+<p><code>p_value</code> compares each of these with how often as many
+stores would line up within a week or two if their changes were
+unrelated. The competitor stands out; the promotion does not.</p>
 <p>Pooling asks a different question: is there a change that the stores
 share? The pooled search adds up the evidence of all thirty at every
 candidate week, so a change too small for any one store is plain in the
@@ -147,8 +151,8 @@ the stores that clear the false discovery rate outlined:</p>
 week chosen by the <em>other</em> stores, so no store can pick the split
 that suits its own noise; and the p-values of one changepoint are
 adjusted across the stores. On panels like this one the false discovery
-rate of the support calls was 0.025 at a nominal 0.05 (the full
-measurements are in <code><a href="../reference/cpt_panel.html">?cpt_panel</a></code>, and two of them ship in
+rate of the support calls was 0.024 at a nominal 0.05 (the full
+measurements are in <code><a href="../reference/cpt_panel.html">?cpt_panel</a></code>, and three of them ship in
 <code>cpt_calibration</code>).</p>
 <p>A common changepoint that no single store supports is not a
 contradiction. It is the case pooling exists for: a shift the panel
@@ -179,7 +183,7 @@ twice:</p>
 <span><span class="va">reg</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cpt_regimes.html">cpt_regimes</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span></span>
 <span><span class="va">reg</span></span>
 <span><span class="co">#&gt; ggcpt_regimes (2 regimes over 5 segments)</span></span>
-<span><span class="co">#&gt;   Source:             estimated from the segments' mean, chosen by BIC</span></span>
+<span><span class="co">#&gt;   Source:             estimated from the segments' mean, their number chosen by BIC</span></span>
 <span><span class="co">#&gt;   Recurring:          regime 1, 2</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 2 × 6</span></span></span>
@@ -199,9 +203,9 @@ than once, with the moves between them counted:</p>
 <span><span class="co">#&gt; from 1 2</span></span>
 <span><span class="co">#&gt;    1 0 2</span></span>
 <span><span class="co">#&gt;    2 2 0</span></span></code></pre></div>
-<p>Measured on 400 such series (two levels alternating over five
+<p>Measured on 2,000 such series (two levels alternating over five
 segments of 100), two regimes were chosen in 90% of series when the
-levels were one noise standard deviation apart and 95% at 1.5.</p>
+levels were one noise standard deviation apart and 94% at 1.5.</p>
 <div class="section level3">
 <h3 id="when-a-changepoint-model-is-the-wrong-tool">When a changepoint model is the wrong tool<a class="anchor" aria-label="anchor" href="#when-a-changepoint-model-is-the-wrong-tool"></a>
 </h3>

@@ -15,7 +15,7 @@ leaving R, or for a format a person can open."><meta property="og:image" content
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -112,8 +112,12 @@ and change type to record on the rebuilt result. Defaults to
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p><code>cpt_export()</code> returns <code>file</code>, invisibly.
-  <code>cpt_import()</code> returns a <code>ggcpt</code> object; the engine's own
-  <code>$fit</code> is not stored in either format, so it is <code>NULL</code>.</p>
+  <code>cpt_import()</code> returns a <code>ggcpt</code> object. From JSON it has
+  everything the exported one had except the engine's own objects
+  (<code>$fit</code>, and <code>$pieces</code> of a fit with <code>fixed</code>
+  changepoints), which are not stored, and a formula that calls a
+  function of your own or names an object outside the data, which is not
+  read back; its design matrix is.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

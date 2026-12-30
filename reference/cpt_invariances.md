@@ -77,6 +77,5 @@ Other measurement tables:
 
 ``` r
 subset(cpt_invariances, !scale_invariant)$method
-#> [1] "amoc"     "binseg"   "envcpt"   "fpop"     "geomcp"   "pelt"     "segneigh"
-#> [8] "var"     
+#> [1] "amoc"     "binseg"   "fpop"     "geomcp"   "pelt"     "segneigh" "var"     
 ```

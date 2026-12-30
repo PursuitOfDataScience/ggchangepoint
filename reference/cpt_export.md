@@ -47,8 +47,11 @@ cpt_import(file, format = NULL, method = "imported", change_in = "mean")
 ## Value
 
 `cpt_export()` returns `file`, invisibly. `cpt_import()` returns a
-`ggcpt` object; the engine's own `$fit` is not stored in either format,
-so it is `NULL`.
+`ggcpt` object. From JSON it has everything the exported one had except
+the engine's own objects (`$fit`, and `$pieces` of a fit with `fixed`
+changepoints), which are not stored, and a formula that calls a function
+of your own or names an object outside the data, which is not read back;
+its design matrix is.
 
 ## See also
 

@@ -73,9 +73,14 @@ this series); `ggchangepoint_degenerate_segmentation` (a changepoint
 after every observation); `ggchangepoint_implausible_count` (more
 changepoints than the series can plausibly hold);
 `ggchangepoint_change_in_routed` (the request was answered with the
-method's native change type); `ggchangepoint_argument_ignored`;
+method's native change type); `ggchangepoint_argument_ignored` and its
+subclass `ggchangepoint_penalty_ignored` (the method takes no penalty,
+and the message names what it takes instead);
 `ggchangepoint_level_not_applied`; `ggchangepoint_selection_unadjusted`
-(p-values computed at data-chosen locations);
+(p-values computed at data-chosen locations) and its subclass
+`ggchangepoint_selected_when` (a date tested as fixed in advance is one
+of the fit's own changepoints); `ggchangepoint_calibration` (a penalty
+or a monitor used outside what it was calibrated for);
 `ggchangepoint_collapsed_ladder`; `ggchangepoint_replicates_failed`;
 `ggchangepoint_cp_dropped` (locations normalised away by
 [`as_ggcpt()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/as_ggcpt.md));

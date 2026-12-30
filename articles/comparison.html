@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -97,7 +97,7 @@ and, when ground truth is available, scoring them with well-defined
 accuracy metrics. This article presents the comparison and evaluation
 toolkit of <strong>ggchangepoint</strong>: visual comparison across
 methods (<code><a href="../reference/ggcpt_compare.html">ggcpt_compare()</a></code>), a common tidy representation of
-competing segmentations (<code><a href="../reference/ggcpt_compare_table.html">ggcpt_compare_table()</a></code>), a metrics
+competing segmentations (<code><a href="../reference/ggcpt_compare.html">ggcpt_compare_table()</a></code>), a metrics
 module implementing precision/recall/F1 under one-to-one matching, the
 covering metric, Hausdorff distance, and the adjusted Rand index
 (<code><a href="../reference/cpt_metrics.html">cpt_metrics()</a></code>), multi-annotator scoring in the style of
@@ -213,28 +213,33 @@ and outright differences in how many changepoints a method reports.</p>
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/ggcpt_compare.html">ggcpt_compare</a></span><span class="op">(</span><span class="va">x</span>, methods <span class="op">=</span> <span class="va">cmp_methods</span>, layout <span class="op">=</span> <span class="st">"overlay"</span><span class="op">)</span></span></code></pre></div>
 <p><img src="comparison_files/figure-html/compare-overlay-1.png" class="r-plt" alt="Every method's changepoints overlaid on one copy of the series, coloured by method" width="576"></p>
 <p>For a numeric rather than visual comparison,
-<code><a href="../reference/ggcpt_compare_table.html">ggcpt_compare_table()</a></code> returns one tidy tibble with a row
-per (method, changepoint) pair; a method that found nothing contributes
-a single row with <code>cp = NA</code>, which is the table’s version of
-keeping the empty panel:</p>
+<code><a href="../reference/ggcpt_compare.html">ggcpt_compare_table()</a></code> returns one tidy tibble with a row
+per (method, changepoint) pair. A method that found nothing contributes
+a single row with <code>cp = NA</code> and <code>status = "none"</code>,
+which is the table’s version of keeping the empty panel, and one that
+could not run says <code>"failed"</code> and why in
+<code>message</code>:</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/ggcpt_compare_table.html">ggcpt_compare_table</a></span><span class="op">(</span><span class="va">x</span>, methods <span class="op">=</span> <span class="va">cmp_methods</span><span class="op">)</span></span>
-<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 9 × 3</span></span></span>
-<span><span class="co">#&gt;   method    cp cp_value</span></span>
-<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>  <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> pelt     150    1.05 </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> pelt     300    3.14 </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> binseg   143   -<span style="color: #BB0000;">0.796</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">4</span> binseg   151    1.86 </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">5</span> binseg   300    3.14 </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">6</span> fpop     150    1.05 </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">7</span> fpop     300    3.14 </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">8</span> wbs      150    1.05 </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">9</span> wbs      300    3.14</span></span></code></pre></div>
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/ggcpt_compare.html">ggcpt_compare_table</a></span><span class="op">(</span><span class="va">x</span>, methods <span class="op">=</span> <span class="va">cmp_methods</span><span class="op">)</span></span>
+<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 9 × 5</span></span></span>
+<span><span class="co">#&gt;   method    cp cp_value status message</span></span>
+<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>  <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>  <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>  </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> pelt     150    1.05  found  <span style="color: #BB0000;">NA</span>     </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> pelt     300    3.14  found  <span style="color: #BB0000;">NA</span>     </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> binseg   143   -<span style="color: #BB0000;">0.796</span> found  <span style="color: #BB0000;">NA</span>     </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">4</span> binseg   151    1.86  found  <span style="color: #BB0000;">NA</span>     </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">5</span> binseg   300    3.14  found  <span style="color: #BB0000;">NA</span>     </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">6</span> fpop     150    1.05  found  <span style="color: #BB0000;">NA</span>     </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">7</span> fpop     300    3.14  found  <span style="color: #BB0000;">NA</span>     </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">8</span> wbs      150    1.05  found  <span style="color: #BB0000;">NA</span>     </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">9</span> wbs      300    3.14  found  <span style="color: #BB0000;">NA</span></span></span></code></pre></div>
 <p>Because every row carries the same columns, this table pipes directly
 into <strong>dplyr</strong>/<strong>ggplot2</strong> summaries: counting
-detections per method, plotting location agreement, and so on <span class="citation">(Wickham 2016)</span>. When the detectors are slow,
-<code><a href="../reference/ggcpt_compare.html">ggcpt_compare()</a></code> honours <code><a href="https://future.futureverse.org/reference/plan.html" class="external-link">future::plan()</a></code>
+detections per method, plotting location agreement, and so on <span class="citation">(Wickham 2016)</span>. Both functions also take fits
+already made,
+<code>ggcpt_compare(x, methods = list("pelt", tuned = my_fit))</code>,
+so a tuned fit can stand beside the defaults. When the detectors are
+slow, <code><a href="../reference/ggcpt_compare.html">ggcpt_compare()</a></code> honours <code><a href="https://future.futureverse.org/reference/plan.html" class="external-link">future::plan()</a></code>
 (through <strong>future.apply</strong>) and fits them in parallel.</p>
 </div>
 <div class="section level2">
@@ -252,10 +257,10 @@ A prediction
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>t</mi><annotation encoding="application/x-tex">t</annotation></semantics></math>
 if
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">|</mo><mi>p</mi><mo>−</mo><mi>t</mi><mo stretchy="false" form="prefix">|</mo><mo>≤</mo><mtext mathvariant="monospace">𝚖𝚊𝚛𝚐𝚒𝚗</mtext></mrow><annotation encoding="application/x-tex">|p - t| \le \texttt{margin}</annotation></semantics></math>.
-Matching is one-to-one: predictions are scanned in increasing order and
-each takes the earliest unmatched truth within the margin, so each truth
-is claimed by at most one prediction (for points on a line this greedy
-rule attains a maximum matching). With
+Matching is one-to-one: of all the pairings that leave no point in two
+pairs, the one used has the most pairs and, among those, the smallest
+total distance. So each truth is claimed by at most one prediction, and
+by the nearest where there is a choice. With
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">T</mi><mi mathvariant="normal">P</mi></mrow><annotation encoding="application/x-tex">\mathrm{TP}</annotation></semantics></math>
 matched pairs,
 <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">p</mi><mi mathvariant="normal">r</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">c</mi><mi mathvariant="normal">i</mi><mi mathvariant="normal">s</mi><mi mathvariant="normal">i</mi><mi mathvariant="normal">o</mi><mi mathvariant="normal">n</mi></mrow><mo>=</mo><mfrac><mrow><mi mathvariant="normal">T</mi><mi mathvariant="normal">P</mi></mrow><mrow><mo stretchy="false" form="prefix">|</mo><mi>𝒫</mi><mo stretchy="false" form="prefix">|</mo></mrow></mfrac><mo>,</mo><mspace width="2.0em"></mspace><mrow><mi mathvariant="normal">r</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">c</mi><mi mathvariant="normal">a</mi><mi mathvariant="normal">l</mi><mi mathvariant="normal">l</mi></mrow><mo>=</mo><mfrac><mrow><mi mathvariant="normal">T</mi><mi mathvariant="normal">P</mi></mrow><mrow><mo stretchy="false" form="prefix">|</mo><mi>𝒯</mi><mo stretchy="false" form="prefix">|</mo></mrow></mfrac><mo>,</mo><mspace width="2.0em"></mspace><msub><mi>F</mi><mn>1</mn></msub><mo>=</mo><mfrac><mrow><mn>2</mn><mspace width="0.167em"></mspace><mrow><mi mathvariant="normal">p</mi><mi mathvariant="normal">r</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">c</mi><mi mathvariant="normal">i</mi><mi mathvariant="normal">s</mi><mi mathvariant="normal">i</mi><mi mathvariant="normal">o</mi><mi mathvariant="normal">n</mi></mrow><mo>⋅</mo><mrow><mi mathvariant="normal">r</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">c</mi><mi mathvariant="normal">a</mi><mi mathvariant="normal">l</mi><mi mathvariant="normal">l</mi></mrow></mrow><mrow><mrow><mi mathvariant="normal">p</mi><mi mathvariant="normal">r</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">c</mi><mi mathvariant="normal">i</mi><mi mathvariant="normal">s</mi><mi mathvariant="normal">i</mi><mi mathvariant="normal">o</mi><mi mathvariant="normal">n</mi></mrow><mo>+</mo><mrow><mi mathvariant="normal">r</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">c</mi><mi mathvariant="normal">a</mi><mi mathvariant="normal">l</mi><mi mathvariant="normal">l</mi></mrow></mrow></mfrac><mo>,</mo></mrow><annotation encoding="application/x-tex">
@@ -390,11 +395,9 @@ then computed on what remains.</li>
 <p>For real data, “ground truth” is often a set of human annotations
 that disagree with one another. The Turing Change Point Dataset
 benchmark <span class="citation">(<span class="nocase">van den Burg and
-Williams</span> 2020)</span> therefore scores a prediction against
-<em>each</em> annotator and averages.
-<code><a href="../reference/cpt_metrics_annotated.html">cpt_metrics_annotated()</a></code> implements this convention: it
-takes a list of annotation vectors and returns the averaged precision,
-recall, F1, and covering.</p>
+Williams</span> 2020)</span> has scores made for that, and
+<code><a href="../reference/cpt_metrics_annotated.html">cpt_metrics_annotated()</a></code> computes them, so a number from
+here can be set beside the published ones:</p>
 <div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">annotations</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
 <span>  ann1 <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">150</span>, <span class="fl">300</span><span class="op">)</span>,</span>
@@ -405,21 +408,23 @@ recall, F1, and covering.</p>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 1 × 7</span></span></span>
 <span><span class="co">#&gt;       n n_annotators n_pred precision recall    f1 covering</span></span>
 <span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>        <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>  <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>  <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>   500            3      2     0.833      1 0.889    0.895</span></span></code></pre></div>
-<p>Averaging <em>per annotator</em> rather than pooling the annotations
-matters. The prediction matches both of the first two annotators
-completely; against the third it finds the one change that annotator
-marked but also reports a second one, scoring precision
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mi>/</mi><mn>2</mn></mrow><annotation encoding="application/x-tex">1/2</annotation></semantics></math>
-and recall
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>1</mn><annotation encoding="application/x-tex">1</annotation></semantics></math>.
-The averages are therefore precision
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>5</mn><mi>/</mi><mn>6</mn></mrow><annotation encoding="application/x-tex">5/6</annotation></semantics></math>
-and recall
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>1</mn><annotation encoding="application/x-tex">1</annotation></semantics></math>:
-the disagreement is charged to precision, which is the honest place for
-it, since the extra detection may well be real and merely
-unannotated.</p>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>   500            3      2         1      1     1    0.895</span></span>
+<span><span class="fu"><a href="../reference/cpt_metrics_annotated.html">cpt_metrics_annotated</a></span><span class="op">(</span>pred <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">150</span>, <span class="fl">400</span><span class="op">)</span>, <span class="va">annotations</span>, n <span class="op">=</span> <span class="fl">500</span>, margin <span class="op">=</span> <span class="fl">5</span><span class="op">)</span></span>
+<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 1 × 7</span></span></span>
+<span><span class="co">#&gt;       n n_annotators n_pred precision recall    f1 covering</span></span>
+<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>        <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>  <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>  <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>   500            3      2     0.667  0.778 0.718    0.718</span></span></code></pre></div>
+<p>The two halves of F1 treat disagreement differently.
+<strong>Precision</strong> asks whether <em>anybody</em> marked a
+predicted change, so the first prediction is right on both counts
+although the third annotator did not see the second change.
+<strong>Recall</strong> asks each annotator in turn and averages. The
+second prediction has a change at 400 that nobody marked, which costs
+precision, and misses the one at 300 that two of the three did, which
+costs recall. The benchmark adds the start of the series to every set,
+so that a prediction or an annotator with no changes can be scored; that
+start is the second of the two matches in the precision of
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><mi>/</mi><mn>3</mn></mrow><annotation encoding="application/x-tex">2/3</annotation></semantics></math>.</p>
 </div>
 <div class="section level2">
 <h2 id="visual-evaluation">Visual evaluation<a class="anchor" aria-label="anchor" href="#visual-evaluation"></a>
@@ -464,15 +469,20 @@ quantify how much confidence it deserves.</p>
 the probability of overestimating the number of changepoints, and
 returns a confidence interval for every location; the Bai-Perron dynamic
 program <span class="citation">(Bai and Perron 2003; Zeileis et al.
-2002)</span> returns break-date intervals for regression breaks. Four
-wrapped engines report such intervals (<code>smuce</code>,
-<code>hsmuce</code>, <code>strucchange</code>, and
-<code>segmented</code>) as <code>ci_lower</code>/<code>ci_upper</code>
-columns on the <code>ggcpt</code> changepoints tibble, which
+2002)</span> returns break-date intervals for regression breaks. The
+methods that report such intervals (<code>smuce</code>,
+<code>hsmuce</code>, <code>strucchange</code>, <code>segmented</code>,
+<code>nsp</code>, <code>mcp</code>, <code>bfast</code>,
+<code>taylor</code>) do so as
+<code>ci_lower</code>/<code>ci_upper</code> columns on the
+<code>ggcpt</code> changepoints tibble, which
 <code>autoplot(show_ci = TRUE)</code> draws as whiskers below the
-series. <code>show_fit = TRUE</code> adds the engine’s own fitted
-signal, available here and from <code>decafs</code>, <code>cpop</code>,
-<code>segmented</code>, <code>bcp</code>, and <code>beast</code>:</p>
+series; <code>nsp</code> reports a region. <code>show_fit = TRUE</code>
+adds the engine’s own fitted signal, where there is one
+(<code>smuce</code>, <code>hsmuce</code>, <code>cpop</code>,
+<code>bcp</code>, <code>bocpd</code>, <code>beast</code>,
+<code>decafs</code>, <code>segmented</code>, <code>envcpt</code>,
+<code>mcp</code>, <code>bfast</code>, <code>gfpop</code>):</p>
 <div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">res_smuce</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/smuce_wrapper.html">smuce_wrapper</a></span><span class="op">(</span><span class="va">x</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">tidy</a></span><span class="op">(</span><span class="va">res_smuce</span><span class="op">)</span></span>
@@ -521,11 +531,12 @@ fragile.</p>
 <span><span class="co">#&gt; A high score means reproducible under resampling, not real; see ?cpt_stability.</span></span>
 <span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/autoplot.html" class="external-link">autoplot</a></span><span class="op">(</span><span class="va">st</span><span class="op">)</span></span></code></pre></div>
 <p><img src="comparison_files/figure-html/stability-1.png" class="r-plt" alt="Bootstrap detection-frequency profile along the series index, with the original changepoints marked as dashed rules" width="576"></p>
-<p>Both changepoints here are re-detected in every replicate, so the
-point estimate is as stable as this diagnostic can report. The profile
-is also informative where the print method is silent: a broad, low
-plateau marks a region the detector keeps splitting somewhere without
-agreeing where.</p>
+<p>Both changepoints here are re-detected in every replicate, and both
+are found again when the series is run backwards
+(<code>survives_reversal</code>), so the point estimate is as stable as
+this diagnostic can report. The profile is also informative where the
+print method is silent: a broad, low plateau marks a region the detector
+keeps splitting somewhere without agreeing where.</p>
 </div>
 <div class="section level3">
 <h3 id="penalty-path-sensitivity-crops">Penalty-path sensitivity: CROPS<a class="anchor" aria-label="anchor" href="#penalty-path-sensitivity-crops"></a>
@@ -723,7 +734,7 @@ The design of <strong>ggchangepoint</strong>’s toolkit follows three
 principles. First, <em>a common representation makes comparison
 trivial</em>: because every engine returns the same <code>ggcpt</code>
 contract in the same location convention, <code><a href="../reference/ggcpt_compare.html">ggcpt_compare()</a></code>
-and the metrics module work for all 53 wired methods without special
+and the metrics module work for all 56 wired methods without special
 cases. Second, <em>metrics must agree with their pictures</em>:
 <code><a href="../reference/ggcpt_eval.html">ggcpt_eval()</a></code> and <code><a href="../reference/cpt_metrics.html">cpt_metrics()</a></code> share one
 matching routine, so a plotted true positive is a counted true positive.
@@ -734,7 +745,7 @@ trusted, and all three render directly with <strong>ggplot2</strong>
 <span class="citation">(Wickham 2016)</span>.</p>
 <p>One warning belongs next to all of this. Running several methods and
 reporting the one that found a change, as if it were the only one run,
-is a garden of forking paths, and 53 methods behind one call make it
+is a garden of forking paths, and 56 methods behind one call make it
 easier here than anywhere else. A method chosen for its answer carries
 no valid p-value, and neither does a test at its changepoints: choose
 the method before looking at the series (<code><a href="../reference/cpt_recommend.html">cpt_recommend()</a></code>
@@ -760,7 +771,7 @@ and Information Systems</em> 51 (2): 339–67. <a href="https://doi.org/10.1007/
 <div id="ref-bai2003computation" class="csl-entry">
 Bai, Jushan, and Pierre Perron. 2003. <span>“Computation and Analysis of
 Multiple Structural Change Models.”</span> <em>Journal of Applied
-Econometrics</em> 18 (1): 1–22.
+Econometrics</em> 18 (1): 1–22. <a href="https://doi.org/10.1002/jae.659" class="external-link">https://doi.org/10.1002/jae.659</a>.
 </div>
 <div id="ref-donoho1994ideal" class="csl-entry">
 Donoho, David L, and John M Johnstone. 1994. <span>“Ideal Spatial
@@ -770,12 +781,13 @@ Adaptation by Wavelet Shrinkage.”</span> <em>Biometrika</em> 81 (3):
 <div id="ref-frick2014smuce" class="csl-entry">
 Frick, Klaus, Axel Munk, and Hannes Sieling. 2014. <span>“Multiscale
 Change Point Inference.”</span> <em>Journal of the Royal Statistical
-Society: Series B</em> 76 (3): 495–580.
+Society: Series B</em> 76 (3): 495–580. <a href="https://doi.org/10.1111/rssb.12047" class="external-link">https://doi.org/10.1111/rssb.12047</a>.
 </div>
-<div id="ref-haynes2017computationally" class="csl-entry">
-Haynes, Kaylea, Paul Fearnhead, and Idris A Eckley. 2017. <span>“A
-Computationally Efficient Nonparametric Approach for Changepoint
-Detection.”</span> <em>Statistics and Computing</em> 27 (5): 1313–29. <a href="https://doi.org/10.1007/s11222-016-9687-5" class="external-link">https://doi.org/10.1007/s11222-016-9687-5</a>.
+<div id="ref-haynes2017crops" class="csl-entry">
+Haynes, Kaylea, Idris A Eckley, and Paul Fearnhead. 2017.
+<span>“Computationally Efficient Changepoint Detection for a Range of
+Penalties.”</span> <em>Journal of Computational and Graphical
+Statistics</em> 26 (1): 134–43. <a href="https://doi.org/10.1080/10618600.2015.1116445" class="external-link">https://doi.org/10.1080/10618600.2015.1116445</a>.
 </div>
 <div id="ref-killick2012pelt" class="csl-entry">
 Killick, Rebecca, Paul Fearnhead, and Idris A Eckley. 2012.
@@ -787,7 +799,7 @@ Cost.”</span> <em>Journal of the American Statistical Association</em>
 Matteson, David S, and Nicholas A James. 2014. <span>“A Nonparametric
 Approach for Multiple Change Point Analysis of Multivariate
 Data.”</span> <em>Journal of the American Statistical Association</em>
-109 (505): 334–45.
+109 (505): 334–45. <a href="https://doi.org/10.1080/01621459.2013.849605" class="external-link">https://doi.org/10.1080/01621459.2013.849605</a>.
 </div>
 <div id="ref-truong2020selective" class="csl-entry">
 Truong, Charles, Laurent Oudre, and Nicolas Vayatis. 2020.
@@ -813,7 +825,7 @@ Probability Letters</em> 6 (3): 181–89. <a href="https://doi.org/10.1016/0167-
 Zeileis, Achim, Friedrich Leisch, Kurt Hornik, and Christian Kleiber.
 2002. <span>“Strucchange: An r Package for Testing for Structural Change
 in Linear Regression Models.”</span> <em>Journal of Statistical
-Software</em> 7 (2): 1–38.
+Software</em> 7 (2): 1–38. <a href="https://doi.org/10.18637/jss.v007.i02" class="external-link">https://doi.org/10.18637/jss.v007.i02</a>.
 </div>
 </div>
 </div>

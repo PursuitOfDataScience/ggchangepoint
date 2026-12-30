@@ -35,6 +35,8 @@ as_cpt_series(x, index = NULL, check_regular = TRUE)
   Warn when the index is not equally spaced? Defaults to `TRUE`. Every
   engine in the package assumes equal spacing, so an irregular index
   means the positions the engine sees are not the times the user means.
+  Monthly, quarterly and yearly dates count as equally spaced, although
+  the months differ in length.
 
 ## Value
 

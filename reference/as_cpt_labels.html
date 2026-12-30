@@ -4,12 +4,16 @@ cpt_metrics() takes) into labelled regions, so one
 annotation can drive both the metric and the supervised machinery. Each
 true changepoint becomes a &quot;one_change&quot; region of width
 2 * margin + 1, and the stretches between them become
-&quot;no_change&quot; regions."><meta property="og:description" content="Turns a plain ground-truth changepoint set (the kind
+&quot;no_change&quot; regions. Where two true changepoints are closer than
+that, their regions stop half way between them, so every changepoint is
+inside its own region and no other's."><meta property="og:description" content="Turns a plain ground-truth changepoint set (the kind
 cpt_metrics() takes) into labelled regions, so one
 annotation can drive both the metric and the supervised machinery. Each
 true changepoint becomes a &quot;one_change&quot; region of width
 2 * margin + 1, and the stretches between them become
-&quot;no_change&quot; regions."><meta property="og:image" content="https://pursuitofdatascience.github.io/ggchangepoint/logo.png"></head><body>
+&quot;no_change&quot; regions. Where two true changepoints are closer than
+that, their regions stop half way between them, so every changepoint is
+inside its own region and no other's."><meta property="og:image" content="https://pursuitofdatascience.github.io/ggchangepoint/logo.png"></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -17,7 +21,7 @@ true changepoint becomes a &quot;one_change&quot; region of width
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -68,7 +72,9 @@ true changepoint becomes a &quot;one_change&quot; region of width
 annotation can drive both the metric and the supervised machinery. Each
 true changepoint becomes a <code>"one_change"</code> region of width
 <code>2 * margin + 1</code>, and the stretches between them become
-<code>"no_change"</code> regions.</p>
+<code>"no_change"</code> regions. Where two true changepoints are closer than
+that, their regions stop half way between them, so every changepoint is
+inside its own region and no other's.</p>
     </div>
 
     <div class="section level2">

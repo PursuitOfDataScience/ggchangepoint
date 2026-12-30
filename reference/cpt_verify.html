@@ -17,7 +17,7 @@ the changepoints moved and which versions changed in between."><meta property="o
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -109,12 +109,17 @@ the same. Defaults to <code>0</code>: an exact match.</p></dd>
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A <code>ggcpt_verification</code> object: a list with <code>verified</code>
   (<code>TRUE</code> when every changepoint reproduces within
-  <code>tolerance</code>), <code>then</code> and <code>now</code> (the two sets of
+  <code>tolerance</code>; <code>NA</code> when they do not but the method draws
+  random numbers and was run without a <code>seed</code>, so that no re-run
+  could tell a changed engine from different draws), <code>then</code> and
+  <code>now</code> (the two sets of
   locations), <code>added</code> and <code>removed</code> (locations in one set with
   no partner in the other), <code>versions</code> (a tibble with
   <code>component</code>, <code>then</code>, <code>now</code> and <code>changed</code>),
-  <code>not_recovered</code> (call arguments that could not be replayed) and
-  <code>refit</code>, the new <code>ggcpt</code>. With a <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> method.</p>
+  <code>not_recovered</code> (call arguments that could not be replayed),
+  <code>unseeded</code> (does the method take a <code>seed</code> that the fit was
+  not given?) and <code>refit</code>, the new <code>ggcpt</code>. With a
+  <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> method.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -124,7 +129,8 @@ produced last year and re-run today can differ without anything saying
 so. This is the check to run when re-opening an analysis, and before
 quoting an old result as current.</p>
 
-<p>The re-run uses the series stored on the result, its method, the change
+<p>The re-run uses the series stored on the result (and the covariates of a
+regression), its method, the change
 type it can be asked for, its penalty and family, the missing-value
 handling and constraints it recorded (<code>na_action</code>, <code>fixed</code>,
 <code>within</code>, <code>min_segment</code>, <code>min_effect</code>), and every engine
@@ -170,7 +176,7 @@ or a wrapper (<code><a href="as_ggcpt.html">as_ggcpt()</a></code>, the fit
 <span class="r-out co"><span class="r-pr">#&gt;</span>   component            then  now   changed</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>                <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span> <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span> <span style="color: #949494; font-style: italic;">&lt;lgl&gt;</span>  </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">1</span> changepoint (engine) 2.3   2.3   FALSE  </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">2</span> ggchangepoint        0.8.0 0.8.0 FALSE  </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">2</span> ggchangepoint        0.9.0 0.9.0 FALSE  </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">3</span> R                    4.6.2 4.6.2 FALSE  </span>
 </code></pre></div>
     </div>

@@ -1,6 +1,6 @@
 # ggchangepoint
 
-**Find where a time series changed with any of 53 methods, and get the
+**Find where a time series changed with any of 56 methods, and get the
 same tidy, plottable answer from every one.**
 
 ## 🔍 One series, one call, one picture
@@ -8,32 +8,24 @@ same tidy, plottable answer from every one.**
 ``` r
 
 library(ggchangepoint)
-fit <- cpt_detect(Nile, method = "smuce")
+fit <- cpt_detect(Nile, method = "smuce", alpha = 0.05)
 fit$changepoints
 #> # A tibble: 1 × 5
 #>      cp cp_index cp_value ci_lower ci_upper
 #>   <int>    <dbl>    <dbl>    <int>    <int>
-#> 1    28     1898     1100       26       31
+#> 1    28     1898     1100       25       34
 autoplot(fit, show_ci = TRUE)
 ```
 
 ![Annual Nile flow 1871 to 1970 with a changepoint at 1898 and its
 confidence interval](reference/figures/README-nile-1.png)
 
-Five detectors built on different ideas agree:
+Five detectors built on different ideas agree on 1898:
 
 ``` r
 
-ggcpt_compare_table(Nile, methods = c("smuce", "not", "wbs", "mosum",
-                                      "strucchange"))
-#> # A tibble: 5 × 3
-#>   method         cp cp_value
-#>   <chr>       <int>    <dbl>
-#> 1 smuce          28     1100
-#> 2 not            28     1100
-#> 3 wbs            28     1100
-#> 4 mosum          28     1100
-#> 5 strucchange    28     1100
+ggcpt_compare_table(Nile, methods = c("smuce", "not", "wbs", "mosum", "strucchange"))$cp
+#> [1] 28 28 28 28 28
 ```
 
 ## 🧰 Then ask the next question
@@ -42,16 +34,16 @@ ggcpt_compare_table(Nile, methods = c("smuce", "not", "wbs", "mosum",
 |:---|:---|
 | How big was the change? | `cpt_effect(fit)` |
 | Where exactly, with no model assumed? | `cpt_confint(fit, method = "conformal")` |
+| How many changes are certain? | `cpt_count_bound(fit)` |
 | What would have happened without it? | `cpt_counterfactual(fit)` |
+| Did anything change in a year I already had in mind? | `cpt_test_at(Nile, when = 1899)` |
 | Which of my sensors changed? | `cpt_attribute(fit)` |
 | Did my stores change together, and which ones? | `cpt_panel(sales)` |
 | Is the series going back to an earlier state? | `cpt_regimes(fit)` |
-| Did anything change in a year I already had in mind? | `cpt_test_at(Nile, when = 1899)` |
-| Should I believe this count? | `cpt_assumptions(fit)` |
+| Did my texts, networks or images change? | `cpt_detect(distances, method = "kernel")` |
+| Watching a live stream? | `cpt_monitor("cusum", self_start = TRUE)` |
 | Which method suits my data? | `cpt_recommend(noise = "autocorrelated")` |
-| A stretch that returns to normal? | `cpt_detect(x, method = "capa")` |
-| Watching a live stream? | `cpt_monitor("cusum", baseline = b)` |
-| What can each of the 53 methods do? | [`cpt_methods()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_methods.md) |
+| What can each of the 56 methods do? | [`cpt_methods()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_methods.md) |
 
 ## 🚀 Setup
 
@@ -68,8 +60,9 @@ ggcpt_compare_table(Nile, methods = c("smuce", "not", "wbs", "mosum",
 | For | Do |
 |:---|:---|
 | Data far from unit scale | Use `change_in = "meanvar"`, or standardise first: `pelt`, `binseg` and `fpop` assume unit noise |
-| Autocorrelated series | Check with `cpt_assumptions(fit)`; `method = "ga"` models the dependence |
-| A date fixed in advance | [`cpt_test_at()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_test_at.md) gives an exact test at that date |
+| Autocorrelated series | Check with `cpt_assumptions(fit)`; pass `penalty = cpt_calibrate(x)`, or use `method = "wcm"` |
+| Outliers | `method = "gfpop", robust_k = 3` ignores single wild values |
+| A stretch that returns to normal | `method = "capa"` reports it as one episode |
 | Gaps in the series | `na_action = "omit"` keeps the original positions |
 
 ## 📚 Learn more
@@ -281,13 +274,28 @@ happened without each change.
   : What would have happened without the change? Observed against
   counterfactual
 
-## Choosing the number of changepoints
+## How many changepoints
+
+A criterion’s choice, a penalty calibrated to the noise in the series,
+the weights of the alternatives, and how many changes are certain.
 
 - [`cpt_select()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_select.md)
   [`print(`*`<ggcpt_selection>`*`)`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_select.md)
   [`tidy(`*`<ggcpt_selection>`*`)`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_select.md)
   [`autoplot(`*`<ggcpt_selection>`*`)`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_select.md)
   : Choose the number of changepoints
+- [`cpt_calibrate()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_calibrate.md)
+  [`print(`*`<ggcpt_calibration>`*`)`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_calibrate.md)
+  [`tidy(`*`<ggcpt_calibration>`*`)`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_calibrate.md)
+  [`glance(`*`<ggcpt_calibration>`*`)`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_calibrate.md)
+  [`autoplot(`*`<ggcpt_calibration>`*`)`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_calibrate.md)
+  : Calibrate a penalty to your own series
+- [`cpt_count_bound()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_count_bound.md)
+  [`print(`*`<ggcpt_count_bound>`*`)`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_count_bound.md)
+  [`tidy(`*`<ggcpt_count_bound>`*`)`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_count_bound.md)
+  [`glance(`*`<ggcpt_count_bound>`*`)`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_count_bound.md)
+  [`autoplot(`*`<ggcpt_count_bound>`*`)`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_count_bound.md)
+  : How many changes are certain
 - [`cpt_k_weights()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_k_weights.md)
   [`print(`*`<ggcpt_k_weights>`*`)`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_k_weights.md)
   [`tidy(`*`<ggcpt_k_weights>`*`)`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_k_weights.md)
@@ -465,11 +473,15 @@ and a learned penalty.
   : Nonparametric MOSUM wrapper (NP-MOJO)
 - [`sn_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/sn_wrapper.md)
   : Self-normalisation wrapper (SNSeg)
+- [`kernel_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/kernel_wrapper.md)
+  : Kernel wrapper: changes in anything that has a distance
 
 ## Robust and model-selection wrappers
 
 - [`decafs_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/decafs_wrapper.md)
   : DeCAFS wrapper: changes amid drift and autocorrelated noise
+- [`wcm_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/wcm_wrapper.md)
+  : WCM wrapper: mean changes in autocorrelated noise
 - [`envcpt_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/envcpt_wrapper.md)
   : EnvCpt wrapper: changepoints versus trends versus autocorrelation
 - [`fastcpd_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/fastcpd_wrapper.md)
@@ -493,6 +505,8 @@ and a learned penalty.
   tests
 - [`hdcov_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/hdcov_wrapper.md)
   : High-dimensional covariance changepoints
+- [`sbs_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/sbs_wrapper.md)
+  : SBS wrapper: binary segmentation of many series at once
 - [`network_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/network_wrapper.md)
   : Dynamic-network changepoints
 - [`var_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/var_wrapper.md)
@@ -586,6 +600,8 @@ Stretches that leave a baseline and return to it, and single outliers.
   [`plot(`*`<ggcpt_k_weights>`*`)`](https://pursuitofdatascience.github.io/ggchangepoint/reference/ggcpt_plot_methods.md)
   [`plot(`*`<ggcpt_panel>`*`)`](https://pursuitofdatascience.github.io/ggchangepoint/reference/ggcpt_plot_methods.md)
   [`plot(`*`<ggcpt_regimes>`*`)`](https://pursuitofdatascience.github.io/ggchangepoint/reference/ggcpt_plot_methods.md)
+  [`plot(`*`<ggcpt_calibration>`*`)`](https://pursuitofdatascience.github.io/ggchangepoint/reference/ggcpt_plot_methods.md)
+  [`plot(`*`<ggcpt_count_bound>`*`)`](https://pursuitofdatascience.github.io/ggchangepoint/reference/ggcpt_plot_methods.md)
   : Base plot() methods for ggchangepoint result objects
 
 ## Theming, palettes and accessibility
@@ -647,9 +663,8 @@ Stretches that leave a baseline and return to it, and single outliers.
 ## Method comparison, batch, and stability
 
 - [`ggcpt_compare()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/ggcpt_compare.md)
+  [`ggcpt_compare_table()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/ggcpt_compare.md)
   : Compare multiple changepoint detection methods
-- [`ggcpt_compare_table()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/ggcpt_compare_table.md)
-  : Comparison table
 - [`cpt_batch()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_batch.md)
   [`print(`*`<ggcpt_batch>`*`)`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_batch.md)
   [`tidy(`*`<ggcpt_batch>`*`)`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_batch.md)
@@ -678,7 +693,7 @@ Stretches that leave a baseline and return to it, and single outliers.
 - [`signal_blocks()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/signal_blocks.md)
   : Blocks test signal
 - [`signal_fms()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/signal_fms.md)
-  : FMS (Four-Metric-Segments) test signal
+  : FMS test signal
 - [`signal_mix()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/signal_mix.md)
   : Mix test signal
 - [`signal_teeth()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/signal_teeth.md)
@@ -702,7 +717,7 @@ read them.
 - [`cpt_data_types`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_data_types.md)
   : False positives and power by data type
 - [`cpt_null_sizes`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_null_sizes.md)
-  : False alarms on pure noise at scale
+  : False alarms on pure noise, by length and kind of noise
 - [`cpt_calibration`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_calibration.md)
   : What the package promises, against what it delivers
 

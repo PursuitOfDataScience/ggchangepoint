@@ -88,6 +88,12 @@ plot(x, ...)
 
 # S3 method for class 'ggcpt_regimes'
 plot(x, ...)
+
+# S3 method for class 'ggcpt_calibration'
+plot(x, ...)
+
+# S3 method for class 'ggcpt_count_bound'
+plot(x, ...)
 ```
 
 ## Arguments

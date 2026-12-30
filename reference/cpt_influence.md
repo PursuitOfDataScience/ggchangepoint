@@ -65,10 +65,12 @@ tidy(x, ...)
 - outlier_sd:
 
   For `type = "outlier"`, how many residual standard deviations the
-  substituted value sits above the fitted level. Defaults to `5`. Used
-  by the recomputation engine, which is what `"auto"` picks for an
-  outlier diagnostic; `engine = "changepoint.influence"` places its
-  outliers by its own rule and does not read it.
+  substituted value sits above the fitted level. Defaults to `5`. For a
+  fit to counts the value is rounded up, and for 0/1 outcomes it is the
+  outcome the segment holds less often. Used by the recomputation
+  engine, which is what `"auto"` picks for an outlier diagnostic;
+  `engine = "changepoint.influence"` places its outliers by its own rule
+  and does not read it.
 
 - seed:
 
@@ -104,10 +106,13 @@ A `ggcpt_influence` object: a list with
 
   a tibble with one row per perturbed observation: `index`, `n_cp`,
   `delta_n_cp` (against the unperturbed fit), `max_shift` (largest
-  movement of a surviving changepoint, in positions), `param_shift`
-  (largest absolute change in a segment parameter) and `cpts` (a
-  list-column of the perturbed changepoint sets). A perturbation whose
-  re-fit failed has `n_cp = NA`, and is warned about;
+  movement of a surviving changepoint, in positions: the changepoints of
+  the two fits are paired one to one by distance, and one that was lost
+  or added is in `delta_n_cp` and not here), `param_shift` (largest
+  absolute change in a segment parameter) and `cpts` (a list-column of
+  the perturbed changepoint sets), plus `index_value` after `index` when
+  the fit carries a time index. A perturbation whose re-fit failed has
+  `n_cp = NA`, and is warned about;
 
 - `param`:
 

@@ -27,7 +27,7 @@ multivariate series, &quot;var&quot;."><meta property="og:image" content="https:
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -148,17 +148,34 @@ with <span class="pkg">fastcpd</span>; see the penalty-semantics section of
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>A <code>ggcpt</code> object. The engine's per-segment parameter
-  estimates (<code>thetas</code>) are kept as <code>$coefficients</code>, one row
-  per segment and parameter, for the families where they are
-  coefficients (the regressions and the intercept-only count, binary and
-  waiting-time models).</p>
+    <p>A <code>ggcpt</code> object. <code>$coefficients</code> has one row per
+  segment and parameter for the families where the parameters are
+  coefficients: for a regression on <code>covariates</code>, estimated on each
+  segment, with standard errors; for <code>"lasso"</code> and for the
+  intercept-only count, binary and waiting-time models, the engine's own
+  estimates (<code>thetas</code>).</p>
+    </div>
+    <div class="section level2">
+    <h2 id="counts-waiting-times-and-outcomes">Counts, waiting times and outcomes<a class="anchor" aria-label="anchor" href="#counts-waiting-times-and-outcomes"></a></h2>
+
+
+<p>The engine's costs for these families are approximations, and it puts a
+change a little late. Over 1,000 series of 200 observations with one
+change, the average error was 3.1 observations for 0/1 outcomes (a
+probability of 0.2, then 0.7), 3.2 for waiting times (a mean of 1, then
+3) and 1.2 for counts (a mean of 3, then 6), where the exact split was
+out by 0.2, 1.2 and 0.3. Where the location matters, <code>"smuce"</code>
+reaches it for outcomes, and <code>"pelt"</code> for the other two. A
+bootstrap interval repeats the delay; a conformal one does not (see
+<code><a href="cpt_confint.html">cpt_confint()</a></code>).</p>
     </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
-    <p>Li X, Zhang X (2024).
+    <p>Li X, Zhang X (2026).
 “fastcpd: Fast change point detection in R.”
-<em>arXiv preprint arXiv:2404.05933</em>.</p>
+<em>Journal of Statistical Software</em>, <b>116</b>(6).
+<a href="https://doi.org/10.18637/jss.v116.i06" class="external-link">doi:10.18637/jss.v116.i06</a>
+.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
@@ -188,6 +205,7 @@ with <span class="pkg">fastcpd</span>; see the penalty-semantics section of
 <code><a href="idetect_wrapper.html">idetect_wrapper()</a></code>,
 <code><a href="inspect_wrapper.html">inspect_wrapper()</a></code>,
 <code><a href="kcp_wrapper.html">kcp_wrapper()</a></code>,
+<code><a href="kernel_wrapper.html">kernel_wrapper()</a></code>,
 <code><a href="kwc_wrapper.html">kwc_wrapper()</a></code>,
 <code><a href="mcp_wrapper.html">mcp_wrapper()</a></code>,
 <code><a href="mosum_wrapper.html">mosum_wrapper()</a></code>,
@@ -197,6 +215,7 @@ with <span class="pkg">fastcpd</span>; see the penalty-semantics section of
 <code><a href="nsp_wrapper.html">nsp_wrapper()</a></code>,
 <code><a href="ocd_wrapper.html">ocd_wrapper()</a></code>,
 <code><a href="pilliat_wrapper.html">pilliat_wrapper()</a></code>,
+<code><a href="sbs_wrapper.html">sbs_wrapper()</a></code>,
 <code><a href="segmented_wrapper.html">segmented_wrapper()</a></code>,
 <code><a href="smuce_wrapper.html">smuce_wrapper()</a></code>,
 <code><a href="sn_wrapper.html">sn_wrapper()</a></code>,
@@ -207,7 +226,8 @@ with <span class="pkg">fastcpd</span>; see the penalty-semantics section of
 <code><a href="var_wrapper.html">var_wrapper()</a></code>,
 <code><a href="wbs2_wrapper.html">wbs2_wrapper()</a></code>,
 <code><a href="wbs_wrapper.html">wbs_wrapper()</a></code>,
-<code><a href="wbsts_wrapper.html">wbsts_wrapper()</a></code></p></div>
+<code><a href="wbsts_wrapper.html">wbsts_wrapper()</a></code>,
+<code><a href="wcm_wrapper.html">wcm_wrapper()</a></code></p></div>
     </div>
 
     <div class="section level2">

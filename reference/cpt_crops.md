@@ -55,7 +55,9 @@ tidy(x, ...)
 
   Additional arguments passed to the underlying
   [`changepoint::cpt.mean()`](https://rdrr.io/pkg/changepoint/man/cpt.mean.html),
-  `cpt.var()`, or `cpt.meanvar()` call.
+  `cpt.var()`, or `cpt.meanvar()` call, and `na_action = "omit"` for a
+  series with missing values, as in
+  [`cpt_detect()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_detect.md).
 
 - object:
 
@@ -96,9 +98,12 @@ changepoints; `type = "segmentations"` for the faceted segmentations).
 Haynes K, Eckley IA, Fearnhead P (2017). “Computationally efficient
 changepoint detection for a range of penalties.” *Journal of
 Computational and Graphical Statistics*, **26**(1), 134–143.
+[doi:10.1080/10618600.2015.1116445](https://doi.org/10.1080/10618600.2015.1116445)
+.
 
 Killick R, Eckley I (2014). “changepoint: An R package for changepoint
 analysis.” *Journal of statistical software*, **58**(3), 1–19.
+[doi:10.18637/jss.v058.i03](https://doi.org/10.18637/jss.v058.i03) .
 
 ## Examples
 

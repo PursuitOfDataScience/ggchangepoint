@@ -71,15 +71,29 @@ fastcpd_wrapper(
 
 ## Value
 
-A `ggcpt` object. The engine's per-segment parameter estimates
-(`thetas`) are kept as `$coefficients`, one row per segment and
-parameter, for the families where they are coefficients (the regressions
-and the intercept-only count, binary and waiting-time models).
+A `ggcpt` object. `$coefficients` has one row per segment and parameter
+for the families where the parameters are coefficients: for a regression
+on `covariates`, estimated on each segment, with standard errors; for
+`"lasso"` and for the intercept-only count, binary and waiting-time
+models, the engine's own estimates (`thetas`).
+
+## Counts, waiting times and outcomes
+
+The engine's costs for these families are approximations, and it puts a
+change a little late. Over 1,000 series of 200 observations with one
+change, the average error was 3.1 observations for 0/1 outcomes (a
+probability of 0.2, then 0.7), 3.2 for waiting times (a mean of 1, then
+3) and 1.2 for counts (a mean of 3, then 6), where the exact split was
+out by 0.2, 1.2 and 0.3. Where the location matters, `"smuce"` reaches
+it for outcomes, and `"pelt"` for the other two. A bootstrap interval
+repeats the delay; a conformal one does not (see
+[`cpt_confint()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_confint.md)).
 
 ## References
 
-Li X, Zhang X (2024). “fastcpd: Fast change point detection in R.”
-*arXiv preprint arXiv:2404.05933*.
+Li X, Zhang X (2026). “fastcpd: Fast change point detection in R.”
+*Journal of Statistical Software*, **116**(6).
+[doi:10.18637/jss.v116.i06](https://doi.org/10.18637/jss.v116.i06) .
 
 ## See also
 
@@ -109,6 +123,7 @@ Other changepoint engines:
 [`idetect_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/idetect_wrapper.md),
 [`inspect_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/inspect_wrapper.md),
 [`kcp_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/kcp_wrapper.md),
+[`kernel_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/kernel_wrapper.md),
 [`kwc_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/kwc_wrapper.md),
 [`mcp_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/mcp_wrapper.md),
 [`mosum_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/mosum_wrapper.md),
@@ -118,6 +133,7 @@ Other changepoint engines:
 [`nsp_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/nsp_wrapper.md),
 [`ocd_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/ocd_wrapper.md),
 [`pilliat_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/pilliat_wrapper.md),
+[`sbs_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/sbs_wrapper.md),
 [`segmented_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/segmented_wrapper.md),
 [`smuce_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/smuce_wrapper.md),
 [`sn_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/sn_wrapper.md),
@@ -128,7 +144,8 @@ Other changepoint engines:
 [`var_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/var_wrapper.md),
 [`wbs2_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/wbs2_wrapper.md),
 [`wbs_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/wbs_wrapper.md),
-[`wbsts_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/wbsts_wrapper.md)
+[`wbsts_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/wbsts_wrapper.md),
+[`wcm_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/wcm_wrapper.md)
 
 ## Examples
 

@@ -32,7 +32,8 @@ cpt_leverage(object, ...)
 ## Value
 
 A tibble ordered most influential first, with columns `index`,
-`delta_n_cp`, `max_shift`, `param_shift` and `leverage`.
+`delta_n_cp`, `max_shift`, `param_shift` and `leverage`, and
+`index_value` after `index` when the fit carries a time index.
 
 **Rows with `leverage = NA` come first, and they are the most
 influential of all.** `max_shift` and `param_shift` are undefined for a

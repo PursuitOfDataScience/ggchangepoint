@@ -15,7 +15,7 @@ tidy(), glance() and predict() read."><meta property="og:image" content="https:/
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -70,7 +70,14 @@ result is a table with one fitted model per segment that
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">cpt_segment_models</span><span class="op">(</span><span class="va">fit</span>, model <span class="op">=</span> <span class="cn">NULL</span>, data <span class="op">=</span> <span class="cn">NULL</span>, engine <span class="op">=</span> <span class="fu">stats</span><span class="fu">::</span><span class="va"><a href="https://rdrr.io/r/stats/lm.html" class="external-link">lm</a></span>, <span class="va">...</span><span class="op">)</span></span>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">cpt_segment_models</span><span class="op">(</span></span>
+<span>  <span class="va">fit</span>,</span>
+<span>  model <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  data <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  engine <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  <span class="va">...</span>,</span>
+<span>  coordinate <span class="op">=</span> <span class="cn">NULL</span></span>
+<span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S3 method for class 'ggcpt_segment_models'</span></span>
 <span><span class="fu"><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">tidy</a></span><span class="op">(</span><span class="va">x</span>, conf_level <span class="op">=</span> <span class="fl">0.95</span>, <span class="va">...</span><span class="op">)</span></span>
@@ -94,8 +101,10 @@ result is a table with one fitted model per segment that
 <dd><p>A formula. For a result from a formula fit it defaults to
 that formula; for a series it defaults to <code>value ~ 1</code> (the
 segment level), or <code>value ~ time</code> for a change in slope. The
-series is available as <code>value</code>, its position as <code>time</code>, and
-the time index (when the result carries one) as <code>index</code>.</p></dd>
+series is available as <code>value</code> (and as <code>.y</code>), its position as
+<code>time</code>, and the time index (when the result carries one) as
+<code>index</code>. A covariate of yours with one of those names is used
+instead of ours.</p></dd>
 
 
 <dt id="arg-data">data<a class="anchor" aria-label="anchor" href="#arg-data"></a></dt>
@@ -106,12 +115,20 @@ from the result.</p></dd>
 
 <dt id="arg-engine">engine<a class="anchor" aria-label="anchor" href="#arg-engine"></a></dt>
 <dd><p>The fitting function, called as <code>engine(model, data =
-segment_rows, ...)</code>. Defaults to <code><a href="https://rdrr.io/r/stats/lm.html" class="external-link">stats::lm</a></code>; <code><a href="https://rdrr.io/r/stats/glm.html" class="external-link">stats::glm</a></code>
-with a <code>family</code> works the same way.</p></dd>
+segment_rows, ...)</code>. By default the model the detection itself used:
+<code><a href="https://rdrr.io/r/stats/lm.html" class="external-link">stats::lm</a></code> for a Gaussian fit, and <code><a href="https://rdrr.io/r/stats/glm.html" class="external-link">stats::glm</a></code> with the
+fit's family for <code>family = "poisson"</code>, <code>"binomial"</code>,
+<code>"exponential"</code> and <code>"gamma"</code>.</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
 <dd><p>Further arguments for <code>engine</code>.</p></dd>
+
+
+<dt id="arg-coordinate">coordinate<a class="anchor" aria-label="anchor" href="#arg-coordinate"></a></dt>
+<dd><p>For a multivariate result, the coordinate (a column name
+or number) to model. Required there: a segment model describes one
+series.</p></dd>
 
 
 <dt id="arg-x">x<a class="anchor" aria-label="anchor" href="#arg-x"></a></dt>

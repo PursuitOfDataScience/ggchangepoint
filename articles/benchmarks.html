@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -83,7 +83,7 @@ Yu<br><span style="font-size:85%;">University of Chicago</span>
 
     
     
-<p>All 53 methods share one interface in this package, which makes it
+<p>All 56 methods share one interface in this package, which makes it
 easy to swap one for another and easy to forget that they do not cost
 the same thing. This article answers three questions a reader choosing a
 method has, from the measurements that ship with the package:</p>
@@ -91,8 +91,9 @@ method has, from the measurements that ship with the package:</p>
 <li>
 <strong>How long does it take</strong>, and at what series length
 does it stop being usable at all?</li>
-<li><strong>How often does it fire when there is nothing
-there?</strong></li>
+<li>
+<strong>How often does it fire when there is nothing there?</strong>
+And when the noise is not independent?</li>
 <li><strong>Do the intervals cover?</strong></li>
 </ol>
 <div class="section level2">
@@ -385,52 +386,66 @@ one finished in under ten seconds.</p>
 <td align="left"></td>
 </tr>
 <tr class="even">
+<td align="left">kernel</td>
+<td align="left">5.88</td>
+<td align="left">error</td>
+<td align="left"></td>
+<td align="left"></td>
+</tr>
+<tr class="odd">
 <td align="left">kwc</td>
 <td align="left">0.16</td>
 <td align="left">timeout</td>
 <td align="left"></td>
 <td align="left"></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">network</td>
 <td align="left">73.22</td>
 <td align="left"></td>
 <td align="left"></td>
 <td align="left"></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">np</td>
 <td align="left">0.04</td>
 <td align="left">1.90</td>
 <td align="left">106.07</td>
 <td align="left"></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">npmojo</td>
 <td align="left">2.07</td>
 <td align="left">timeout</td>
 <td align="left"></td>
 <td align="left"></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">nsp</td>
 <td align="left">8.00</td>
 <td align="left">108.72</td>
 <td align="left"></td>
 <td align="left"></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">ocd</td>
 <td align="left">timeout</td>
 <td align="left"></td>
 <td align="left"></td>
 <td align="left"></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">pettitt</td>
 <td align="left">0.04</td>
 <td align="left">0.45</td>
 <td align="left">35.63</td>
+<td align="left"></td>
+</tr>
+<tr class="even">
+<td align="left">sbs</td>
+<td align="left">0.69</td>
+<td align="left">6.42</td>
+<td align="left">74.79</td>
 <td align="left"></td>
 </tr>
 <tr class="odd">
@@ -496,8 +511,21 @@ one finished in under ten seconds.</p>
 <td align="left">timeout</td>
 <td align="left"></td>
 </tr>
+<tr class="even">
+<td align="left">wcm</td>
+<td align="left">0.21</td>
+<td align="left">0.64</td>
+<td align="left">11.87</td>
+<td align="left"></td>
+</tr>
 </tbody>
 </table>
+<p><code>error</code> marks a length the engine fails at:
+<code>binseg</code> runs out of stack memory at a million,
+<code>inspect</code> overflows an integer beyond 92,681,
+<code>kernel</code> holds the distance between every pair and takes
+5,000 objects at most, and <code>hdreg</code> needs a
+<code>response</code>, which these series do not have.</p>
 <p>17 methods fit a million points inside the cap. The pruned
 optimal-partitioning family and the single-change test are fast enough
 that length is not a consideration; the random-interval searches cost
@@ -520,247 +548,351 @@ at the length you give it.</p>
 </h2>
 <p>Independent Gaussian noise with no changepoint anywhere, for the
 univariate engines the runtime table shows finishing each length
-quickly: 50 replicates at 1,000, 10 at 10,000 and 6 at 100,000. Every
-changepoint reported is a false alarm.</p>
+quickly: 50 replicates at 300 and 1,000, 20 at 5,000, 10 at 10,000 and 6
+at 100,000. Every changepoint reported is a false alarm.</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">ns</span> <span class="op">&lt;-</span> <span class="va">cpt_null_sizes</span></span>
-<span><span class="va">ns</span><span class="op">$</span><span class="va">cell</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/format.html" class="external-link">format</a></span><span class="op">(</span><span class="va">ns</span><span class="op">$</span><span class="va">mean_fp</span>, nsmall <span class="op">=</span> <span class="fl">2</span><span class="op">)</span>, <span class="st">" ("</span>, <span class="va">ns</span><span class="op">$</span><span class="va">reps</span>, <span class="st">")"</span><span class="op">)</span></span>
-<span><span class="va">wide_ns</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/reshape.html" class="external-link">reshape</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame</a></span><span class="op">(</span><span class="va">ns</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"method"</span>, <span class="st">"n"</span>, <span class="st">"cell"</span><span class="op">)</span><span class="op">]</span><span class="op">)</span>,</span>
-<span>                   idvar <span class="op">=</span> <span class="st">"method"</span>, timevar <span class="op">=</span> <span class="st">"n"</span>, direction <span class="op">=</span> <span class="st">"wide"</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">wide_ns</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"method"</span>, <span class="st">"1e3"</span>, <span class="st">"1e4"</span>, <span class="st">"1e5"</span><span class="op">)</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq_along</a></span><span class="op">(</span><span class="va">wide_ns</span><span class="op">)</span><span class="op">]</span></span>
-<span><span class="va">wide_ns</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/NA.html" class="external-link">is.na</a></span><span class="op">(</span><span class="va">wide_ns</span><span class="op">)</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="st">""</span></span>
-<span><span class="fu">knitr</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/knitr/man/kable.html" class="external-link">kable</a></span><span class="op">(</span><span class="va">wide_ns</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/order.html" class="external-link">order</a></span><span class="op">(</span><span class="va">wide_ns</span><span class="op">$</span><span class="va">method</span><span class="op">)</span>, <span class="op">]</span>, row.names <span class="op">=</span> <span class="cn">FALSE</span>,</span>
-<span>             caption <span class="op">=</span> <span class="st">"Mean false changepoints per series (replicates)"</span><span class="op">)</span></span></code></pre></div>
+<code class="sourceCode R"><span><span class="va">ns</span> <span class="op">&lt;-</span> <span class="va">cpt_null_sizes</span><span class="op">[</span><span class="va">cpt_null_sizes</span><span class="op">$</span><span class="va">setting</span> <span class="op">==</span> <span class="st">"default"</span>, <span class="op">]</span></span>
+<span><span class="va">false_alarms</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">d</span>, <span class="va">by</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">d</span><span class="op">$</span><span class="va">cell</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/format.html" class="external-link">format</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">d</span><span class="op">$</span><span class="va">mean_fp</span>, <span class="fl">2</span><span class="op">)</span>, nsmall <span class="op">=</span> <span class="fl">2</span><span class="op">)</span></span>
+<span>  <span class="va">wide</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/reshape.html" class="external-link">reshape</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame</a></span><span class="op">(</span><span class="va">d</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"method"</span>, <span class="va">by</span>, <span class="st">"cell"</span><span class="op">)</span><span class="op">]</span><span class="op">)</span>,</span>
+<span>                  idvar <span class="op">=</span> <span class="st">"method"</span>, timevar <span class="op">=</span> <span class="va">by</span>, direction <span class="op">=</span> <span class="st">"wide"</span><span class="op">)</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">wide</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">sub</a></span><span class="op">(</span><span class="st">"^cell[.]"</span>, <span class="st">""</span>, <span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">wide</span><span class="op">)</span><span class="op">)</span></span>
+<span>  <span class="va">wide</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/NA.html" class="external-link">is.na</a></span><span class="op">(</span><span class="va">wide</span><span class="op">)</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="st">""</span></span>
+<span>  <span class="va">wide</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/order.html" class="external-link">order</a></span><span class="op">(</span><span class="va">wide</span><span class="op">$</span><span class="va">method</span><span class="op">)</span>, <span class="op">]</span></span>
+<span><span class="op">}</span></span>
+<span><span class="va">iid</span> <span class="op">&lt;-</span> <span class="va">ns</span><span class="op">[</span><span class="va">ns</span><span class="op">$</span><span class="va">noise</span> <span class="op">==</span> <span class="st">"iid"</span>, <span class="op">]</span></span>
+<span><span class="fu">knitr</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/knitr/man/kable.html" class="external-link">kable</a></span><span class="op">(</span><span class="fu">false_alarms</span><span class="op">(</span><span class="va">iid</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/order.html" class="external-link">order</a></span><span class="op">(</span><span class="va">iid</span><span class="op">$</span><span class="va">n</span><span class="op">)</span>, <span class="op">]</span>, <span class="st">"n"</span><span class="op">)</span>, row.names <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>             caption <span class="op">=</span> <span class="st">"Mean false changepoints per series, independent noise"</span><span class="op">)</span></span></code></pre></div>
 <table class="table">
-<caption>Mean false changepoints per series (replicates)</caption>
+<caption>Mean false changepoints per series, independent noise</caption>
 <thead><tr class="header">
 <th align="left">method</th>
-<th align="left">1e3</th>
-<th align="left">1e4</th>
-<th align="left">1e5</th>
+<th align="left">300</th>
+<th align="left">1000</th>
+<th align="left">5000</th>
+<th align="left">10000</th>
+<th align="left">100000</th>
 </tr></thead>
 <tbody>
 <tr class="odd">
 <td align="left">amoc</td>
-<td align="left">0.00 (50)</td>
-<td align="left">0.00 (10)</td>
-<td align="left">0.00 (6)</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
 </tr>
 <tr class="even">
 <td align="left">bcp</td>
-<td align="left">0.02 (50)</td>
-<td align="left">0.00 (10)</td>
-<td align="left"></td>
+<td align="left">0.08</td>
+<td align="left">0.02</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
 </tr>
 <tr class="odd">
 <td align="left">beast</td>
-<td align="left">0.00 (50)</td>
-<td align="left">0.00 (10)</td>
-<td align="left"></td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
 </tr>
 <tr class="even">
 <td align="left">bfast</td>
-<td align="left">0.00 (50)</td>
-<td align="left"></td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
 <td align="left"></td>
 </tr>
 <tr class="odd">
 <td align="left">binseg</td>
-<td align="left">0.00 (50)</td>
-<td align="left">0.00 (10)</td>
-<td align="left">0.00 (6)</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
 </tr>
 <tr class="even">
 <td align="left">binsegrcpp</td>
-<td align="left">0.00 (50)</td>
-<td align="left">0.00 (10)</td>
-<td align="left">0.00 (6)</td>
+<td align="left">0.04</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
 </tr>
 <tr class="odd">
 <td align="left">bocpd</td>
-<td align="left">0.00 (50)</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
+<td align="left"></td>
 <td align="left"></td>
 <td align="left"></td>
 </tr>
 <tr class="even">
 <td align="left">buishand</td>
-<td align="left">0.08 (50)</td>
+<td align="left">0.04</td>
+<td align="left">0.07</td>
+<td align="left"></td>
 <td align="left"></td>
 <td align="left"></td>
 </tr>
 <tr class="odd">
 <td align="left">capa</td>
-<td align="left">0.08 (50)</td>
-<td align="left">0.20 (10)</td>
-<td align="left">0.00 (6)</td>
+<td align="left">0.12</td>
+<td align="left">0.08</td>
+<td align="left">0.00</td>
+<td align="left">0.20</td>
+<td align="left">0.00</td>
 </tr>
 <tr class="even">
 <td align="left">cpm</td>
-<td align="left">0.34 (50)</td>
-<td align="left">0.40 (10)</td>
-<td align="left"></td>
+<td align="left">0.30</td>
+<td align="left">0.34</td>
+<td align="left">0.30</td>
+<td align="left">0.40</td>
+<td align="left">4.00</td>
 </tr>
 <tr class="odd">
 <td align="left">cpop</td>
-<td align="left">0.00 (50)</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
 <td align="left"></td>
 <td align="left"></td>
 </tr>
 <tr class="even">
 <td align="left">decafs</td>
-<td align="left">0.00 (50)</td>
-<td align="left">0.00 (10)</td>
-<td align="left">0.00 (6)</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
 </tr>
 <tr class="odd">
 <td align="left">ecp</td>
-<td align="left">0.16 (50)</td>
+<td align="left">0.16</td>
+<td align="left">0.18</td>
+<td align="left"></td>
 <td align="left"></td>
 <td align="left"></td>
 </tr>
 <tr class="even">
 <td align="left">envcpt</td>
-<td align="left">0.00 (50)</td>
-<td align="left"></td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
 <td align="left"></td>
 </tr>
 <tr class="odd">
 <td align="left">fastcpd</td>
-<td align="left">0.00 (50)</td>
-<td align="left">0.00 (10)</td>
-<td align="left">0.00 (6)</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
 </tr>
 <tr class="even">
 <td align="left">fpop</td>
-<td align="left">0.00 (50)</td>
-<td align="left">0.00 (10)</td>
-<td align="left">0.00 (6)</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
 </tr>
 <tr class="odd">
 <td align="left">ga</td>
-<td align="left">0.00 (50)</td>
+<td align="left">0.04</td>
+<td align="left">0.00</td>
+<td align="left"></td>
 <td align="left"></td>
 <td align="left"></td>
 </tr>
 <tr class="even">
 <td align="left">gfpop</td>
-<td align="left">0.00 (50)</td>
-<td align="left">0.00 (10)</td>
-<td align="left">0.00 (6)</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
 </tr>
 <tr class="odd">
 <td align="left">hsmuce</td>
-<td align="left">0.28 (50)</td>
-<td align="left">0.40 (10)</td>
+<td align="left">0.18</td>
+<td align="left">0.28</td>
+<td align="left">0.05</td>
+<td align="left">0.40</td>
 <td align="left"></td>
 </tr>
 <tr class="even">
 <td align="left">idetect</td>
-<td align="left">0.06 (50)</td>
-<td align="left">0.00 (10)</td>
+<td align="left">0.08</td>
+<td align="left">0.06</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
+</tr>
+<tr class="odd">
+<td align="left">kcp</td>
+<td align="left">0.10</td>
+<td align="left">0.00</td>
+<td align="left"></td>
+<td align="left"></td>
+<td align="left"></td>
+</tr>
+<tr class="even">
+<td align="left">kernel</td>
+<td align="left">0.10</td>
+<td align="left">0.12</td>
+<td align="left"></td>
+<td align="left"></td>
 <td align="left"></td>
 </tr>
 <tr class="odd">
 <td align="left">mosum</td>
-<td align="left">0.04 (50)</td>
-<td align="left">0.20 (10)</td>
-<td align="left">0.00 (6)</td>
+<td align="left">0.18</td>
+<td align="left">0.04</td>
+<td align="left">0.05</td>
+<td align="left">0.20</td>
+<td align="left">0.00</td>
 </tr>
 <tr class="even">
 <td align="left">not</td>
-<td align="left">0.04 (50)</td>
-<td align="left">0.00 (10)</td>
-<td align="left">0.00 (6)</td>
+<td align="left">0.08</td>
+<td align="left">0.04</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
 </tr>
 <tr class="odd">
 <td align="left">np</td>
-<td align="left">1.94 (50)</td>
-<td align="left">5.10 (10)</td>
-<td align="left"></td>
+<td align="left">1.12</td>
+<td align="left">1.94</td>
+<td align="left">2.80</td>
+<td align="left">5.10</td>
+<td align="left">10.17</td>
 </tr>
 <tr class="even">
 <td align="left">nsp</td>
-<td align="left">0.02 (50)</td>
-<td align="left"></td>
+<td align="left">0.02</td>
+<td align="left">0.02</td>
+<td align="left">0.06</td>
+<td align="left">0.25</td>
 <td align="left"></td>
 </tr>
 <tr class="odd">
 <td align="left">pelt</td>
-<td align="left">0.00 (50)</td>
-<td align="left">0.00 (10)</td>
-<td align="left">0.00 (6)</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
 </tr>
 <tr class="even">
 <td align="left">pettitt</td>
-<td align="left">0.06 (50)</td>
-<td align="left">0.00 (10)</td>
-<td align="left"></td>
+<td align="left">0.02</td>
+<td align="left">0.06</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
 </tr>
 <tr class="odd">
 <td align="left">segmented</td>
-<td align="left">1.00 (50)</td>
-<td align="left">1.00 (10)</td>
-<td align="left">1.00 (6)</td>
+<td align="left">1.00</td>
+<td align="left">1.00</td>
+<td align="left">1.00</td>
+<td align="left">1.00</td>
+<td align="left">1.00</td>
 </tr>
 <tr class="even">
 <td align="left">segneigh</td>
-<td align="left">0.02 (50)</td>
-<td align="left">0.00 (10)</td>
+<td align="left">0.12</td>
+<td align="left">0.02</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
 <td align="left"></td>
 </tr>
 <tr class="odd">
 <td align="left">smuce</td>
-<td align="left">0.28 (50)</td>
-<td align="left">0.40 (10)</td>
+<td align="left">0.18</td>
+<td align="left">0.28</td>
+<td align="left">0.25</td>
+<td align="left">0.40</td>
 <td align="left"></td>
 </tr>
 <tr class="even">
 <td align="left">sn</td>
-<td align="left">0.06 (50)</td>
-<td align="left"></td>
+<td align="left">0.00</td>
+<td align="left">0.06</td>
+<td align="left">0.15</td>
+<td align="left">0.00</td>
 <td align="left"></td>
 </tr>
 <tr class="odd">
 <td align="left">snht</td>
-<td align="left">0.04 (50)</td>
+<td align="left">0.04</td>
+<td align="left">0.04</td>
+<td align="left"></td>
 <td align="left"></td>
 <td align="left"></td>
 </tr>
 <tr class="even">
 <td align="left">strucchange</td>
-<td align="left">0.00 (50)</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
 <td align="left"></td>
 <td align="left"></td>
 </tr>
 <tr class="odd">
 <td align="left">taylor</td>
-<td align="left">0.32 (50)</td>
+<td align="left">0.24</td>
+<td align="left">0.32</td>
+<td align="left"></td>
 <td align="left"></td>
 <td align="left"></td>
 </tr>
 <tr class="even">
 <td align="left">tguh</td>
-<td align="left">0.00 (50)</td>
-<td align="left">0.00 (10)</td>
-<td align="left">0.00 (6)</td>
+<td align="left">0.04</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
 </tr>
 <tr class="odd">
 <td align="left">wbs</td>
-<td align="left">0.04 (50)</td>
-<td align="left">0.00 (10)</td>
-<td align="left">0.00 (6)</td>
+<td align="left">0.08</td>
+<td align="left">0.04</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
 </tr>
 <tr class="even">
 <td align="left">wbs2</td>
-<td align="left">0.58 (50)</td>
-<td align="left"></td>
+<td align="left">0.20</td>
+<td align="left">0.58</td>
+<td align="left">0.50</td>
+<td align="left">0.60</td>
 <td align="left"></td>
 </tr>
 <tr class="odd">
 <td align="left">wbsts</td>
-<td align="left">0.02 (50)</td>
-<td align="left">0.10 (10)</td>
+<td align="left">0.02</td>
+<td align="left">0.02</td>
+<td align="left">0.10</td>
+<td align="left">0.10</td>
 <td align="left"></td>
+</tr>
+<tr class="even">
+<td align="left">wcm</td>
+<td align="left">0.04</td>
+<td align="left">0.00</td>
+<td align="left">0.10</td>
+<td align="left">0.80</td>
+<td align="left">0.00</td>
 </tr>
 </tbody>
 </table>
@@ -790,32 +922,428 @@ more so as the series grows.</li>
 </ul>
 <p>Zero false alarms in a handful of replicates is consistent with a
 true rate anywhere below a few tenths per series, so a zero here means
-“not obviously anti-conservative” rather than “exact”. And it is
-measured on independent noise: under autocorrelation almost every one of
-those zeros becomes a positive count (<code>cpt_noise_benchmark</code>,
-and the pitfalls article).</p>
+“not obviously anti-conservative” rather than “exact”.</p>
+<div class="section level3">
+<h3 id="when-the-noise-is-not-independent-gaussian">When the noise is not independent Gaussian<a class="anchor" aria-label="anchor" href="#when-the-noise-is-not-independent-gaussian"></a>
+</h3>
+<p>The same experiment at 1,000 observations with AR(1) noise at 0.6
+(<code>ar1</code>), with heavy tails (<code>heavy</code>, t with three
+degrees of freedom), and with a spread that doubles halfway
+(<code>hetero</code>), still without any change in mean:</p>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">hard</span> <span class="op">&lt;-</span> <span class="va">ns</span><span class="op">[</span><span class="va">ns</span><span class="op">$</span><span class="va">n</span> <span class="op">==</span> <span class="fl">1000</span>, <span class="op">]</span></span>
+<span><span class="va">hard</span> <span class="op">&lt;-</span> <span class="fu">false_alarms</span><span class="op">(</span><span class="va">hard</span>, <span class="st">"noise"</span><span class="op">)</span></span>
+<span><span class="fu">knitr</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/knitr/man/kable.html" class="external-link">kable</a></span><span class="op">(</span><span class="va">hard</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"method"</span>, <span class="st">"iid"</span>, <span class="st">"ar1"</span>, <span class="st">"heavy"</span>, <span class="st">"hetero"</span><span class="op">)</span><span class="op">]</span>,</span>
+<span>             row.names <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>             caption <span class="op">=</span> <span class="st">"Mean false changepoints per series of 1,000"</span><span class="op">)</span></span></code></pre></div>
+<table class="table">
+<caption>Mean false changepoints per series of 1,000</caption>
+<thead><tr class="header">
+<th align="left">method</th>
+<th align="left">iid</th>
+<th align="left">ar1</th>
+<th align="left">heavy</th>
+<th align="left">hetero</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td align="left">amoc</td>
+<td align="left">0.00</td>
+<td align="left">0.38</td>
+<td align="left">0.02</td>
+<td align="left">0.28</td>
+</tr>
+<tr class="even">
+<td align="left">bcp</td>
+<td align="left">0.02</td>
+<td align="left">89.38</td>
+<td align="left">32.36</td>
+<td align="left">138.58</td>
+</tr>
+<tr class="odd">
+<td align="left">beast</td>
+<td align="left">0.00</td>
+<td align="left">6.88</td>
+<td align="left">0.00</td>
+<td align="left">1.10</td>
+</tr>
+<tr class="even">
+<td align="left">bfast</td>
+<td align="left">0.00</td>
+<td align="left">2.64</td>
+<td align="left">0.00</td>
+<td align="left">0.04</td>
+</tr>
+<tr class="odd">
+<td align="left">binseg</td>
+<td align="left">0.00</td>
+<td align="left">0.86</td>
+<td align="left">0.02</td>
+<td align="left">0.82</td>
+</tr>
+<tr class="even">
+<td align="left">binsegrcpp</td>
+<td align="left">0.00</td>
+<td align="left">14.82</td>
+<td align="left">2.20</td>
+<td align="left">1.40</td>
+</tr>
+<tr class="odd">
+<td align="left">bocpd</td>
+<td align="left">0.00</td>
+<td align="left">5.76</td>
+<td align="left">2.06</td>
+<td align="left">2.00</td>
+</tr>
+<tr class="even">
+<td align="left">buishand</td>
+<td align="left">0.07</td>
+<td align="left">0.98</td>
+<td align="left">0.00</td>
+<td align="left">0.07</td>
+</tr>
+<tr class="odd">
+<td align="left">capa</td>
+<td align="left">0.08</td>
+<td align="left">15.48</td>
+<td align="left">0.72</td>
+<td align="left">9.52</td>
+</tr>
+<tr class="even">
+<td align="left">cpm</td>
+<td align="left">0.34</td>
+<td align="left">30.56</td>
+<td align="left">0.22</td>
+<td align="left">1.74</td>
+</tr>
+<tr class="odd">
+<td align="left">cpop</td>
+<td align="left">0.00</td>
+<td align="left">49.36</td>
+<td align="left">2.24</td>
+<td align="left">0.02</td>
+</tr>
+<tr class="even">
+<td align="left">decafs</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
+<td align="left">7.14</td>
+<td align="left">17.34</td>
+</tr>
+<tr class="odd">
+<td align="left">ecp</td>
+<td align="left">0.18</td>
+<td align="left">32.66</td>
+<td align="left">0.23</td>
+<td align="left">1.02</td>
+</tr>
+<tr class="even">
+<td align="left">envcpt</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
+<td align="left">2.26</td>
+<td align="left">2.04</td>
+</tr>
+<tr class="odd">
+<td align="left">fastcpd</td>
+<td align="left">0.00</td>
+<td align="left">5.46</td>
+<td align="left">1.46</td>
+<td align="left">0.06</td>
+</tr>
+<tr class="even">
+<td align="left">fpop</td>
+<td align="left">0.00</td>
+<td align="left">3.56</td>
+<td align="left">2.62</td>
+<td align="left">15.44</td>
+</tr>
+<tr class="odd">
+<td align="left">ga</td>
+<td align="left">0.00</td>
+<td align="left">0.00</td>
+<td align="left">0.08</td>
+<td align="left">0.10</td>
+</tr>
+<tr class="even">
+<td align="left">gfpop</td>
+<td align="left">0.00</td>
+<td align="left">33.40</td>
+<td align="left">6.88</td>
+<td align="left">19.82</td>
+</tr>
+<tr class="odd">
+<td align="left">hsmuce</td>
+<td align="left">0.28</td>
+<td align="left">10.30</td>
+<td align="left">0.08</td>
+<td align="left">0.24</td>
+</tr>
+<tr class="even">
+<td align="left">idetect</td>
+<td align="left">0.06</td>
+<td align="left">27.80</td>
+<td align="left">4.58</td>
+<td align="left">2.50</td>
+</tr>
+<tr class="odd">
+<td align="left">kcp</td>
+<td align="left">0.00</td>
+<td align="left">0.07</td>
+<td align="left">0.00</td>
+<td align="left">0.80</td>
+</tr>
+<tr class="even">
+<td align="left">kernel</td>
+<td align="left">0.12</td>
+<td align="left">21.70</td>
+<td align="left">0.12</td>
+<td align="left">3.56</td>
+</tr>
+<tr class="odd">
+<td align="left">mosum</td>
+<td align="left">0.04</td>
+<td align="left">5.18</td>
+<td align="left">0.06</td>
+<td align="left">0.06</td>
+</tr>
+<tr class="even">
+<td align="left">not</td>
+<td align="left">0.04</td>
+<td align="left">18.98</td>
+<td align="left">0.06</td>
+<td align="left">1.66</td>
+</tr>
+<tr class="odd">
+<td align="left">np</td>
+<td align="left">1.94</td>
+<td align="left">27.16</td>
+<td align="left">1.48</td>
+<td align="left">3.74</td>
+</tr>
+<tr class="even">
+<td align="left">nsp</td>
+<td align="left">0.02</td>
+<td align="left">33.38</td>
+<td align="left">15.06</td>
+<td align="left">34.46</td>
+</tr>
+<tr class="odd">
+<td align="left">pelt</td>
+<td align="left">0.00</td>
+<td align="left">3.66</td>
+<td align="left">1.30</td>
+<td align="left">14.20</td>
+</tr>
+<tr class="even">
+<td align="left">pettitt</td>
+<td align="left">0.06</td>
+<td align="left">0.92</td>
+<td align="left">0.00</td>
+<td align="left">0.14</td>
+</tr>
+<tr class="odd">
+<td align="left">segmented</td>
+<td align="left">1.00</td>
+<td align="left">1.00</td>
+<td align="left">1.00</td>
+<td align="left">1.00</td>
+</tr>
+<tr class="even">
+<td align="left">segneigh</td>
+<td align="left">0.02</td>
+<td align="left">3.94</td>
+<td align="left">3.78</td>
+<td align="left">4.00</td>
+</tr>
+<tr class="odd">
+<td align="left">smuce</td>
+<td align="left">0.28</td>
+<td align="left">42.00</td>
+<td align="left">15.46</td>
+<td align="left">33.08</td>
+</tr>
+<tr class="even">
+<td align="left">sn</td>
+<td align="left">0.06</td>
+<td align="left">0.36</td>
+<td align="left">0.00</td>
+<td align="left">0.22</td>
+</tr>
+<tr class="odd">
+<td align="left">snht</td>
+<td align="left">0.04</td>
+<td align="left">0.96</td>
+<td align="left">0.12</td>
+<td align="left">0.35</td>
+</tr>
+<tr class="even">
+<td align="left">strucchange</td>
+<td align="left">0.00</td>
+<td align="left">1.68</td>
+<td align="left">0.00</td>
+<td align="left">0.10</td>
+</tr>
+<tr class="odd">
+<td align="left">taylor</td>
+<td align="left">0.32</td>
+<td align="left">73.92</td>
+<td align="left">0.08</td>
+<td align="left">0.38</td>
+</tr>
+<tr class="even">
+<td align="left">tguh</td>
+<td align="left">0.00</td>
+<td align="left">19.12</td>
+<td align="left">0.78</td>
+<td align="left">0.22</td>
+</tr>
+<tr class="odd">
+<td align="left">wbs</td>
+<td align="left">0.04</td>
+<td align="left">25.76</td>
+<td align="left">9.50</td>
+<td align="left">3.62</td>
+</tr>
+<tr class="even">
+<td align="left">wbs2</td>
+<td align="left">0.58</td>
+<td align="left">95.54</td>
+<td align="left">29.06</td>
+<td align="left">118.94</td>
+</tr>
+<tr class="odd">
+<td align="left">wbsts</td>
+<td align="left">0.02</td>
+<td align="left">0.04</td>
+<td align="left">2.58</td>
+<td align="left">2.08</td>
+</tr>
+<tr class="even">
+<td align="left">wcm</td>
+<td align="left">0.00</td>
+<td align="left">0.04</td>
+<td align="left">0.04</td>
+<td align="left">0.82</td>
+</tr>
+</tbody>
+</table>
+<p>Almost every zero in the first column becomes a count in the second.
+The methods that model or absorb the dependence are the exceptions, and
+<code><a href="../reference/cpt_calibrate.html">cpt_calibrate()</a></code> finds a penalty that does the same for the
+ones that take a penalty. The <code>setting</code> column of
+<code>cpt_null_sizes</code> holds the variants built for these cases,
+such as <code>robust_k = 3</code> for <code>gfpop</code>:</p>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">variants</span> <span class="op">&lt;-</span> <span class="va">cpt_null_sizes</span><span class="op">[</span><span class="va">cpt_null_sizes</span><span class="op">$</span><span class="va">setting</span> <span class="op">!=</span> <span class="st">"default"</span> <span class="op">&amp;</span></span>
+<span>                             <span class="va">cpt_null_sizes</span><span class="op">$</span><span class="va">n</span> <span class="op">==</span> <span class="fl">1000</span>, <span class="op">]</span></span>
+<span><span class="fu">knitr</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/knitr/man/kable.html" class="external-link">kable</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/reshape.html" class="external-link">reshape</a></span><span class="op">(</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame</a></span><span class="op">(</span><span class="va">variants</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"method"</span>, <span class="st">"setting"</span>, <span class="st">"noise"</span>, <span class="st">"mean_fp"</span><span class="op">)</span><span class="op">]</span><span class="op">)</span>,</span>
+<span>  idvar <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"method"</span>, <span class="st">"setting"</span><span class="op">)</span>, timevar <span class="op">=</span> <span class="st">"noise"</span>, direction <span class="op">=</span> <span class="st">"wide"</span>,</span>
+<span>  varying <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/unique.html" class="external-link">unique</a></span><span class="op">(</span><span class="va">variants</span><span class="op">$</span><span class="va">noise</span><span class="op">)</span><span class="op">)</span><span class="op">)</span>, row.names <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></code></pre></div>
+<table class="table">
+<thead><tr class="header">
+<th align="left">method</th>
+<th align="left">setting</th>
+<th align="right">ar1</th>
+<th align="right">heavy</th>
+<th align="right">hetero</th>
+<th align="right">iid</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td align="left">binseg</td>
+<td align="left">change_in = “meanvar”</td>
+<td align="right">0.80</td>
+<td align="right">1.08</td>
+<td align="right">2.00</td>
+<td align="right">0.00</td>
+</tr>
+<tr class="even">
+<td align="left">cpm</td>
+<td align="left">cpm_type = “Student”</td>
+<td align="right">31.16</td>
+<td align="right">6.76</td>
+<td align="right">2.50</td>
+<td align="right">0.42</td>
+</tr>
+<tr class="odd">
+<td align="left">fastcpd</td>
+<td align="left">family = “ar”</td>
+<td align="right">0.00</td>
+<td align="right">1.28</td>
+<td align="right">0.06</td>
+<td align="right">0.00</td>
+</tr>
+<tr class="even">
+<td align="left">gfpop</td>
+<td align="left">robust_k = 3</td>
+<td align="right">2.98</td>
+<td align="right">0.02</td>
+<td align="right">0.20</td>
+<td align="right">0.00</td>
+</tr>
+<tr class="odd">
+<td align="left">nsp</td>
+<td align="left">variant = “ar”</td>
+<td align="right">0.00</td>
+<td align="right">5.20</td>
+<td align="right">16.08</td>
+<td align="right">0.00</td>
+</tr>
+<tr class="even">
+<td align="left">nsp</td>
+<td align="left">variant = “selfnorm”</td>
+<td align="right">1.98</td>
+<td align="right">0.00</td>
+<td align="right">0.02</td>
+<td align="right">0.00</td>
+</tr>
+<tr class="odd">
+<td align="left">pelt</td>
+<td align="left">change_in = “meanvar”</td>
+<td align="right">3.24</td>
+<td align="right">2.54</td>
+<td align="right">2.00</td>
+<td align="right">0.00</td>
+</tr>
+<tr class="even">
+<td align="left">smuce</td>
+<td align="left">family = “hsmuce”</td>
+<td align="right">10.30</td>
+<td align="right">0.08</td>
+<td align="right">0.24</td>
+<td align="right">0.28</td>
+</tr>
+</tbody>
+</table>
+</div>
 </div>
 <div class="section level2">
 <h2 id="interval-coverage">3. Interval coverage<a class="anchor" aria-label="anchor" href="#interval-coverage"></a>
 </h2>
 <p>The calibration article has the measured coverage of each provenance
 of <code><a href="../reference/cpt_confint.html">cpt_confint()</a></code>:</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/subset.html" class="external-link">subset</a></span><span class="op">(</span><span class="va">cpt_calibration</span>, <span class="va">kind</span> <span class="op">==</span> <span class="st">"coverage"</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"call"</span>, <span class="st">"nominal"</span>,</span>
 <span>                                                 <span class="st">"realised"</span>, <span class="st">"mcse"</span><span class="op">)</span><span class="op">]</span></span>
-<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 4 × 4</span></span></span>
-<span><span class="co">#&gt;   call                                                 nominal realised   mcse</span></span>
-<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>                                                  <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>  <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> <span style="color: #949494;">"</span>cpt_detect(x, method = \"strucchange\")<span style="color: #949494;">"</span>               0.95    0.953 0.004<span style="text-decoration: underline;">7</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> <span style="color: #949494;">"</span>cpt_detect(x, method = \"smuce\", alpha = 0.05)<span style="color: #949494;">"</span>       0.95    1     0.000<span style="text-decoration: underline;">5</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> <span style="color: #949494;">"</span>cpt_confint(cpt_detect(x), method = \"bootstrap\")<span style="color: #949494;">"</span>    0.95    0.968 0.005<span style="text-decoration: underline;">6</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">4</span> <span style="color: #949494;">"</span>cpt_confint(cpt_detect(x), method = \"conformal\")<span style="color: #949494;">"</span>    0.95    0.97  0.005<span style="text-decoration: underline;">4</span></span></span></code></pre></div>
-<p>Two provenances are not in it yet. <strong>NSP’s regions</strong>
-hold a <em>global</em> guarantee across all intervals and survive
-selection, so they are conservative by design. <strong>Posterior
-intervals</strong> from <code>bcp</code> can be close to vacuous at 95%:
-its posterior probability of a change is sharply peaked but has diffuse
-tails, so pushing the credible level out sweeps in most of the series.
+<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 8 × 4</span></span></span>
+<span><span class="co">#&gt;   call                                                   nominal realised   mcse</span></span>
+<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>                                                    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>  <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> <span style="color: #949494;">"</span>cpt_detect(x, method = \"strucchange\")<span style="color: #949494;">"</span>                 0.95    0.953 0.004<span style="text-decoration: underline;">7</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> <span style="color: #949494;">"</span>cpt_detect(x, method = \"smuce\", alpha = 0.05)<span style="color: #949494;">"</span>         0.95    1     0.000<span style="text-decoration: underline;">5</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> <span style="color: #949494;">"</span>cpt_confint(cpt_detect(x), method = \"bootstrap\")<span style="color: #949494;">"</span>      0.95    0.968 0.005<span style="text-decoration: underline;">6</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">4</span> <span style="color: #949494;">"</span>cpt_confint(cpt_detect(x), method = \"conformal\")<span style="color: #949494;">"</span>      0.95    0.97  0.005<span style="text-decoration: underline;">4</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">5</span> <span style="color: #949494;">"</span>cpt_confint(&lt;cpt_monitor&gt;)<span style="color: #949494;">"</span>                              0.95    0.995 0.002<span style="text-decoration: underline;">7</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">6</span> <span style="color: #949494;">"</span>cpt_confint(&lt;cpt_monitor&gt;)<span style="color: #949494;">"</span>                              0.95    1     0     </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">7</span> <span style="color: #949494;">"</span>cpt_confint(&lt;cpt_monitor&gt;)<span style="color: #949494;">"</span>                              0.95    0.991 0.004<span style="text-decoration: underline;">6</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">8</span> <span style="color: #949494;">"</span>cpt_confint(fit, method = \"conformal\", score = \"r…    0.95    0.956 0.006<span style="text-decoration: underline;">5</span></span></span></code></pre></div>
+<p>Two provenances are not in it. <strong>NSP’s regions</strong> hold a
+<em>global</em> guarantee across all intervals and survive selection, so
+they are conservative by design. <strong>Posterior intervals</strong>
+from <code>bcp</code> can be close to vacuous at 95%: its posterior
+probability of a change is sharply peaked but has diffuse tails, so
+pushing the credible level out sweeps in most of the series.
 <code><a href="../reference/cpt_confint.html">cpt_confint()</a></code> warns when that happens, and its
 <code>source</code> column says which provenance each interval has,
 because a posterior credible interval and a confidence interval are not

@@ -88,7 +88,7 @@ cat(cpt_report(fit, session = FALSE), sep = "\n")
 #> - Penalty: MBIC
 #> - Series length: 120
 #> - Changepoints found: 1
-#> - Detection runtime: 0.005 s
+#> - Detection runtime: 0.003 s
 #> 
 #> ## Changepoints
 #> 
@@ -115,8 +115,8 @@ cat(cpt_report(fit, session = FALSE), sep = "\n")
 #> ggcpt_assumptions (method: pelt)
 #>    residual_dependence       Ljung-Box at lag 10; lag-1 autocorrelation -0.13
 #>    scale_sensitivity         noise sd 1.29; this engine's cost assumes unit noise
-#>    expected_false_positives  measured on pure noise at n = 1,000 (50 replicates)
-#>    count_plausibility        1 changepoints in 120 observations (0.83 per hundred)
+#>    expected_false_positives  0 per series of independent noise at n = 300, at the method's default penalty
+#>    count_plausibility        1 changepoint in 120 observations (0.83 per hundred)
 #>    data_type                 looks continuous; family gaussian
 #> 
 #> No assumption check raised a concern.

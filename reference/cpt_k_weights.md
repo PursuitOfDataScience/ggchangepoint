@@ -86,6 +86,7 @@ Other inference:
 [`cpt_attribute()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_attribute.md),
 [`cpt_attribute_event()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_attribute_event.md),
 [`cpt_confint_coverage()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_confint_coverage.md),
+[`cpt_count_bound()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_count_bound.md),
 [`cpt_effect()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_effect.md),
 [`cpt_gof()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_gof.md),
 [`cpt_null_power()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_null_power.md),
@@ -103,29 +104,28 @@ sel <- cpt_select(x, criterion = "bic", k_max = 6)
 w <- cpt_k_weights(sel)
 w
 #> ggcpt_k_weights (weights over the number of changepoints, from bic)
-#>   Chosen:             K = 2, weight 0.861
-#>   Largest weights:    K = 2: 0.861; K = 3: 0.128; K = 4: 0.009
+#>   Chosen:             K = 2, weight 0.868
+#>   Largest weights:    K = 2: 0.868; K = 3: 0.129; K = 5: 0.002
 #>   95% of the weight:  K in {2, 3}
 #> 
-#> # A tibble: 7 × 5
+#> # A tibble: 6 × 5
 #>       k value delta   weight chosen
 #>   <int> <dbl> <dbl>    <dbl> <lgl> 
-#> 1     0  65.4 48.9  2.10e-11 FALSE 
-#> 2     1  31.3 14.7  5.44e- 4 FALSE 
-#> 3     2  16.6  0    8.61e- 1 TRUE  
-#> 4     3  20.4  3.81 1.28e- 1 FALSE 
-#> 5     4  25.6  9.06 9.29e- 3 FALSE 
-#> 6     5  29.4 12.9  1.38e- 3 FALSE 
-#> 7     6  34.5 17.9  1.12e- 4 FALSE 
+#> 1     0  65.4 48.9  2.12e-11 FALSE 
+#> 2     1  31.3 14.7  5.48e- 4 FALSE 
+#> 3     2  16.6  0    8.68e- 1 TRUE  
+#> 4     3  20.4  3.81 1.29e- 1 FALSE 
+#> 5     5  28.6 12.0  2.14e- 3 FALSE 
+#> 6     6  33.6 17.0  1.74e- 4 FALSE 
 tidy(w, what = "locations")
 #> # A tibble: 6 × 3
 #>   position index probability
 #>      <int> <int>       <dbl>
-#> 1       15    15    0.0108  
-#> 2       37    37    0.00149 
+#> 1       23    23    0.00231 
+#> 2       30    30    0.00231 
 #> 3       76    76    1.000   
-#> 4      117   117    0.139   
-#> 5      122   122    0.000112
+#> 4      117   117    0.131   
+#> 5      122   122    0.000174
 #> 6      161   161    0.999   
 ggplot2::autoplot(w)
 ```

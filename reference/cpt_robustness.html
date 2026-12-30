@@ -21,7 +21,7 @@ resampling and other algorithms reproduce."><meta property="og:image" content="h
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -104,8 +104,10 @@ resampling and other algorithms reproduce.</p>
 
 
 <dl><dt id="arg-x">x<a class="anchor" aria-label="anchor" href="#arg-x"></a></dt>
-<dd><p>A numeric series, or a <code>ggcpt</code> fit (its series, method and
-penalty are used).</p></dd>
+<dd><p>A numeric series, or a <code>ggcpt</code> fit. A fit is its own
+reference: its changepoints are the ones examined, and the other noise
+models are run on its series with everything else it was made with
+(penalty, constraints, engine arguments).</p></dd>
 
 
 <dt id="arg-method">method<a class="anchor" aria-label="anchor" href="#arg-method"></a></dt>
@@ -119,7 +121,8 @@ penalty are used).</p></dd>
 <dt id="arg-settings">settings<a class="anchor" aria-label="anchor" href="#arg-settings"></a></dt>
 <dd><p>Optional named list of settings, each a list of
 arguments for <code><a href="cpt_detect.html">cpt_detect()</a></code>, replacing the method's own
-sweep. The first is the reference.</p></dd>
+sweep. For a series the first is the reference; for a fit they are all
+alternatives to it.</p></dd>
 
 
 <dt id="arg-margin">margin<a class="anchor" aria-label="anchor" href="#arg-margin"></a></dt>
@@ -132,7 +135,9 @@ Defaults to <code>5</code>.</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
-<dd><p>Further arguments for every <code><a href="cpt_detect.html">cpt_detect()</a></code> call.</p></dd>
+<dd><p>Further arguments for every <code><a href="cpt_detect.html">cpt_detect()</a></code> call. One that
+states the noise model of a series (<code>family</code>, or what the method's
+sweep varies) makes that model the reference, as for a fit.</p></dd>
 
 
 <dt id="arg-object">object<a class="anchor" aria-label="anchor" href="#arg-object"></a></dt>
@@ -142,11 +147,14 @@ Defaults to <code>5</code>.</p></dd>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A <code>ggcpt_robustness</code> object: a list with <code>settings</code>
-  (one row per setting: <code>setting</code>, <code>n_cp</code>, <code>powered</code> and
-  <code>error</code>), <code>changepoints</code> (one row per changepoint of the
+  (one row per setting: <code>setting</code>, <code>n_cp</code> (<code>NA</code> for one
+  that failed), <code>powered</code> and <code>error</code>), <code>changepoints</code>
+  (one row per changepoint of the
   reference setting: <code>cp</code>, <code>found_by</code> (how many other powered
   settings find it within <code>margin</code>), <code>of</code> (how many powered
-  alternatives there are) and <code>survives</code>), <code>union</code> and
+  alternatives there are) and <code>survives</code>, <code>NA</code> when no
+  alternative had the power to say; with <code>cp_index</code> when the series
+  has a time index), <code>union</code> and
   <code>intersection</code> (distinct locations found by any and by every
   powered setting) and <code>fits</code>. With <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> and
   <code><a href="https://ggplot2.tidyverse.org/reference/autoplot.html" class="external-link">autoplot()</a></code>.</p>
@@ -162,6 +170,15 @@ false positives of autocorrelated noise by removing detection altogether
 <code>powered = FALSE</code> and left out of <code>found_by</code>.</p>
     </div>
     <div class="section level2">
+    <h2 id="which-alternatives-a-fit-is-given">Which alternatives a fit is given<a class="anchor" aria-label="anchor" href="#which-alternatives-a-fit-is-given"></a></h2>
+
+
+<p>Those of its method's sweep that differ from its own setting and ask the
+same question. A change in variance is compared with <code>"meanvar"</code>, not
+with a search for changes in the mean, and a Poisson fit with Gaussian
+costs, of which the mean-and-variance one allows for overdispersion.</p>
+    </div>
+    <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
     <div class="dont-index"><p><code><a href="cpt_assumptions.html">cpt_assumptions()</a></code>, <code><a href="cpt_sensitivity.html">cpt_sensitivity()</a></code>
   for sweeping any argument.</p>
@@ -171,6 +188,7 @@ false positives of autocorrelated noise by removing detection altogether
 <code><a href="cpt_attribute.html">cpt_attribute()</a></code>,
 <code><a href="cpt_attribute_event.html">cpt_attribute_event()</a></code>,
 <code><a href="cpt_confint_coverage.html">cpt_confint_coverage()</a></code>,
+<code><a href="cpt_count_bound.html">cpt_count_bound()</a></code>,
 <code><a href="cpt_effect.html">cpt_effect()</a></code>,
 <code><a href="cpt_gof.html">cpt_gof()</a></code>,
 <code><a href="cpt_k_weights.html">cpt_k_weights()</a></code>,

@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -91,7 +91,7 @@ cry wolf</strong>. Those are different quantities, they are scored
 differently, and conflating them is the commonest mistake made with
 online detectors, including by retrospective plots that draw an alarm
 time as though it were a changepoint location.</p>
-<p>So a monitor is a different object from a segmentation. Five
+<p>So a monitor is a different object from a segmentation. Six
 functions:</p>
 <table class="table">
 <thead><tr class="header">
@@ -112,10 +112,14 @@ functions:</p>
 <td>the alarm log: when it fired, and on what statistic</td>
 </tr>
 <tr class="even">
+<td><code><a href="../reference/cpt_confint.html">cpt_confint()</a></code></td>
+<td>when the change behind each alarm began</td>
+</tr>
+<tr class="odd">
 <td><code><a href="../reference/cpt_delay.html">cpt_delay()</a></code></td>
 <td>score it: detection delay and false alarms</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code><a href="../reference/cpt_replay.html">cpt_replay()</a></code></td>
 <td>run a whole series through in one call</td>
 </tr>
@@ -124,10 +128,10 @@ functions:</p>
 <div class="section level2">
 <h2 id="a-monitor-one-batch-at-a-time">1. A monitor, one batch at a time<a class="anchor" aria-label="anchor" href="#a-monitor-one-batch-at-a-time"></a>
 </h2>
-<p>Start from a baseline the detector may assume is in control.
-<code>edetector</code> and <code>ocd</code> estimate their reference
-mean and scale from it; <code>cpm</code> derives its own from a start-up
-period and so does not need one.</p>
+<p>Start from a baseline the detector may assume is in control: its mean
+and scale are what the stream is compared with. <code>cpm</code> derives
+its own from a start-up period and does not need one, and the others can
+do without (<a href="#none">section 7</a>).</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">2026</span><span class="op">)</span></span>
 <span><span class="va">baseline</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">200</span><span class="op">)</span></span>
@@ -137,7 +141,7 @@ period and so does not need one.</p>
 <span><span class="co">#&gt;   Baseline observations: 200</span></span>
 <span><span class="co">#&gt;   Monitored observations: 0</span></span>
 <span><span class="co">#&gt;   Alarms: 0</span></span>
-<span><span class="co">#&gt;   Restart after alarm: TRUE (re-learning 20 observations)</span></span></code></pre></div>
+<span><span class="co">#&gt;   Restart after alarm: TRUE (re-learning 50 observations)</span></span></code></pre></div>
 <p>Nothing has been monitored yet. Now feed it 120 observations from the
 same distribution, the in-control case, where the right answer is
 silence:</p>
@@ -149,55 +153,58 @@ silence:</p>
 <span><span class="co">#&gt;   Baseline observations: 200</span></span>
 <span><span class="co">#&gt;   Monitored observations: 120</span></span>
 <span><span class="co">#&gt;   Alarms: 0</span></span>
-<span><span class="co">#&gt;   Restart after alarm: TRUE (re-learning 20 observations)</span></span></code></pre></div>
-<p>Then a change arrives. The mean shifts by two standard deviations at
-observation 121 of the monitored stream, and the monitor sees it only
-one observation at a time:</p>
+<span><span class="co">#&gt;   Restart after alarm: TRUE (re-learning 50 observations)</span></span></code></pre></div>
+<p>Then a change arrives. The mean shifts by two standard deviations
+after observation 120 of the monitored stream, and the monitor sees it
+only one observation at a time:</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">5202</span><span class="op">)</span></span>
 <span><span class="va">mon</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cpt_update.html">cpt_update</a></span><span class="op">(</span><span class="va">mon</span>, <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">80</span>, mean <span class="op">=</span> <span class="fl">2</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/alarms.html">alarms</a></span><span class="op">(</span><span class="va">mon</span><span class="op">)</span></span>
-<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 1 × 3</span></span></span>
-<span><span class="co">#&gt;    time statistic threshold</span></span>
-<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>   122      969.       500</span></span></code></pre></div>
+<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 1 × 4</span></span></span>
+<span><span class="co">#&gt;    time statistic threshold    cp</span></span>
+<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;int&gt;</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>   122      969.       500   120</span></span></code></pre></div>
 <p>The idiom is <code>mon &lt;- cpt_update(mon, new_obs)</code>: the
 monitor is returned because it is stateful, and each call appends to the
 same alarm log. The <code>time</code> column counts observations fed to
-the monitor, so the baseline is not on the clock.</p>
+the monitor, so the baseline is not on the clock. <code>cp</code> is the
+monitor’s estimate of the last observation before the change.</p>
 </div>
 <div class="section level2">
 <h2 id="scoring-delay-not-location">2. Scoring: delay, not location<a class="anchor" aria-label="anchor" href="#scoring-delay-not-location"></a>
 </h2>
 <p><code><a href="../reference/cpt_delay.html">cpt_delay()</a></code> matches each alarm to the change it
-plausibly detected, and counts the rest as false alarms.</p>
+plausibly detected, and counts the rest as false alarms.
+<code>truth</code> is the last observation before each change, the
+convention of the whole package.</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">d</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cpt_delay.html">cpt_delay</a></span><span class="op">(</span><span class="va">mon</span>, truth <span class="op">=</span> <span class="fl">121</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="va">d</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cpt_delay.html">cpt_delay</a></span><span class="op">(</span><span class="va">mon</span>, truth <span class="op">=</span> <span class="fl">120</span><span class="op">)</span></span>
 <span><span class="va">d</span></span>
 <span><span class="co">#&gt; ggcpt_delay</span></span>
 <span><span class="co">#&gt;   True changes:       1</span></span>
 <span><span class="co">#&gt;   Detected:           1</span></span>
-<span><span class="co">#&gt;   Mean delay:         1</span></span>
-<span><span class="co">#&gt;   Median delay:       1</span></span>
+<span><span class="co">#&gt;   Mean delay:         2</span></span>
+<span><span class="co">#&gt;   Median delay:       2</span></span>
 <span><span class="co">#&gt;   False alarms:       0</span></span>
 <span><span class="co">#&gt;   Average run length: no false alarms</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 1 × 4</span></span></span>
 <span><span class="co">#&gt;   truth alarm delay detected</span></span>
 <span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;int&gt;</span> <span style="color: #949494; font-style: italic;">&lt;int&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;lgl&gt;</span>   </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>   121   122     1 TRUE</span></span></code></pre></div>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>   120   122     2 TRUE</span></span></code></pre></div>
 <p>Read the three numbers that matter. <strong>Delay</strong> is how
 many observations passed between the change and the first alarm after
 it. <strong>False alarms</strong> are the alarms with no change behind
 them. <strong>Average run length</strong> is observations per false
 alarm: the in-control cost of running the monitor, and the quantity the
 thresholds are calibrated against.</p>
-<p>Note what happened to the <em>second</em> alarm. Only the first alarm
-after a change counts as the detection, so the later one is charged as a
-false alarm even though the shift causing it is real. That is the right
-accounting for a monitor whose job is to raise one flag per change, and
-it is also a hint about <code>relearn</code>, which section 6 returns
-to.</p>
+<p>Only the first alarm after a change counts as its detection. A
+monitor that keeps alarming about the same shift is charged with a false
+alarm each time, which is the right accounting for a tool whose job is
+to raise one flag per change. After an alarm the monitor therefore
+re-learns its baseline from the next 50 observations
+(<code>relearn</code>) before it watches again.</p>
 <p><code><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">tidy()</a></code> and <code><a href="https://generics.r-lib.org/reference/glance.html" class="external-link">glance()</a></code> give the same content
 as data:</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
@@ -205,7 +212,7 @@ as data:</p>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 1 × 7</span></span></span>
 <span><span class="co">#&gt;   n_changes n_detected mean_delay median_delay n_false_alarms   arl n_obs</span></span>
 <span><span class="co">#&gt;       <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>      <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>      <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>        <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>          <span style="color: #949494; font-style: italic;">&lt;int&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;int&gt;</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>         1          1          1            1              0   <span style="color: #BB0000;">Inf</span>   200</span></span></code></pre></div>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>         1          1          2            2              0   <span style="color: #BB0000;">Inf</span>   200</span></span></code></pre></div>
 <p><code><a href="../reference/cpt_metrics.html">cpt_metrics()</a></code> is the wrong tool here. It asks whether
 the <em>location</em> was recovered, which a sequential procedure never
 claims: an alarm is deliberately late, so scoring it as a location
@@ -230,11 +237,11 @@ changepoints.</p>
 <span><span class="va">stream</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">200</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">200</span>, mean <span class="op">=</span> <span class="fl">2</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">rep_e</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cpt_replay.html">cpt_replay</a></span><span class="op">(</span><span class="va">stream</span>, method <span class="op">=</span> <span class="st">"edetector"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/alarms.html">alarms</a></span><span class="op">(</span><span class="va">rep_e</span><span class="op">)</span></span>
-<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 2 × 3</span></span></span>
-<span><span class="co">#&gt;    time statistic threshold</span></span>
-<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>   101     <span style="text-decoration: underline;">2</span>101.       100</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span>   145      436.       100</span></span></code></pre></div>
+<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 2 × 4</span></span></span>
+<span><span class="co">#&gt;    time statistic threshold    cp</span></span>
+<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;int&gt;</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>   101     <span style="text-decoration: underline;">2</span>101.       100   100</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span>   205      102.       100   190</span></span></code></pre></div>
 <p>The baseline offset is applied automatically, so <code>truth</code>
 is on the original clock of <code>stream</code>:</p>
 <div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
@@ -243,9 +250,13 @@ is on the original clock of <code>stream</code>:</p>
 <span><span class="co">#&gt;   n_changes n_detected mean_delay median_delay n_false_alarms   arl n_obs</span></span>
 <span><span class="co">#&gt;       <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>      <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>      <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>        <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>          <span style="color: #949494; font-style: italic;">&lt;int&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;int&gt;</span></span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>         1          1          1            1              1   300   400</span></span></code></pre></div>
+<p>The first alarm found the change at once. The second is a false
+alarm: at the default <code>alpha = 0.01</code> the guarantee is one per
+100 observations or fewer, and this stream had 300. The next section is
+about choosing that rate.</p>
 </div>
 <div class="section level2">
-<h2 id="the-five-methods">4. The five methods<a class="anchor" aria-label="anchor" href="#the-five-methods"></a>
+<h2 id="the-six-methods">4. The six methods<a class="anchor" aria-label="anchor" href="#the-six-methods"></a>
 </h2>
 <div class="section level3">
 <h3 id="edetector-the-default-governed-by-alpha">
@@ -260,9 +271,9 @@ keeps
 a mean-zero martingale, so optional stopping gives
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>E</mi><mi>∞</mi></msub><mo stretchy="false" form="prefix">[</mo><mi>τ</mi><mo stretchy="false" form="postfix">]</mo><mo>≥</mo><mn>1</mn><mi>/</mi><mi>α</mi></mrow><annotation encoding="application/x-tex">E_\infty[\tau] \ge 1/\alpha</annotation></semantics></math>,
 a finite-sample lower bound on the in-control average run length, with
-no calibration run. It is the one detector in this package implemented
-here rather than wrapped, because no R package implements e-detectors;
-<code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> labels it as such.</p>
+no calibration run. No R package implements e-detectors, so it is
+implemented here, like the three charts below; <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code>
+labels them as such.</p>
 <p><code>deltas</code> is the set of shift sizes mixed over, in baseline
 standard deviations, each taken in both directions. The mixture is a
 uniform average, so adding a shift costs power at the ones already there
@@ -285,8 +296,8 @@ is expensive. Eight replicates, median delay:</p>
 <span>  only_3 <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu">delay_at</span><span class="op">(</span><span class="fl">3</span>, <span class="fl">0.75</span><span class="op">)</span>, <span class="fu">delay_at</span><span class="op">(</span><span class="fl">3</span>, <span class="fl">3</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
 <span><span class="co">#&gt;   shift mixture_0.5_1_2 only_0.5 only_3</span></span>
-<span><span class="co">#&gt; 1  0.75            14.5     11.0     37</span></span>
-<span><span class="co">#&gt; 2  3.00             2.0      4.5      2</span></span></code></pre></div>
+<span><span class="co">#&gt; 1  0.75               9       12     37</span></span>
+<span><span class="co">#&gt; 2  3.00               3        4      2</span></span></code></pre></div>
 <p>A detector that mixes only over a 3-sigma shift takes several times
 as long to notice a 0.75-sigma one, while the mixture is close to the
 best single choice at both sizes. That is the argument for mixing: it
@@ -306,22 +317,18 @@ threshold calibrated to a target in-control average run length.</p>
 <span><span class="va">mon_cpm</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cpt_update.html">cpt_update</a></span><span class="op">(</span><span class="va">mon_cpm</span>, <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">120</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">mon_cpm</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cpt_update.html">cpt_update</a></span><span class="op">(</span><span class="va">mon_cpm</span>, <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">80</span>, mean <span class="op">=</span> <span class="fl">2</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/alarms.html">alarms</a></span><span class="op">(</span><span class="va">mon_cpm</span><span class="op">)</span></span>
-<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 1 × 3</span></span></span>
-<span><span class="co">#&gt;    time statistic threshold</span></span>
-<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>   125         0        <span style="color: #BB0000;">NA</span></span></span>
-<span><span class="fu"><a href="https://generics.r-lib.org/reference/glance.html" class="external-link">glance</a></span><span class="op">(</span><span class="fu"><a href="../reference/cpt_delay.html">cpt_delay</a></span><span class="op">(</span><span class="va">mon_cpm</span>, truth <span class="op">=</span> <span class="fl">121</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 1 × 4</span></span></span>
+<span><span class="co">#&gt;    time statistic threshold    cp</span></span>
+<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;int&gt;</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>   125      3.46      3.20   120</span></span>
+<span><span class="fu"><a href="https://generics.r-lib.org/reference/glance.html" class="external-link">glance</a></span><span class="op">(</span><span class="fu"><a href="../reference/cpt_delay.html">cpt_delay</a></span><span class="op">(</span><span class="va">mon_cpm</span>, truth <span class="op">=</span> <span class="fl">120</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 1 × 7</span></span></span>
 <span><span class="co">#&gt;   n_changes n_detected mean_delay median_delay n_false_alarms   arl n_obs</span></span>
 <span><span class="co">#&gt;       <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>      <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>      <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>        <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>          <span style="color: #949494; font-style: italic;">&lt;int&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;int&gt;</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>         1          1          4            4              0   <span style="color: #BB0000;">Inf</span>   200</span></span></code></pre></div>
-<p><code>cpm</code> does the threshold comparison inside the engine, so
-<code>threshold</code> is <code>NA</code> in its alarm log rather than
-an invented number, and the <code>statistic</code> column is not
-informative for it either. The alarm <em>time</em> is the whole signal
-from <code>cpm</code>; the statistic trace is what
-<code>edetector</code> and <code>ocd</code> provide and <code>cpm</code>
-does not.</p>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>         1          1          5            5              0   <span style="color: #BB0000;">Inf</span>   200</span></span></code></pre></div>
+<p>Its threshold moves with the number of observations since the last
+restart, so the <code>threshold</code> in the alarm log is the one in
+force at that moment.</p>
 </div>
 <div class="section level3">
 <h3 id="alpha-and-arl0-are-alternative-parameterisations-not-two-knobs">
@@ -333,9 +340,9 @@ calibrated in different currencies, and each ignores the other’s.
 <strong><code>edetector</code> honours <code>alpha</code></strong> (its
 threshold is
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mi>/</mi><mi>α</mi></mrow><annotation encoding="application/x-tex">1/\alpha</annotation></semantics></math>);
-<strong><code>cpm</code> honours <code>arl0</code></strong>. Setting
-<code>arl0</code> on an e-detector, or <code>alpha</code> on
-<code>cpm</code>, changes nothing.</p>
+<strong><code>cpm</code> and the charts honour
+<code>arl0</code></strong>. Setting <code>arl0</code> on an e-detector,
+or <code>alpha</code> on <code>cpm</code>, changes nothing.</p>
 <div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">5205</span><span class="op">)</span></span>
 <span><span class="va">ic</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">400</span><span class="op">)</span></span>
@@ -343,11 +350,11 @@ threshold is
 <span>       <span class="kw">function</span><span class="op">(</span><span class="va">a</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="fu"><a href="../reference/alarms.html">alarms</a></span><span class="op">(</span><span class="fu"><a href="../reference/cpt_replay.html">cpt_replay</a></span><span class="op">(</span><span class="va">ic</span>, method <span class="op">=</span> <span class="st">"edetector"</span>,</span>
 <span>                                          alpha <span class="op">=</span> <span class="va">a</span><span class="op">)</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>       <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">numeric</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] 3 1 0</span></span>
+<span><span class="co">#&gt; [1] 3 2 0</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="fu"><a href="../reference/alarms.html">alarms</a></span><span class="op">(</span><span class="fu"><a href="../reference/cpt_replay.html">cpt_replay</a></span><span class="op">(</span><span class="va">ic</span>, method <span class="op">=</span> <span class="st">"edetector"</span>, arl0 <span class="op">=</span> <span class="fl">5000</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Warning: `arl0` does not affect `method = "edetector"`, which is tuned by</span></span>
 <span><span class="co">#&gt; `alpha`, `deltas`. See ?cpt_monitor.</span></span>
-<span><span class="co">#&gt; [1] 1</span></span></code></pre></div>
+<span><span class="co">#&gt; [1] 2</span></span></code></pre></div>
 <p>Three alphas, three false-alarm counts; then <code>arl0 = 5000</code>
 on the same stream, which reproduces the default-<code>alpha</code>
 result exactly because the argument is not read, and
@@ -378,19 +385,79 @@ length <code>arl0</code>:</p>
 <span><span class="co">#&gt;   Baseline observations: 300</span></span>
 <span><span class="co">#&gt;   Monitored observations: 250</span></span>
 <span><span class="co">#&gt;   Alarms: 2</span></span>
-<span><span class="co">#&gt;   Restart after alarm: TRUE (re-learning 20 observations)</span></span>
+<span><span class="co">#&gt;   Restart after alarm: TRUE (re-learning 50 observations)</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 2 × 3</span></span></span>
-<span><span class="co">#&gt;    time statistic threshold</span></span>
-<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>    94      5.07      5.07</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span>   182      6.36      5.07</span></span></code></pre></div>
+<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 2 × 4</span></span></span>
+<span><span class="co">#&gt;    time statistic threshold    cp</span></span>
+<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;int&gt;</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>    94      5.07      5.07    82</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span>   155      5.86      5.07   151</span></span></code></pre></div>
 <div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/autoplot.html" class="external-link">autoplot</a></span><span class="op">(</span><span class="va">chart</span>, plot_type <span class="op">=</span> <span class="st">"control_chart"</span><span class="op">)</span></span></code></pre></div>
 <p><img src="monitoring_files/figure-html/cusum-chart-1.png" class="r-plt" alt="CUSUM control chart with its upper and lower sums against the decision interval" width="576"></p>
 <p><code>k</code> tunes the CUSUM to a shift of <code>2 * k</code>
 standard deviations, <code>lambda</code> the EWMA’s memory, and
 <code>limit</code> sets the limit directly.</p>
+</div>
+<div class="section level3">
+<h3 id="focus-when-you-do-not-know-the-size-of-the-change">
+<code>focus</code>: when you do not know the size of the change<a class="anchor" aria-label="anchor" href="#focus-when-you-do-not-know-the-size-of-the-change"></a>
+</h3>
+<p>A CUSUM with <code>k = 0.5</code> is quickest for a shift of one
+standard deviation and slow for a shift of a quarter. <code>focus</code>
+<span class="citation">(Romano et al. 2023)</span> keeps the likelihood
+ratio for <em>every</em> size and every starting point, exactly, so
+there is no <code>k</code> to choose:</p>
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">12</span><span class="op">)</span></span>
+<span><span class="va">drift</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cpt_monitor.html">cpt_monitor</a></span><span class="op">(</span><span class="st">"focus"</span>, baseline <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">1000</span><span class="op">)</span>, arl0 <span class="op">=</span> <span class="fl">1000</span><span class="op">)</span></span>
+<span><span class="va">drift</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cpt_update.html">cpt_update</a></span><span class="op">(</span><span class="va">drift</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">200</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">300</span>, <span class="fl">0.5</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/alarms.html">alarms</a></span><span class="op">(</span><span class="va">drift</span><span class="op">)</span></span>
+<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 1 × 4</span></span></span>
+<span><span class="co">#&gt;    time statistic threshold    cp</span></span>
+<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;int&gt;</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>   274      16.6      13.8   244</span></span></code></pre></div>
+<p>It pays little for that. With every chart set to raise a false alarm
+within 1,000 observations in 10% of streams, the median delay over 400
+streams was</p>
+<table class="table">
+<thead><tr class="header">
+<th>Shift</th>
+<th><code>focus</code></th>
+<th>
+<code>cusum</code>, <code>k = 0.5</code>
+</th>
+<th>
+<code>cusum</code>, <code>k = 0.25</code>
+</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td>0.25 sd</td>
+<td>192</td>
+<td>443</td>
+<td>165</td>
+</tr>
+<tr class="even">
+<td>0.5 sd</td>
+<td>53</td>
+<td>54</td>
+<td>44</td>
+</tr>
+<tr class="odd">
+<td>1 sd</td>
+<td>16</td>
+<td>14</td>
+<td>17</td>
+</tr>
+<tr class="even">
+<td>2 sd</td>
+<td>5</td>
+<td>5</td>
+<td>8</td>
+</tr>
+</tbody>
+</table>
 </div>
 <div class="section level3">
 <h3 id="ocd-multivariate-only">
@@ -400,14 +467,14 @@ standard deviations, <code>lambda</code> the EWMA’s memory, and
 whole vector, and <strong>requires at least two coordinates</strong>. On
 a single series it does not fall back to a univariate statistic; it
 stops, and says which methods do read one series:</p>
-<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">5206</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/cpt_monitor.html">cpt_monitor</a></span><span class="op">(</span><span class="st">"ocd"</span>, baseline <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">100</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; <span style="color: #BBBB00; font-weight: bold;">Error</span><span style="font-weight: bold;">:</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BBBB00;">!</span> Method `ocd` is high-dimensional and needs at least two coordinates, but `baseline` has 1. Use method = "edetector" or "cpm" for one series.</span></span></code></pre></div>
+<span><span class="co">#&gt; <span style="color: #BBBB00;">!</span> Method `ocd` is high-dimensional and needs at least two coordinates, but `baseline` has 1. Use method = "edetector", "cpm", "cusum", "ewma" or "focus" for one series.</span></span></code></pre></div>
 <p>Given a matrix with rows as time points it monitors all coordinates
 jointly, and the alarms are shared across them:</p>
-<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">11</span><span class="op">)</span></span>
 <span><span class="va">base_mv</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">200</span> <span class="op">*</span> <span class="fl">3</span><span class="op">)</span>, ncol <span class="op">=</span> <span class="fl">3</span><span class="op">)</span></span>
 <span><span class="va">mon_ocd</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cpt_monitor.html">cpt_monitor</a></span><span class="op">(</span><span class="st">"ocd"</span>, baseline <span class="op">=</span> <span class="va">base_mv</span>, patience <span class="op">=</span> <span class="fl">200</span>,</span>
@@ -415,11 +482,11 @@ jointly, and the alarms are shared across them:</p>
 <span><span class="va">stream_mv</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">60</span> <span class="op">*</span> <span class="fl">3</span><span class="op">)</span>, ncol <span class="op">=</span> <span class="fl">3</span><span class="op">)</span>,</span>
 <span>                   <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">60</span> <span class="op">*</span> <span class="fl">3</span>, mean <span class="op">=</span> <span class="fl">1.2</span><span class="op">)</span>, ncol <span class="op">=</span> <span class="fl">3</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">mon_ocd</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cpt_update.html">cpt_update</a></span><span class="op">(</span><span class="va">mon_ocd</span>, <span class="va">stream_mv</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://generics.r-lib.org/reference/glance.html" class="external-link">glance</a></span><span class="op">(</span><span class="fu"><a href="../reference/cpt_delay.html">cpt_delay</a></span><span class="op">(</span><span class="va">mon_ocd</span>, truth <span class="op">=</span> <span class="fl">61</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://generics.r-lib.org/reference/glance.html" class="external-link">glance</a></span><span class="op">(</span><span class="fu"><a href="../reference/cpt_delay.html">cpt_delay</a></span><span class="op">(</span><span class="va">mon_ocd</span>, truth <span class="op">=</span> <span class="fl">60</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 1 × 7</span></span></span>
 <span><span class="co">#&gt;   n_changes n_detected mean_delay median_delay n_false_alarms   arl n_obs</span></span>
 <span><span class="co">#&gt;       <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>      <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>      <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>        <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>          <span style="color: #949494; font-style: italic;">&lt;int&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;int&gt;</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>         1          1          5            5              0   <span style="color: #BB0000;">Inf</span>   120</span></span></code></pre></div>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>         1          1          7            7              0   <span style="color: #BB0000;">Inf</span>   120</span></span></code></pre></div>
 <p>Two practical notes. The statistic reported is <code>ocd</code>’s
 <em>normalised</em> statistic, already divided by its own threshold, so
 the comparison point is 1; printing the raw thresholds alongside it
@@ -437,7 +504,7 @@ thresholds.</p>
 <p>The whole point of an online detector is that a bigger change is
 noticed sooner. This is small enough to measure directly (ten replicates
 per cell, median over replicates):</p>
-<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">2026</span><span class="op">)</span></span>
 <span><span class="va">median_delay</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">shift</span>, <span class="va">method</span>, <span class="va">reps</span> <span class="op">=</span> <span class="fl">10</span>, <span class="va">n</span> <span class="op">=</span> <span class="fl">200</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">d</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq_len</a></span><span class="op">(</span><span class="va">reps</span><span class="op">)</span>, <span class="kw">function</span><span class="op">(</span><span class="va">i</span><span class="op">)</span> <span class="op">{</span></span>
@@ -452,45 +519,81 @@ per cell, median over replicates):</p>
 <span><span class="va">grid</span><span class="op">$</span><span class="va">median_delay</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/mapply.html" class="external-link">mapply</a></span><span class="op">(</span><span class="va">median_delay</span>, <span class="va">grid</span><span class="op">$</span><span class="va">shift</span>, <span class="va">grid</span><span class="op">$</span><span class="va">method</span><span class="op">)</span></span>
 <span><span class="va">grid</span></span>
 <span><span class="co">#&gt;   shift    method median_delay</span></span>
-<span><span class="co">#&gt; 1     1 edetector          7.0</span></span>
+<span><span class="co">#&gt; 1     1 edetector          7.5</span></span>
 <span><span class="co">#&gt; 2     2 edetector          4.0</span></span>
-<span><span class="co">#&gt; 3     3 edetector          1.5</span></span>
+<span><span class="co">#&gt; 3     3 edetector          1.0</span></span>
 <span><span class="co">#&gt; 4     1       cpm          9.0</span></span>
-<span><span class="co">#&gt; 5     2       cpm          4.5</span></span>
+<span><span class="co">#&gt; 5     2       cpm          5.0</span></span>
 <span><span class="co">#&gt; 6     3       cpm          4.0</span></span></code></pre></div>
 <p>Ten replicates is a noisy estimate of a median, and the table above
-will wobble with the seed. A larger run of the same design (150
-replicates per cell, repeated under two seeds) gives median detection
-delays of <strong>7, 3 and 2</strong> observations for
-<code>edetector</code> at shifts of 1, 2 and 3 standard deviations, and
-<strong>10, 5 and 4</strong> for <code>cpm</code>. Two things are worth
-taking from that. Delay falls steeply in the shift size, so a monitor
-tuned on a large change will feel unusably slow on a small one. And the
-gap between the two detectors is real but modest where the change is
-small: two or three observations at 1 sigma, against inter-quartile
-ranges of [5, 12] and [7, 15] that overlap almost entirely, while
-<code>edetector</code> is clearly and consistently quicker once the
-change is obvious.</p>
+will wobble with the seed. A larger run of the same design (300
+replicates per cell) gives median detection delays at shifts of 1, 2 and
+3 standard deviations of</p>
+<table class="table">
+<thead><tr class="header">
+<th>Method</th>
+<th>1 sd</th>
+<th>2 sd</th>
+<th>3 sd</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td><code>edetector</code></td>
+<td>9</td>
+<td>3</td>
+<td>2</td>
+</tr>
+<tr class="even">
+<td><code>cpm</code></td>
+<td>11</td>
+<td>5</td>
+<td>4</td>
+</tr>
+<tr class="odd">
+<td><code>cusum</code></td>
+<td>10</td>
+<td>4</td>
+<td>2</td>
+</tr>
+<tr class="even">
+<td><code>ewma</code></td>
+<td>11</td>
+<td>4</td>
+<td>2</td>
+</tr>
+<tr class="odd">
+<td><code>focus</code></td>
+<td>12</td>
+<td>3</td>
+<td>2</td>
+</tr>
+</tbody>
+</table>
+<p>Delay falls steeply in the size of the shift. The differences between
+the methods are small beside the spread from one stream to the next: at
+one standard deviation the middle half of the delays runs from 6 to 18
+observations for <code>edetector</code> and from 8 to 16 for
+<code>cpm</code>. Choose by what you know about the change and by which
+error rate you want to set, not by speed.</p>
 </div>
 <div class="section level2">
 <h2 id="assumptions-the-thresholds-are-for-independent-observations">6. Assumptions: the thresholds are for independent observations<a class="anchor" aria-label="anchor" href="#assumptions-the-thresholds-are-for-independent-observations"></a>
 </h2>
 <p>Both calibrations (the e-detector’s
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mi>/</mi><mi>α</mi></mrow><annotation encoding="application/x-tex">1/\alpha</annotation></semantics></math>
-bound and <code>cpm</code>’s <code>arl0</code>) assume the in-control
-observations are independent. Under the null on iid noise they hold up.
-Measured over 20 in-control streams of 2000 observations at the
-defaults, <code>cpm</code> raises <strong>3.0</strong> false alarms on
-average against the 4 that <code>arl0 = 500</code> implies by
-construction, and <code>edetector</code> <strong>11.5</strong>. The
-spread matters as much as the mean, and is the reason to distrust a
-single stream: cpm’s counts ranged from 0 to 7 across the 20 (sd 2.0)
-and the e-detector’s from 1 to 19 (sd 5.2), so agreement to within one
-alarm is not something one run can establish.</p>
-<p>Serial dependence breaks both, and not gently. Autocorrelated noise
-wanders; a detector that reads a wander as a level shift alarms on
+bound and the <code>arl0</code> of the others) assume the in-control
+observations are independent. On independent noise they hold up. Over
+200 in-control streams of 2,000 observations at the defaults,
+<code>cpm</code> raised <strong>3.6</strong> false alarms on average and
+<code>cusum</code> <strong>4.2</strong>, where <code>arl0 = 500</code>
+implies about four, and <code>edetector</code> <strong>9.9</strong>,
+half of what its bound allows. One stream says little:
+<code>cpm</code>’s counts ranged from 0 to 9 and the e-detector’s from 2
+to 19.</p>
+<p>Serial dependence breaks them all, and not gently. Autocorrelated
+noise wanders; a detector that reads a wander as a level shift alarms on
 it.</p>
-<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">3</span><span class="op">)</span></span>
 <span><span class="va">false_alarms</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">method</span>, <span class="va">gen</span>, <span class="va">reps</span> <span class="op">=</span> <span class="fl">5</span>, <span class="va">n</span> <span class="op">=</span> <span class="fl">400</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq_len</a></span><span class="op">(</span><span class="va">reps</span><span class="op">)</span>,</span>
@@ -507,16 +610,17 @@ it.</p>
 <span>  row.names <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span>
 <span><span class="co">#&gt;      method iid ar1_rho_0.7</span></span>
-<span><span class="co">#&gt; 1 edetector 1.8         7.4</span></span>
-<span><span class="co">#&gt; 2       cpm 0.4         5.6</span></span></code></pre></div>
-<p>Both inflate badly at
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>ρ</mi><mo>=</mo><mn>0.7</mn></mrow><annotation encoding="application/x-tex">\rho = 0.7</annotation></semantics></math>,
-<code>cpm</code> by roughly <strong>tenfold</strong> in a larger run of
-the same comparison. Neither is broken (they are answering the question
-they were calibrated for), but a nominal <code>arl0 = 500</code> on
-autocorrelated data is not a 500-observation run length, and reporting
-it as one overstates the evidence behind every alarm. The options, in
-order of how much they ask of you:</p>
+<span><span class="co">#&gt; 1 edetector 1.4         4.2</span></span>
+<span><span class="co">#&gt; 2       cpm 0.4         8.2</span></span></code></pre></div>
+<p>All of them inflate at
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>ρ</mi><mo>=</mo><mn>0.7</mn></mrow><annotation encoding="application/x-tex">\rho = 0.7</annotation></semantics></math>.
+In the 2,000-observation streams above <code>cpm</code> went from 3.6
+false alarms to 50, the CUSUM from 4.2 to 24 and the e-detector from 9.9
+to 26. None is broken (they answer the question they were calibrated
+for), but a nominal <code>arl0 = 500</code> on autocorrelated data is
+not a 500-observation run length, and reporting it as one overstates the
+evidence behind every alarm. The options, in order of how much they ask
+of you:</p>
 <ol style="list-style-type: decimal">
 <li>
 <strong>Pre-whiten.</strong> Fit an AR model to the baseline and
@@ -533,26 +637,71 @@ streams with the dependence you actually have, and set
 run length you want. This is the honest route when the noise model is
 not AR.</li>
 </ol>
-<p>Two further assumptions, worth stating because they are easy to miss.
-The baseline must be <strong>clean</strong>: <code>edetector</code> and
-<code>ocd</code> take their reference mean and scale from it, so a
-change inside the baseline is inherited as the in-control state and the
-real change afterwards may be invisible. And <code>relearn</code> (20
-observations by default) is not cosmetic. A real change is
-<em>persistent</em>, so a monitor that restarts against the stale
-pre-change baseline alarms again on the very next observation and keeps
-alarming for the rest of the stream, reporting one change as hundreds,
-all but the first of which <code><a href="../reference/cpt_delay.html">cpt_delay()</a></code> counts as false
-alarms. Set <code>relearn = 0</code> only when you want to see every
-threshold crossing.</p>
-<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="fu"><a href="../reference/alarms.html">alarms</a></span><span class="op">(</span><span class="fu"><a href="../reference/cpt_replay.html">cpt_replay</a></span><span class="op">(</span><span class="va">stream</span>, method <span class="op">=</span> <span class="st">"edetector"</span>, relearn <span class="op">=</span> <span class="fl">20</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<p>Two further assumptions are easy to miss. The baseline must be
+<strong>clean</strong>: a change inside it is inherited as the
+in-control state, and the real change afterwards may be invisible. And
+<code>relearn</code> (50 observations by default) is not cosmetic. A
+real change is <em>persistent</em>, so a monitor that restarts against
+the stale pre-change baseline alarms again at once and keeps alarming
+for the rest of the stream, reporting one change as many, all but the
+first of which <code><a href="../reference/cpt_delay.html">cpt_delay()</a></code> counts as false alarms. Set
+<code>relearn = 0</code> only when you want to see every threshold
+crossing.</p>
+<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="fu"><a href="../reference/alarms.html">alarms</a></span><span class="op">(</span><span class="fu"><a href="../reference/cpt_replay.html">cpt_replay</a></span><span class="op">(</span><span class="va">stream</span>, method <span class="op">=</span> <span class="st">"edetector"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] 2</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="fu"><a href="../reference/alarms.html">alarms</a></span><span class="op">(</span><span class="fu"><a href="../reference/cpt_replay.html">cpt_replay</a></span><span class="op">(</span><span class="va">stream</span>, method <span class="op">=</span> <span class="st">"edetector"</span>, relearn <span class="op">=</span> <span class="fl">0</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] 73</span></span></code></pre></div>
 </div>
 <div class="section level2">
-<h2 id="what-to-report">7. What to report<a class="anchor" aria-label="anchor" href="#what-to-report"></a>
+<h2 id="none">7. A short baseline, or none<a class="anchor" aria-label="anchor" href="#none"></a>
+</h2>
+<p>A monitor treats the mean and scale of its baseline as the truth.
+Estimated from few observations they are not, and the stream then looks
+wrong from the start. A CUSUM set to one false alarm per 500
+observations raised one within the first 50 in 29% of in-control streams
+when its baseline had 20 observations, and in 14% when it had 100. The
+average run length does not show this, because other baselines make the
+chart slower than it should be; <span class="citation">Ramdas
+(2026)</span> proposes 10% as the most such a chart may do.</p>
+<p><code>self_start = TRUE</code> removes the problem. Each observation
+is compared with the ones before it, by a transformation that makes
+in-control normal data exactly standard normal however few came before
+<span class="citation">(Hawkins 1987)</span>. In the same experiment 6%
+of streams alarmed. No baseline is needed, and the units do not
+matter:</p>
+<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">5207</span><span class="op">)</span></span>
+<span><span class="va">temperature</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">150</span>, <span class="fl">20</span>, <span class="fl">4</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">50</span>, <span class="fl">26</span>, <span class="fl">4</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">live</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cpt_monitor.html">cpt_monitor</a></span><span class="op">(</span><span class="st">"cusum"</span>, self_start <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
+<span><span class="va">live</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cpt_update.html">cpt_update</a></span><span class="op">(</span><span class="va">live</span>, <span class="va">temperature</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/alarms.html">alarms</a></span><span class="op">(</span><span class="va">live</span><span class="op">)</span></span>
+<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 1 × 4</span></span></span>
+<span><span class="co">#&gt;    time statistic threshold    cp</span></span>
+<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;int&gt;</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>   155      5.45      5.07   150</span></span></code></pre></div>
+<p>The price is paid by changes that come early, before there is much to
+compare with: half a standard deviation is then found later than with a
+long clean baseline, and larger shifts as fast.</p>
+</div>
+<div class="section level2">
+<h2 id="when-did-the-change-begin">8. When did the change begin?<a class="anchor" aria-label="anchor" href="#when-did-the-change-begin"></a>
+</h2>
+<p>An alarm comes after the change, by an unknown delay.
+<code><a href="../reference/cpt_confint.html">cpt_confint()</a></code> on a monitor gives a confidence set for the
+last observation before the change behind each alarm, valid although the
+alarm itself decided when to stop looking <span class="citation">(Saha
+and Ramdas 2026)</span>:</p>
+<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/cpt_confint.html">cpt_confint</a></span><span class="op">(</span><span class="va">live</span><span class="op">)</span></span>
+<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 1 × 8</span></span></span>
+<span><span class="co">#&gt;   alarm    cp ci_lower ci_upper level source     set_size n_after</span></span>
+<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;int&gt;</span> <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;int&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>         <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;int&gt;</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>   155   150      145      154  0.95 sequential       10      45</span></span></code></pre></div>
+<p>The change was after observation 150.</p>
+</div>
+<div class="section level2">
+<h2 id="what-to-report">9. What to report<a class="anchor" aria-label="anchor" href="#what-to-report"></a>
 </h2>
 <p>For an online analysis, the summary that belongs in a paper is
 <code>glance(cpt_delay(...))</code>: how many changes there were, how
@@ -562,7 +711,7 @@ accounting is not an evaluation, and a covering or F1 score computed
 against alarm times is a category error. Delay against false alarms has
 been the currency of sequential monitoring since <span class="citation">Page (1954)</span>; the tooling here just makes the
 accounting automatic.</p>
-<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://generics.r-lib.org/reference/glance.html" class="external-link">glance</a></span><span class="op">(</span><span class="fu"><a href="../reference/cpt_delay.html">cpt_delay</a></span><span class="op">(</span><span class="va">rep_e</span>, truth <span class="op">=</span> <span class="fl">200</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 1 × 7</span></span></span>
 <span><span class="co">#&gt;   n_changes n_detected mean_delay median_delay n_false_alarms   arl n_obs</span></span>
@@ -577,22 +726,42 @@ accounting automatic.</p>
 Chen, Yudong, Tengyao Wang, and Richard J Samworth. 2022.
 <span>“High-Dimensional, Multiscale Online Changepoint
 Detection.”</span> <em>Journal of the Royal Statistical Society: Series
-B</em> 84 (1): 234–66.
+B</em> 84 (1): 234–66. <a href="https://doi.org/10.1111/rssb.12447" class="external-link">https://doi.org/10.1111/rssb.12447</a>.
+</div>
+<div id="ref-hawkins1987selfstarting" class="csl-entry">
+Hawkins, Douglas M. 1987. <span>“Self-Starting Cusum Charts for Location
+and Scale.”</span> <em>The Statistician</em> 36 (4): 299–316. <a href="https://doi.org/10.2307/2348827" class="external-link">https://doi.org/10.2307/2348827</a>.
 </div>
 <div id="ref-page1954continuous" class="csl-entry">
 Page, Ewan S. 1954. <span>“Continuous Inspection Schemes.”</span>
-<em>Biometrika</em> 41 (1/2): 100–115.
+<em>Biometrika</em> 41 (1/2): 100–115. <a href="https://doi.org/10.1093/biomet/41.1-2.100" class="external-link">https://doi.org/10.1093/biomet/41.1-2.100</a>.
+</div>
+<div id="ref-ramdas2026arl" class="csl-entry">
+Ramdas, Aaditya. 2026. <span>“Why <span>ARL</span> Control (Alone) Can
+Be Meaningless in Sequential Change Detection, and a Fix.”</span>
+<em>arXiv Preprint arXiv:2612.19498</em>, ahead of print. <a href="https://doi.org/10.48550/arXiv.2612.19498" class="external-link">https://doi.org/10.48550/arXiv.2612.19498</a>.
+</div>
+<div id="ref-romano2023focus" class="csl-entry">
+Romano, Gaetano, Idris A Eckley, Paul Fearnhead, and Guillem Rigaill.
+2023. <span>“Fast Online Changepoint Detection via Functional Pruning
+<span>CUSUM</span> Statistics.”</span> <em>Journal of Machine Learning
+Research</em> 24 (81): 1–36.
 </div>
 <div id="ref-ross2015cpm" class="csl-entry">
 Ross, Gordon J. 2015. <span>“Parametric and Nonparametric Sequential
 Change Detection in r: The Cpm Package.”</span> <em>Journal of
-Statistical Software</em> 66 (3): 1–20.
+Statistical Software</em> 66 (3): 1–20. <a href="https://doi.org/10.18637/jss.v066.i03" class="external-link">https://doi.org/10.18637/jss.v066.i03</a>.
+</div>
+<div id="ref-saha2026start" class="csl-entry">
+Saha, Aytijhya, and Aaditya Ramdas. 2026. <span>“Distribution-Free
+Changepoint Localization After Sequential Change Detection.”</span>
+<em>arXiv Preprint arXiv:2606.01256</em>, ahead of print. <a href="https://doi.org/10.48550/arXiv.2606.01256" class="external-link">https://doi.org/10.48550/arXiv.2606.01256</a>.
 </div>
 <div id="ref-shin2023edetectors" class="csl-entry">
 Shin, Jaehyeok, Aaditya Ramdas, and Alessandro Rinaldo. 2023.
 <span>“E-Detectors: A Nonparametric Framework for Sequential Change
 Detection.”</span> <em>The New England Journal of Statistics in Data
-Science</em> 1 (2): 229–60. <a href="https://doi.org/10.51387/23-NEJSDS49" class="external-link">https://doi.org/10.51387/23-NEJSDS49</a>.
+Science</em> 1 (2): 229–60. <a href="https://doi.org/10.51387/23-NEJSDS51" class="external-link">https://doi.org/10.51387/23-NEJSDS51</a>.
 </div>
 </div>
 </div>

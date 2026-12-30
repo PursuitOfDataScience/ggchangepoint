@@ -19,7 +19,7 @@ pooling, each series is searched again for changes of its own."><meta property="
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -91,7 +91,8 @@ pooling, each series is searched again for changes of its own.</p>
 <span>  group <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  seed <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  keep_fit <span class="op">=</span> <span class="cn">FALSE</span>,</span>
-<span>  <span class="va">...</span></span>
+<span>  <span class="va">...</span>,</span>
+<span>  n_shift <span class="op">=</span> <span class="fl">999</span></span>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S3 method for class 'ggcpt_panel'</span></span>
@@ -144,8 +145,9 @@ changepoints come from the pooled search whatever this is.</p></dd>
 <dd><p>every series on its own, as
     <code><a href="cpt_batch.html">cpt_batch()</a></code> does; changepoints of different series
     within <code>tolerance</code> of each other are then reported together
-    as aligned events. Nothing is pooled and nothing is tested, and
-    series may differ in length.</p></dd>
+    as aligned events, each with the probability that chance alone
+    lines up as many (see the section on aligned events). Nothing is
+    pooled, and series may differ in length.</p></dd>
 
 
 </dl></dd>
@@ -186,10 +188,9 @@ to 2. When given, it is also passed to every series' own
 still be one event. Under pooling <code>"partial"</code> and <code>"common"</code>,
 a series whose support test cannot be located by the other series is
 located within this distance of the common changepoint (see the
-section on support); under <code>"none"</code>, changepoints of different
-series this close are one aligned event (a chain of them, each within
-<code>tolerance</code> of the next, is one event). Defaults to 5, the margin
-<code><a href="cpt_metrics.html">cpt_metrics()</a></code> and <code><a href="cpt_consensus.html">cpt_consensus()</a></code> use.</p></dd>
+section on support); under <code>"none"</code>, it is the widest an aligned
+event can be. Defaults to 5, the margin <code><a href="cpt_metrics.html">cpt_metrics()</a></code> and
+<code><a href="cpt_consensus.html">cpt_consensus()</a></code> use.</p></dd>
 
 
 <dt id="arg-y-index-group">y, index, group<a class="anchor" aria-label="anchor" href="#arg-y-index-group"></a></dt>
@@ -202,6 +203,7 @@ dates, say), and <code>y</code> and <code>group</code> do not apply.</p></dd>
 
 <dt id="arg-seed">seed<a class="anchor" aria-label="anchor" href="#arg-seed"></a></dt>
 <dd><p>Optional seed, scoped to the call, for the series' own fits
+and for the random shifts
 (passed to <span class="pkg">future.apply</span> as <code>future.seed</code> under a parallel
 <code><a href="https://future.futureverse.org/reference/plan.html" class="external-link">future::plan()</a></code>, as in <code><a href="cpt_batch.html">cpt_batch()</a></code>).</p></dd>
 
@@ -215,6 +217,12 @@ keeps by the number of series.</p></dd>
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
 <dd><p>Passed to every series' own <code><a href="cpt_detect.html">cpt_detect()</a></code> call
 (<code>penalty</code>, <code>family</code>, ...).</p></dd>
+
+
+<dt id="arg-n-shift">n_shift<a class="anchor" aria-label="anchor" href="#arg-n-shift"></a></dt>
+<dd><p>Under pooling <code>"none"</code>, how many times the series'
+changepoints are shifted at random for the p-values of the aligned
+events. Defaults to 999.</p></dd>
 
 
 <dt id="arg-object">object<a class="anchor" aria-label="anchor" href="#arg-object"></a></dt>
@@ -239,7 +247,8 @@ of each series' shift, with the supporting series outlined), or
     series' names), <code>statistic</code> (the pooled gain of the split, on
     the score scale) and <code>source</code> (<code>"pooled"</code>, or
     <code>"aligned"</code> under pooling <code>"none"</code>, where <code>statistic</code>
-    is <code>NA</code>).</p></dd>
+    is <code>NA</code> and <code>p_value</code> says how likely chance is to line up
+    as many series).</p></dd>
 
   <dt><code>support</code></dt>
 <dd><p>one row per common changepoint and series:
@@ -333,6 +342,26 @@ the false discovery rate of the support calls was 0.025 at <code>alpha =
 <p>A common changepoint no series supports on its own is not a
 contradiction: it is the case pooling exists for, a shift the panel
 shows and no single member can certify.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="aligned-events">Aligned events<a class="anchor" aria-label="anchor" href="#aligned-events"></a></h2>
+
+
+<p>With enough series, some of their changepoints fall close together
+whether or not anything happened to all of them: of 40 series with one
+changepoint each, at a place of its own among 200, two or more usually
+lie within five observations of each other. So under pooling
+<code>"none"</code> every event carries a <code>p_value</code>: the probability that
+any stretch of <code>tolerance</code> observations would hold the
+changepoints of as many series if each series had changed at times
+unrelated to the others'. It is found by shifting every series'
+changepoints around the series by a random amount of its own, which
+keeps their number and spacing, and recording the most series any one
+stretch then holds. Because that maximum is over the whole panel, the
+p-values need no further adjustment for the number of events.</p>
+<p>Series that bring time stamps of their own are compared by date: an
+event's <code>cp</code> is then a position among all the time stamps in the
+panel, sorted, and <code>cp_index</code> is its date.</p>
     </div>
     <div class="section level2">
     <h2 id="assumptions">Assumptions<a class="anchor" aria-label="anchor" href="#assumptions"></a></h2>

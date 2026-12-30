@@ -9,10 +9,11 @@ when a dataset carries several annotators). A method that fails on one
 dataset (its engine errors, is not installed, or cannot take that
 series: see
 [ggchangepoint-conditions](https://pursuitofdatascience.github.io/ggchangepoint/reference/ggchangepoint-conditions.md))
-records the message and the grid continues. Invalid data or arguments,
-which every method would reject, stop the benchmark instead, naming the
-dataset and method, so a mistake in the call is not reported as a
-finding about an engine.
+records the message and the grid continues, and so does a dataset with
+missing values, which no method takes unless `na_action` is given.
+Invalid arguments, which every method would reject, stop the benchmark
+instead, naming the dataset and method, so a mistake in the call is not
+reported as a finding about an engine.
 
 ## Usage
 
@@ -54,8 +55,9 @@ autoplot(
   list with `series` and one of `truth`, `changepoints` (an integer
   vector) or `annotations` (a list of integer vectors, one per
   annotator). A list carrying none of those is scored `NA` and warns. A
-  `series` with several columns stays a matrix, so only the multivariate
-  methods can score it.
+  `series` with several columns (a matrix or a data frame) stays one
+  multivariate series, which only the multivariate methods can score; a
+  `ts` or another time series object reaches each method as it is.
   [`cpt_datasets()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_datasets.md)
   builds a ready-made collection.
 
@@ -97,7 +99,8 @@ autoplot(
 
   Additional arguments passed to every
   [`cpt_detect()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_detect.md)
-  call.
+  call; `na_action = "omit"` scores series with missing values on the
+  values they have.
 
 - x:
 

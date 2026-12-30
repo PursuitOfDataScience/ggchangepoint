@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -83,7 +83,7 @@ Yu<br><span style="font-size:85%;">University of Chicago</span>
 
     
     
-<p>“Which of these 53 do I want?” is the first question every new user
+<p>“Which of these 56 do I want?” is the first question every new user
 has. This page answers it three ways: a tree to walk, a cheatsheet to
 scan, and <code><a href="../reference/cpt_recommend.html">cpt_recommend()</a></code>, which answers from the same
 measurements in code. Every list below is computed from
@@ -95,7 +95,7 @@ from the registry.</p>
 <p>Pick the method from what you know about the problem, before you see
 what each method says about your series. A method chosen because it
 found a change carries no valid p-value, and that selection is the
-easiest mistake to make with 53 methods behind one call.</p>
+easiest mistake to make with 56 methods behind one call.</p>
 </div>
 <div class="section level2">
 <h2 id="the-tree">The tree<a class="anchor" aria-label="anchor" href="#the-tree"></a>
@@ -103,11 +103,23 @@ easiest mistake to make with 53 methods behind one call.</p>
 <pre><code>What arrives?
 |
 +-- data still arriving, and you want an alarm ---&gt; cpt_monitor()
-|                                                   (edetector, cpm, ocd)
+|       one stream         --&gt; "edetector", "cusum", "ewma", "focus", "cpm"
+|       no baseline yet    --&gt; self_start = TRUE
+|       a vector at a time --&gt; "ocd"
+|
 +-- a formula: did a regression's relationship change?
 |       ---&gt; cpt_detect(y ~ x, data, method = "strucchange" | "segmented" | "fastcpd")
 |
-+-- several series that should change together ---&gt; the multivariate methods
++-- texts, networks, images, curves: anything with a distance
+|       ---&gt; cpt_detect(dist(...), method = "kernel")
+|
++-- several measurements of one system, changing at the same moments
+|       ---&gt; the multivariate methods; cpt_attribute() says which changed
+|
++-- many related series
+|       which changes do they share, and who carries them? ---&gt; cpt_panel()
+|       which of them changed at all?                      ---&gt; cpt_screen()
+|       each on its own                                    ---&gt; cpt_batch()
 |
 +-- one finished series. What changes?
     |
@@ -115,16 +127,18 @@ easiest mistake to make with 53 methods behind one call.</p>
     |     is the noise independent?   yes --&gt; see "A change in mean" below
     |                                 no  --&gt; cpt_assumptions() says so; see
     |                                         "Autocorrelated noise"
-    +-- its spread, or level and spread together --&gt; change_in = "var" / "meanvar"
-    +-- its slope, the level staying continuous   --&gt; change_in = "slope"
-    +-- its whole distribution                    --&gt; change_in = "distribution"
-    +-- counts, 0/1 outcomes, waiting times       --&gt; family = "poisson" |
-                                                      "binomial" | "exponential"</code></pre>
+    +-- its level, for a while, and then it returns --&gt; method = "capa"
+    +-- its state, among a few that recur           --&gt; cpt_regimes()
+    +-- its spread, or level and spread together    --&gt; change_in = "var" / "meanvar"
+    +-- its slope, the level staying continuous     --&gt; change_in = "slope"
+    +-- its whole distribution                      --&gt; change_in = "distribution"
+    +-- counts, 0/1 outcomes, waiting times         --&gt; family = "poisson" |
+                                                        "binomial" | "exponential"</code></pre>
 </div>
 <div class="section level2">
 <h2 id="a-change-in-mean">A change in mean<a class="anchor" aria-label="anchor" href="#a-change-in-mean"></a>
 </h2>
-<p>40 methods detect a change in mean. Which of them depends on three
+<p>42 methods detect a change in mean. Which of them depends on three
 things.</p>
 <p><strong>How long is the series?</strong> The univariate ones measured
 to fit a 1,000,000-point series within five minutes
@@ -160,8 +174,43 @@ over locations: <code>bcp</code>, <code>bocpd</code>,
 give a different answer on the same series in different units, so
 standardise first or choose another: <code>pelt</code>,
 <code>binseg</code>, <code>segneigh</code>, <code>amoc</code>,
-<code>fpop</code>, <code>geomcp</code>, <code>envcpt</code>,
-<code>var</code>.</p>
+<code>fpop</code>, <code>geomcp</code>, <code>var</code>.</p>
+</div>
+<div class="section level2">
+<h2 id="how-large-a-penalty">How large a penalty?<a class="anchor" aria-label="anchor" href="#how-large-a-penalty"></a>
+</h2>
+<p><code>pelt</code>, <code>binseg</code>, <code>segneigh</code>,
+<code>fpop</code>, <code>gfpop</code>, <code>np</code>,
+<code>cpop</code>, <code>decafs</code>, <code>fastcpd</code> weigh every
+changepoint against a penalty. The usual ones assume independent noise
+of unit variance. <code><a href="../reference/cpt_calibrate.html">cpt_calibrate()</a></code> finds the one that fits
+your series: it simulates series with the same noise and no change, and
+returns the smallest penalty at which the method stays silent on 95% of
+them.</p>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">5</span><span class="op">)</span></span>
+<span><span class="va">y</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">as.numeric</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/arima.sim.html" class="external-link">arima.sim</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>ar <span class="op">=</span> <span class="fl">0.5</span><span class="op">)</span>, <span class="fl">300</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">2.5</span><span class="op">)</span>, each <span class="op">=</span> <span class="fl">150</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/cpt_detect.html">cpt_detect</a></span><span class="op">(</span><span class="va">y</span>, method <span class="op">=</span> <span class="st">"pelt"</span><span class="op">)</span><span class="op">$</span><span class="va">changepoints</span><span class="op">$</span><span class="va">cp</span></span>
+<span><span class="co">#&gt; [1]  10  26 151</span></span>
+<span><span class="va">cal</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cpt_calibrate.html">cpt_calibrate</a></span><span class="op">(</span><span class="va">y</span>, method <span class="op">=</span> <span class="st">"pelt"</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
+<span><span class="va">cal</span></span>
+<span><span class="co">#&gt; ggcpt_calibration (method: pelt, change in mean, n = 300)</span></span>
+<span><span class="co">#&gt;   Penalty:       41.88</span></span>
+<span><span class="co">#&gt;   Target:        a changepoint in 5% of series like this one without a change</span></span>
+<span><span class="co">#&gt;   Realised:      3.5% of 199 fresh ones (95% interval 1.4% to 7.1%)</span></span>
+<span><span class="co">#&gt;   Default:       73% at the method's own penalty</span></span>
+<span><span class="co">#&gt;   Drawn from:    AR(1) noise, lag-one correlation 0.53, taken as 0.58, sd 1.14 around 2 levels</span></span>
+<span><span class="fu"><a href="../reference/cpt_detect.html">cpt_detect</a></span><span class="op">(</span><span class="va">y</span>, method <span class="op">=</span> <span class="st">"pelt"</span>, penalty <span class="op">=</span> <span class="va">cal</span><span class="op">)</span><span class="op">$</span><span class="va">changepoints</span><span class="op">$</span><span class="va">cp</span></span>
+<span><span class="co">#&gt; [1] 151</span></span></code></pre></div>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/autoplot.html" class="external-link">autoplot</a></span><span class="op">(</span><span class="va">cal</span><span class="op">)</span></span></code></pre></div>
+<p><img src="choosing_files/figure-html/calibrate-plot-1.png" class="r-plt" alt="Share of simulated series without a change in which one is reported, falling as the penalty rises, with the chosen penalty marked" width="576"></p>
+<p>On series without a change, the penalty calibrated on the same series
+kept false alarms at 5% or below for independent, heavy-tailed and
+autocorrelated noise (<code>cpt_calibration</code>). A calibrated
+penalty cannot give back the power that dependence costs. When the
+printed result says the dependence is strong, a method that models it is
+the better choice:</p>
 </div>
 <div class="section level2">
 <h2 id="autocorrelated-noise">Autocorrelated noise<a class="anchor" aria-label="anchor" href="#autocorrelated-noise"></a>
@@ -169,26 +218,26 @@ standardise first or choose another: <code>pelt</code>,
 <p>Measured on AR(1) noise with a lag-one correlation of 0.7, two real
 changes and 300 observations, the calls with the fewest false positives
 that still find the changes (<code>cpt_noise_benchmark</code>):</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">ar</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/subset.html" class="external-link">subset</a></span><span class="op">(</span><span class="va">cpt_noise_benchmark</span>, <span class="va">regime</span> <span class="op">==</span> <span class="st">"ar1"</span> <span class="op">&amp;</span> <span class="va">fp</span> <span class="op">&lt;=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">ar</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/order.html" class="external-link">order</a></span><span class="op">(</span><span class="op">-</span><span class="va">ar</span><span class="op">$</span><span class="va">hits</span>, <span class="va">ar</span><span class="op">$</span><span class="va">fp</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"call"</span>, <span class="st">"hits"</span>, <span class="st">"fp"</span><span class="op">)</span><span class="op">]</span>, <span class="fl">6</span><span class="op">)</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 6 × 3</span></span></span>
 <span><span class="co">#&gt;   call                                                       hits    fp</span></span>
 <span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>                                                     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> <span style="color: #949494;">"</span>cpt_detect(x, method = \"kcp\")<span style="color: #949494;">"</span>                           1.9   0.3</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> <span style="color: #949494;">"</span>cpt_detect(x, method = \"bfast\")<span style="color: #949494;">"</span>                         1.6   1  </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> <span style="color: #949494;">"</span>cpt_detect(x, method = \"ga\")<span style="color: #949494;">"</span>                            1.2   0.3</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">4</span> <span style="color: #949494;">"</span>cpt_detect(x, method = \"nsp\", variant = \"selfnorm\")<span style="color: #949494;">"</span>   1.2   0.8</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">5</span> <span style="color: #949494;">"</span>cpt_detect(x, method = \"pettitt\")<span style="color: #949494;">"</span>                       0.8   0.2</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">6</span> <span style="color: #949494;">"</span>cpt_detect(x, method = \"buishand\")<span style="color: #949494;">"</span>                      0.7   0.3</span></span></code></pre></div>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> <span style="color: #949494;">"</span>cpt_detect(x, method = \"kcp\")<span style="color: #949494;">"</span>                          1.75  0.2 </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> <span style="color: #949494;">"</span>cpt_detect(x, method = \"wcm\")<span style="color: #949494;">"</span>                          1.7   0.55</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> <span style="color: #949494;">"</span>cpt_detect(x, method = \"sn\")<span style="color: #949494;">"</span>                           1.57  0.98</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">4</span> <span style="color: #949494;">"</span>cpt_detect(x, method = \"nsp\", variant = \"selfnorm\")<span style="color: #949494;">"</span>  1.4   0.6 </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">5</span> <span style="color: #949494;">"</span>cpt_detect(x, method = \"ga\")<span style="color: #949494;">"</span>                           1.23  0.22</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">6</span> <span style="color: #949494;">"</span>cpt_detect(x, method = \"buishand\")<span style="color: #949494;">"</span>                     0.85  0.15</span></span></code></pre></div>
 <p>A general-purpose detector on the same data, for comparison:</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/subset.html" class="external-link">subset</a></span><span class="op">(</span><span class="va">cpt_noise_benchmark</span>, <span class="va">regime</span> <span class="op">==</span> <span class="st">"ar1"</span> <span class="op">&amp;</span> <span class="va">method</span> <span class="op">==</span> <span class="st">"pelt"</span> <span class="op">&amp;</span></span>
 <span>         <span class="va">setting</span> <span class="op">==</span> <span class="st">"default"</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"call"</span>, <span class="st">"hits"</span>, <span class="st">"fp"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 1 × 3</span></span></span>
 <span><span class="co">#&gt;   call                                hits    fp</span></span>
 <span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>                              <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> <span style="color: #949494;">"</span>cpt_detect(x, method = \"pelt\")<span style="color: #949494;">"</span>   1.7   1.5</span></span></code></pre></div>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> <span style="color: #949494;">"</span>cpt_detect(x, method = \"pelt\")<span style="color: #949494;">"</span>  1.77  1.23</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="counts-binary-outcomes-and-waiting-times">Counts, binary outcomes and waiting times<a class="anchor" aria-label="anchor" href="#counts-binary-outcomes-and-waiting-times"></a>
@@ -196,12 +245,13 @@ that still find the changes (<code>cpt_noise_benchmark</code>):</p>
 <p>Methods that fit a Poisson cost: <code>pelt</code>,
 <code>binseg</code>, <code>segneigh</code>, <code>amoc</code>,
 <code>smuce</code>, <code>bocpd</code>, <code>segmented</code>,
-<code>fastcpd</code>, <code>binsegrcpp</code>. A binomial cost:
-<code>smuce</code>, <code>cpm</code>, <code>segmented</code>,
-<code>fastcpd</code>. An exponential cost: <code>pelt</code>,
-<code>binseg</code>, <code>segneigh</code>, <code>amoc</code>,
-<code>cpm</code>, <code>fastcpd</code>. <code><a href="../reference/cpt_families.html">cpt_families()</a></code> has
-the engine call each combination becomes.</p>
+<code>fastcpd</code>, <code>binsegrcpp</code>, <code>gfpop</code>. A
+binomial cost: <code>smuce</code>, <code>cpm</code>,
+<code>segmented</code>, <code>fastcpd</code>. An exponential cost:
+<code>pelt</code>, <code>binseg</code>, <code>segneigh</code>,
+<code>amoc</code>, <code>cpm</code>, <code>fastcpd</code>,
+<code>gfpop</code>. <code><a href="../reference/cpt_families.html">cpt_families()</a></code> has the engine call each
+combination becomes.</p>
 </div>
 <div class="section level2">
 <h2 id="one-change-or-several">One change, or several?<a class="anchor" aria-label="anchor" href="#one-change-or-several"></a>
@@ -249,8 +299,22 @@ standardised data)</td>
 </td>
 </tr>
 <tr class="even">
+<td align="left">A penalty that fits my noise</td>
+<td align="left"><code>cpt_detect(x, penalty = cpt_calibrate(x))</code></td>
+</tr>
+<tr class="odd">
+<td align="left">Autocorrelated noise</td>
+<td align="left">
+<code>method = "wcm"</code>, <code>"kcp"</code>,
+<code>"ga"</code>, <code>"decafs"</code>
+</td>
+</tr>
+<tr class="even">
 <td align="left">Robustness to outliers</td>
-<td align="left"><code>cpt_detect(x, method = "binsegrcpp", family = "l1")</code></td>
+<td align="left">
+<code>cpt_detect(x, method = "gfpop", robust_k = 3)</code>,
+or <code>method = "binsegrcpp", family = "l1"</code>
+</td>
 </tr>
 <tr class="odd">
 <td align="left">A change in slope</td>
@@ -269,28 +333,56 @@ standardised data)</td>
 <td align="left"><code>cpt_detect(y ~ x, data = d, method = "strucchange")</code></td>
 </tr>
 <tr class="odd">
-<td align="left">Several series at once</td>
+<td align="left">Several measurements at once</td>
 <td align="left">
 <code>cpt_detect(X, method = "inspect")</code>,
-<code>"geomcp"</code>, <code>"ecp"</code>
+<code>"geomcp"</code>, <code>"ecp"</code>, <code>"sbs"</code>
 </td>
 </tr>
 <tr class="even">
+<td align="left">Many related series</td>
+<td align="left"><code>cpt_panel(X)</code></td>
+</tr>
+<tr class="odd">
+<td align="left">Which of many series changed</td>
+<td align="left"><code>cpt_screen(X)</code></td>
+</tr>
+<tr class="even">
+<td align="left">A stretch that returns to normal</td>
+<td align="left"><code>cpt_detect(x, method = "capa")</code></td>
+</tr>
+<tr class="odd">
+<td align="left">States that recur</td>
+<td align="left"><code>cpt_regimes(fit)</code></td>
+</tr>
+<tr class="even">
+<td align="left">Texts, networks, images</td>
+<td align="left"><code>cpt_detect(dist(features), method = "kernel")</code></td>
+</tr>
+<tr class="odd">
 <td align="left">A long series (10^6)</td>
 <td align="left">
 <code>method = "pelt"</code>, <code>"fpop"</code>,
 <code>"binsegrcpp"</code>, <code>"mosum"</code>
 </td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">An alarm as data arrive</td>
 <td align="left"><code>cpt_monitor("edetector", baseline = b)</code></td>
+</tr>
+<tr class="odd">
+<td align="left">An alarm, with no history</td>
+<td align="left"><code>cpt_monitor("cusum", self_start = TRUE)</code></td>
 </tr>
 <tr class="even">
 <td align="left">A test at a date fixed in advance</td>
 <td align="left"><code>cpt_test_at(x, when = date)</code></td>
 </tr>
 <tr class="odd">
+<td align="left">How many changes are beyond doubt</td>
+<td align="left"><code>cpt_count_bound(fit)</code></td>
+</tr>
+<tr class="even">
 <td align="left">To know whether to believe the answer</td>
 <td align="left">
 <code>cpt_assumptions(fit)</code>,
@@ -306,46 +398,49 @@ standardised data)</td>
 <p><code><a href="../reference/cpt_recommend.html">cpt_recommend()</a></code> reads the same tables and scores every
 method on what you tell it; it returns the call to run, the measured
 numbers behind the score, and a reason:</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/cpt_recommend.html">cpt_recommend</a></span><span class="op">(</span>noise <span class="op">=</span> <span class="st">"autocorrelated"</span>, n <span class="op">=</span> <span class="fl">5000</span>, n_expected <span class="op">=</span> <span class="fl">2</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Recommended methods for: univariate series, change in mean, autocorrelated noise, n = 5000, 2 change(s) expected</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; 1. cpt_detect(x, method = "binseg")</span></span>
-<span><span class="co">#&gt;    measured: 1.7 of 2 changes found, 1.3 spurious per series</span></span>
+<span><span class="co">#&gt; 1. cpt_detect(x, method = "wcm")</span></span>
+<span><span class="co">#&gt;    measured: 1.7 of 2 changes found and 0.55 false per series (n = 300)</span></span>
 <span><span class="co">#&gt;    why: handles change_in = "mean"; measured under autocorrelated noise; fast at this length</span></span>
-<span><span class="co">#&gt;    caveat: 1.3 spurious changepoints per series measured under autocorrelated noise; check the fit with cpt_assumptions()</span></span>
-<span><span class="co">#&gt; 2. cpt_detect(x, method = "fpop")</span></span>
-<span><span class="co">#&gt;    measured: 1.7 of 2 changes found, 1.4 spurious per series</span></span>
+<span><span class="co">#&gt; 2. cpt_detect(x, method = "decafs")</span></span>
+<span><span class="co">#&gt;    measured: 0.78 of 2 changes found and 0.17 false per series (n = 300)</span></span>
 <span><span class="co">#&gt;    why: handles change_in = "mean"; measured under autocorrelated noise; fast at this length</span></span>
-<span><span class="co">#&gt;    caveat: 1.4 spurious changepoints per series measured under autocorrelated noise; check the fit with cpt_assumptions()</span></span>
-<span><span class="co">#&gt; 3. cpt_detect(x, method = "pelt")</span></span>
-<span><span class="co">#&gt;    measured: 1.7 of 2 changes found, 1.5 spurious per series</span></span>
-<span><span class="co">#&gt;    why: handles change_in = "mean"; measured under autocorrelated noise; fast at this length</span></span>
-<span><span class="co">#&gt;    caveat: 1.5 spurious changepoints per series measured under autocorrelated noise; check the fit with cpt_assumptions()</span></span>
-<span><span class="co">#&gt; 4. cpt_detect(x, method = "decafs")</span></span>
-<span><span class="co">#&gt;    measured: 0.5 of 2 changes found, 0.3 spurious per series</span></span>
-<span><span class="co">#&gt;    why: handles change_in = "mean"; measured under autocorrelated noise; fast at this length</span></span>
-<span><span class="co">#&gt; 5. cpt_detect(x, method = "fastcpd", family = "ar")</span></span>
-<span><span class="co">#&gt;    measured: 0.2 of 2 changes found, 0 spurious per series</span></span>
-<span><span class="co">#&gt;    why: handles change_in = "mean"; its best setting under autocorrelated noise is family = "ar"; measured under autocorrelated noise; fast at this length</span></span>
+<span><span class="co">#&gt; 3. cpt_detect(x, method = "kcp")</span></span>
+<span><span class="co">#&gt;    measured: 1.75 of 2 changes found and 0.2 false per series (n = 300)</span></span>
+<span><span class="co">#&gt;    why: handles change_in = "mean"; measured under autocorrelated noise</span></span>
+<span><span class="co">#&gt;    caveat: slow at n = 5,000</span></span>
+<span><span class="co">#&gt; 4. cpt_detect(x, method = "ga")</span></span>
+<span><span class="co">#&gt;    measured: 1.23 of 2 changes found and 0.22 false per series (n = 300)</span></span>
+<span><span class="co">#&gt;    why: handles change_in = "mean"; measured under autocorrelated noise</span></span>
+<span><span class="co">#&gt;    caveat: slow at n = 5,000</span></span>
+<span><span class="co">#&gt; 5. cpt_detect(x, method = "sn")</span></span>
+<span><span class="co">#&gt;    measured: 1.57 of 2 changes found and 0.98 false per series (n = 300)</span></span>
+<span><span class="co">#&gt;    why: handles change_in = "mean"; measured under autocorrelated noise</span></span>
+<span><span class="co">#&gt;    caveat: slow at n = 5,000</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; (34 further candidate(s); the full table is the return value.)</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; Methods with a penalty (pelt, fpop, np, ...) are scored at their default one, which</span></span>
+<span><span class="co">#&gt; assumes independent Gaussian noise. cpt_calibrate(x) sets it to the noise in your series.</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Cite the method you use with cpt_cite(). Cross-check the choice with</span></span>
 <span><span class="co">#&gt; cpt_robustness() and cpt_assumptions().</span></span></code></pre></div>
 <p>Given a fit you already made, it fills in what the fit knows (length,
 dimension, data type, and whether the residuals are autocorrelated):</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/warning.html" class="external-link">suppressWarnings</a></span><span class="op">(</span><span class="fu"><a href="../reference/cpt_detect.html">cpt_detect</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">as.numeric</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/arima.sim.html" class="external-link">arima.sim</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>ar <span class="op">=</span> <span class="fl">0.7</span><span class="op">)</span>, <span class="fl">400</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>                                   method <span class="op">=</span> <span class="st">"pelt"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="fu"><a href="../reference/cpt_recommend.html">cpt_recommend</a></span><span class="op">(</span>fit <span class="op">=</span> <span class="va">fit</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"method"</span>, <span class="st">"call"</span>, <span class="st">"why"</span><span class="op">)</span><span class="op">]</span>, <span class="fl">3</span><span class="op">)</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 3 × 3</span></span></span>
-<span><span class="co">#&gt;   method call                                 why                               </span></span>
-<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>  <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>                                <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>                             </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> kcp    <span style="color: #949494;">"</span>cpt_detect(x, method = \"kcp\")<span style="color: #949494;">"</span>    <span style="color: #949494;">"</span>handles change_in = \"mean\"; me…</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> ga     <span style="color: #949494;">"</span>cpt_detect(x, method = \"ga\")<span style="color: #949494;">"</span>     <span style="color: #949494;">"</span>handles change_in = \"mean\"; me…</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> binseg <span style="color: #949494;">"</span>cpt_detect(x, method = \"binseg\")<span style="color: #949494;">"</span> <span style="color: #949494;">"</span>handles change_in = \"mean\"; me…</span></span></code></pre></div>
+<span><span class="co">#&gt;   method call                              why                                  </span></span>
+<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>  <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>                             <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>                                </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> kcp    <span style="color: #949494;">"</span>cpt_detect(x, method = \"kcp\")<span style="color: #949494;">"</span> <span style="color: #949494;">"</span>handles change_in = \"mean\"; measu…</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> wcm    <span style="color: #949494;">"</span>cpt_detect(x, method = \"wcm\")<span style="color: #949494;">"</span> <span style="color: #949494;">"</span>handles change_in = \"mean\"; measu…</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> ga     <span style="color: #949494;">"</span>cpt_detect(x, method = \"ga\")<span style="color: #949494;">"</span>  <span style="color: #949494;">"</span>handles change_in = \"mean\"; measu…</span></span></code></pre></div>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

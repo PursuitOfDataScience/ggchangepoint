@@ -59,13 +59,15 @@ autoplot(object, ...)
 ## Value
 
 A `ggcpt_sensitivity` object: a list with a `grid` tibble (one row per
-setting: the parameter columns, `n_cp`, and a `cpts` list-column), the
-`data`, and the swept parameter names. Methods:
-[`print()`](https://rdrr.io/r/base/print.html),
+setting: the parameter columns, `n_cp`, a `cpts` list-column, and
+`error`, the message of a setting that failed, whose `n_cp` is `NA`),
+the `data`, its time `index` if it has one, and the swept parameter
+names. Methods: [`print()`](https://rdrr.io/r/base/print.html),
 [`tidy()`](https://generics.r-lib.org/reference/tidy.html) (one row per
-detected changepoint) and
-[`autoplot()`](https://ggplot2.tidyverse.org/reference/autoplot.html) (a
-location heatmap over the grid).
+detected changepoint, with `cp_index` when there is a time index) and
+[`autoplot()`](https://ggplot2.tidyverse.org/reference/autoplot.html)
+(the series once per setting, with the changepoints that setting finds;
+a setting that failed says so in its strip).
 
 ## See also
 

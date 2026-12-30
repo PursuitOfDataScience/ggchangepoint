@@ -1,13 +1,14 @@
 # Benchmarks: Runtime, False Alarms and Coverage
 
-All 53 methods share one interface in this package, which makes it easy
+All 56 methods share one interface in this package, which makes it easy
 to swap one for another and easy to forget that they do not cost the
 same thing. This article answers three questions a reader choosing a
 method has, from the measurements that ship with the package:
 
 1.  **How long does it take**, and at what series length does it stop
     being usable at all?
-2.  **How often does it fire when there is nothing there?**
+2.  **How often does it fire when there is nothing there?** And when the
+    noise is not independent?
 3.  **Do the intervals cover?**
 
 ## How these numbers were produced, and what they are not
@@ -82,6 +83,7 @@ knitr::kable(wide, row.names = FALSE,
 | hsmuce      | 0.05    | 0.11    | timeout |       |
 | inspect     | 0.14    | 0.54    | error   |       |
 | kcp         | 58.37   |         |         |       |
+| kernel      | 5.88    | error   |         |       |
 | kwc         | 0.16    | timeout |         |       |
 | network     | 73.22   |         |         |       |
 | np          | 0.04    | 1.90    | 106.07  |       |
@@ -89,6 +91,7 @@ knitr::kable(wide, row.names = FALSE,
 | nsp         | 8.00    | 108.72  |         |       |
 | ocd         | timeout |         |         |       |
 | pettitt     | 0.04    | 0.45    | 35.63   |       |
+| sbs         | 0.69    | 6.42    | 74.79   |       |
 | segneigh    | 0.16    | 10.95   |         |       |
 | smuce       | 0.90    | 0.10    | timeout |       |
 | sn          | 2.19    | 96.05   |         |       |
@@ -98,8 +101,14 @@ knitr::kable(wide, row.names = FALSE,
 | var         | 38.27   |         |         |       |
 | wbs2        | 1.10    | 12.22   |         |       |
 | wbsts       | 0.27    | 6.50    | timeout |       |
+| wcm         | 0.21    | 0.64    | 11.87   |       |
 
 Seconds per fit (blank: not attempted) {.table}
+
+`error` marks a length the engine fails at: `binseg` runs out of stack
+memory at a million, `inspect` overflows an integer beyond 92,681,
+`kernel` holds the distance between every pair and takes 5,000 objects
+at most, and `hdreg` needs a `response`, which these series do not have.
 
 17 methods fit a million points inside the cap. The pruned
 optimal-partitioning family and the single-change test are fast enough
@@ -121,62 +130,69 @@ length you give it.
 
 Independent Gaussian noise with no changepoint anywhere, for the
 univariate engines the runtime table shows finishing each length
-quickly: 50 replicates at 1,000, 10 at 10,000 and 6 at 100,000. Every
-changepoint reported is a false alarm.
+quickly: 50 replicates at 300 and 1,000, 20 at 5,000, 10 at 10,000 and 6
+at 100,000. Every changepoint reported is a false alarm.
 
 ``` r
 
-ns <- cpt_null_sizes
-ns$cell <- paste0(format(ns$mean_fp, nsmall = 2), " (", ns$reps, ")")
-wide_ns <- reshape(as.data.frame(ns[, c("method", "n", "cell")]),
-                   idvar = "method", timevar = "n", direction = "wide")
-names(wide_ns) <- c("method", "1e3", "1e4", "1e5")[seq_along(wide_ns)]
-wide_ns[is.na(wide_ns)] <- ""
-knitr::kable(wide_ns[order(wide_ns$method), ], row.names = FALSE,
-             caption = "Mean false changepoints per series (replicates)")
+ns <- cpt_null_sizes[cpt_null_sizes$setting == "default", ]
+false_alarms <- function(d, by) {
+  d$cell <- format(round(d$mean_fp, 2), nsmall = 2)
+  wide <- reshape(as.data.frame(d[, c("method", by, "cell")]),
+                  idvar = "method", timevar = by, direction = "wide")
+  names(wide) <- sub("^cell[.]", "", names(wide))
+  wide[is.na(wide)] <- ""
+  wide[order(wide$method), ]
+}
+iid <- ns[ns$noise == "iid", ]
+knitr::kable(false_alarms(iid[order(iid$n), ], "n"), row.names = FALSE,
+             caption = "Mean false changepoints per series, independent noise")
 ```
 
-| method      | 1e3       | 1e4       | 1e5      |
-|:------------|:----------|:----------|:---------|
-| amoc        | 0.00 (50) | 0.00 (10) | 0.00 (6) |
-| bcp         | 0.02 (50) | 0.00 (10) |          |
-| beast       | 0.00 (50) | 0.00 (10) |          |
-| bfast       | 0.00 (50) |           |          |
-| binseg      | 0.00 (50) | 0.00 (10) | 0.00 (6) |
-| binsegrcpp  | 0.00 (50) | 0.00 (10) | 0.00 (6) |
-| bocpd       | 0.00 (50) |           |          |
-| buishand    | 0.08 (50) |           |          |
-| capa        | 0.08 (50) | 0.20 (10) | 0.00 (6) |
-| cpm         | 0.34 (50) | 0.40 (10) |          |
-| cpop        | 0.00 (50) |           |          |
-| decafs      | 0.00 (50) | 0.00 (10) | 0.00 (6) |
-| ecp         | 0.16 (50) |           |          |
-| envcpt      | 0.00 (50) |           |          |
-| fastcpd     | 0.00 (50) | 0.00 (10) | 0.00 (6) |
-| fpop        | 0.00 (50) | 0.00 (10) | 0.00 (6) |
-| ga          | 0.00 (50) |           |          |
-| gfpop       | 0.00 (50) | 0.00 (10) | 0.00 (6) |
-| hsmuce      | 0.28 (50) | 0.40 (10) |          |
-| idetect     | 0.06 (50) | 0.00 (10) |          |
-| mosum       | 0.04 (50) | 0.20 (10) | 0.00 (6) |
-| not         | 0.04 (50) | 0.00 (10) | 0.00 (6) |
-| np          | 1.94 (50) | 5.10 (10) |          |
-| nsp         | 0.02 (50) |           |          |
-| pelt        | 0.00 (50) | 0.00 (10) | 0.00 (6) |
-| pettitt     | 0.06 (50) | 0.00 (10) |          |
-| segmented   | 1.00 (50) | 1.00 (10) | 1.00 (6) |
-| segneigh    | 0.02 (50) | 0.00 (10) |          |
-| smuce       | 0.28 (50) | 0.40 (10) |          |
-| sn          | 0.06 (50) |           |          |
-| snht        | 0.04 (50) |           |          |
-| strucchange | 0.00 (50) |           |          |
-| taylor      | 0.32 (50) |           |          |
-| tguh        | 0.00 (50) | 0.00 (10) | 0.00 (6) |
-| wbs         | 0.04 (50) | 0.00 (10) | 0.00 (6) |
-| wbs2        | 0.58 (50) |           |          |
-| wbsts       | 0.02 (50) | 0.10 (10) |          |
+| method      | 300  | 1000 | 5000 | 10000 | 100000 |
+|:------------|:-----|:-----|:-----|:------|:-------|
+| amoc        | 0.00 | 0.00 | 0.00 | 0.00  | 0.00   |
+| bcp         | 0.08 | 0.02 | 0.00 | 0.00  | 0.00   |
+| beast       | 0.00 | 0.00 | 0.00 | 0.00  | 0.00   |
+| bfast       | 0.00 | 0.00 | 0.00 | 0.00  |        |
+| binseg      | 0.00 | 0.00 | 0.00 | 0.00  | 0.00   |
+| binsegrcpp  | 0.04 | 0.00 | 0.00 | 0.00  | 0.00   |
+| bocpd       | 0.00 | 0.00 |      |       |        |
+| buishand    | 0.04 | 0.07 |      |       |        |
+| capa        | 0.12 | 0.08 | 0.00 | 0.20  | 0.00   |
+| cpm         | 0.30 | 0.34 | 0.30 | 0.40  | 4.00   |
+| cpop        | 0.00 | 0.00 | 0.00 |       |        |
+| decafs      | 0.00 | 0.00 | 0.00 | 0.00  | 0.00   |
+| ecp         | 0.16 | 0.18 |      |       |        |
+| envcpt      | 0.00 | 0.00 | 0.00 | 0.00  |        |
+| fastcpd     | 0.00 | 0.00 | 0.00 | 0.00  | 0.00   |
+| fpop        | 0.00 | 0.00 | 0.00 | 0.00  | 0.00   |
+| ga          | 0.04 | 0.00 |      |       |        |
+| gfpop       | 0.00 | 0.00 | 0.00 | 0.00  | 0.00   |
+| hsmuce      | 0.18 | 0.28 | 0.05 | 0.40  |        |
+| idetect     | 0.08 | 0.06 | 0.00 | 0.00  | 0.00   |
+| kcp         | 0.10 | 0.00 |      |       |        |
+| kernel      | 0.10 | 0.12 |      |       |        |
+| mosum       | 0.18 | 0.04 | 0.05 | 0.20  | 0.00   |
+| not         | 0.08 | 0.04 | 0.00 | 0.00  | 0.00   |
+| np          | 1.12 | 1.94 | 2.80 | 5.10  | 10.17  |
+| nsp         | 0.02 | 0.02 | 0.06 | 0.25  |        |
+| pelt        | 0.00 | 0.00 | 0.00 | 0.00  | 0.00   |
+| pettitt     | 0.02 | 0.06 | 0.00 | 0.00  | 0.00   |
+| segmented   | 1.00 | 1.00 | 1.00 | 1.00  | 1.00   |
+| segneigh    | 0.12 | 0.02 | 0.00 | 0.00  |        |
+| smuce       | 0.18 | 0.28 | 0.25 | 0.40  |        |
+| sn          | 0.00 | 0.06 | 0.15 | 0.00  |        |
+| snht        | 0.04 | 0.04 |      |       |        |
+| strucchange | 0.00 | 0.00 | 0.00 |       |        |
+| taylor      | 0.24 | 0.32 |      |       |        |
+| tguh        | 0.04 | 0.00 | 0.00 | 0.00  | 0.00   |
+| wbs         | 0.08 | 0.04 | 0.00 | 0.00  | 0.00   |
+| wbs2        | 0.20 | 0.58 | 0.50 | 0.60  |        |
+| wbsts       | 0.02 | 0.02 | 0.10 | 0.10  |        |
+| wcm         | 0.04 | 0.00 | 0.10 | 0.80  | 0.00   |
 
-Mean false changepoints per series (replicates) {.table}
+Mean false changepoints per series, independent noise {.table}
 
 Most engines raise none at their defaults. The rows that do are worth
 reading correctly:
@@ -199,10 +215,96 @@ reading correctly:
 
 Zero false alarms in a handful of replicates is consistent with a true
 rate anywhere below a few tenths per series, so a zero here means “not
-obviously anti-conservative” rather than “exact”. And it is measured on
-independent noise: under autocorrelation almost every one of those zeros
-becomes a positive count (`cpt_noise_benchmark`, and the pitfalls
-article).
+obviously anti-conservative” rather than “exact”.
+
+### When the noise is not independent Gaussian
+
+The same experiment at 1,000 observations with AR(1) noise at 0.6
+(`ar1`), with heavy tails (`heavy`, t with three degrees of freedom),
+and with a spread that doubles halfway (`hetero`), still without any
+change in mean:
+
+``` r
+
+hard <- ns[ns$n == 1000, ]
+hard <- false_alarms(hard, "noise")
+knitr::kable(hard[, c("method", "iid", "ar1", "heavy", "hetero")],
+             row.names = FALSE,
+             caption = "Mean false changepoints per series of 1,000")
+```
+
+| method      | iid  | ar1   | heavy | hetero |
+|:------------|:-----|:------|:------|:-------|
+| amoc        | 0.00 | 0.38  | 0.02  | 0.28   |
+| bcp         | 0.02 | 89.38 | 32.36 | 138.58 |
+| beast       | 0.00 | 6.88  | 0.00  | 1.10   |
+| bfast       | 0.00 | 2.64  | 0.00  | 0.04   |
+| binseg      | 0.00 | 0.86  | 0.02  | 0.82   |
+| binsegrcpp  | 0.00 | 14.82 | 2.20  | 1.40   |
+| bocpd       | 0.00 | 5.76  | 2.06  | 2.00   |
+| buishand    | 0.07 | 0.98  | 0.00  | 0.07   |
+| capa        | 0.08 | 15.48 | 0.72  | 9.52   |
+| cpm         | 0.34 | 30.56 | 0.22  | 1.74   |
+| cpop        | 0.00 | 49.36 | 2.24  | 0.02   |
+| decafs      | 0.00 | 0.00  | 7.14  | 17.34  |
+| ecp         | 0.18 | 32.66 | 0.23  | 1.02   |
+| envcpt      | 0.00 | 0.00  | 2.26  | 2.04   |
+| fastcpd     | 0.00 | 5.46  | 1.46  | 0.06   |
+| fpop        | 0.00 | 3.56  | 2.62  | 15.44  |
+| ga          | 0.00 | 0.00  | 0.08  | 0.10   |
+| gfpop       | 0.00 | 33.40 | 6.88  | 19.82  |
+| hsmuce      | 0.28 | 10.30 | 0.08  | 0.24   |
+| idetect     | 0.06 | 27.80 | 4.58  | 2.50   |
+| kcp         | 0.00 | 0.07  | 0.00  | 0.80   |
+| kernel      | 0.12 | 21.70 | 0.12  | 3.56   |
+| mosum       | 0.04 | 5.18  | 0.06  | 0.06   |
+| not         | 0.04 | 18.98 | 0.06  | 1.66   |
+| np          | 1.94 | 27.16 | 1.48  | 3.74   |
+| nsp         | 0.02 | 33.38 | 15.06 | 34.46  |
+| pelt        | 0.00 | 3.66  | 1.30  | 14.20  |
+| pettitt     | 0.06 | 0.92  | 0.00  | 0.14   |
+| segmented   | 1.00 | 1.00  | 1.00  | 1.00   |
+| segneigh    | 0.02 | 3.94  | 3.78  | 4.00   |
+| smuce       | 0.28 | 42.00 | 15.46 | 33.08  |
+| sn          | 0.06 | 0.36  | 0.00  | 0.22   |
+| snht        | 0.04 | 0.96  | 0.12  | 0.35   |
+| strucchange | 0.00 | 1.68  | 0.00  | 0.10   |
+| taylor      | 0.32 | 73.92 | 0.08  | 0.38   |
+| tguh        | 0.00 | 19.12 | 0.78  | 0.22   |
+| wbs         | 0.04 | 25.76 | 9.50  | 3.62   |
+| wbs2        | 0.58 | 95.54 | 29.06 | 118.94 |
+| wbsts       | 0.02 | 0.04  | 2.58  | 2.08   |
+| wcm         | 0.00 | 0.04  | 0.04  | 0.82   |
+
+Mean false changepoints per series of 1,000 {.table}
+
+Almost every zero in the first column becomes a count in the second. The
+methods that model or absorb the dependence are the exceptions, and
+[`cpt_calibrate()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_calibrate.md)
+finds a penalty that does the same for the ones that take a penalty. The
+`setting` column of `cpt_null_sizes` holds the variants built for these
+cases, such as `robust_k = 3` for `gfpop`:
+
+``` r
+
+variants <- cpt_null_sizes[cpt_null_sizes$setting != "default" &
+                             cpt_null_sizes$n == 1000, ]
+knitr::kable(reshape(
+  as.data.frame(variants[, c("method", "setting", "noise", "mean_fp")]),
+  idvar = c("method", "setting"), timevar = "noise", direction = "wide",
+  varying = list(unique(variants$noise))), row.names = FALSE)
+```
+
+| method  | setting               |   ar1 | heavy | hetero |  iid |
+|:--------|:----------------------|------:|------:|-------:|-----:|
+| binseg  | change_in = “meanvar” |  0.80 |  1.08 |   2.00 | 0.00 |
+| cpm     | cpm_type = “Student”  | 31.16 |  6.76 |   2.50 | 0.42 |
+| fastcpd | family = “ar”         |  0.00 |  1.28 |   0.06 | 0.00 |
+| gfpop   | robust_k = 3          |  2.98 |  0.02 |   0.20 | 0.00 |
+| nsp     | variant = “ar”        |  0.00 |  5.20 |  16.08 | 0.00 |
+| nsp     | variant = “selfnorm”  |  1.98 |  0.00 |   0.02 | 0.00 |
+| pelt    | change_in = “meanvar” |  3.24 |  2.54 |   2.00 | 0.00 |
+| smuce   | family = “hsmuce”     | 10.30 |  0.08 |   0.24 | 0.28 |
 
 ## 3. Interval coverage
 
@@ -213,16 +315,20 @@ The calibration article has the measured coverage of each provenance of
 
 subset(cpt_calibration, kind == "coverage")[, c("call", "nominal",
                                                  "realised", "mcse")]
-#> # A tibble: 4 × 4
-#>   call                                                 nominal realised   mcse
-#>   <chr>                                                  <dbl>    <dbl>  <dbl>
-#> 1 "cpt_detect(x, method = \"strucchange\")"               0.95    0.953 0.0047
-#> 2 "cpt_detect(x, method = \"smuce\", alpha = 0.05)"       0.95    1     0.0005
-#> 3 "cpt_confint(cpt_detect(x), method = \"bootstrap\")"    0.95    0.968 0.0056
-#> 4 "cpt_confint(cpt_detect(x), method = \"conformal\")"    0.95    0.97  0.0054
+#> # A tibble: 8 × 4
+#>   call                                                   nominal realised   mcse
+#>   <chr>                                                    <dbl>    <dbl>  <dbl>
+#> 1 "cpt_detect(x, method = \"strucchange\")"                 0.95    0.953 0.0047
+#> 2 "cpt_detect(x, method = \"smuce\", alpha = 0.05)"         0.95    1     0.0005
+#> 3 "cpt_confint(cpt_detect(x), method = \"bootstrap\")"      0.95    0.968 0.0056
+#> 4 "cpt_confint(cpt_detect(x), method = \"conformal\")"      0.95    0.97  0.0054
+#> 5 "cpt_confint(<cpt_monitor>)"                              0.95    0.995 0.0027
+#> 6 "cpt_confint(<cpt_monitor>)"                              0.95    1     0     
+#> 7 "cpt_confint(<cpt_monitor>)"                              0.95    0.991 0.0046
+#> 8 "cpt_confint(fit, method = \"conformal\", score = \"r…    0.95    0.956 0.0065
 ```
 
-Two provenances are not in it yet. **NSP’s regions** hold a *global*
+Two provenances are not in it. **NSP’s regions** hold a *global*
 guarantee across all intervals and survive selection, so they are
 conservative by design. **Posterior intervals** from `bcp` can be close
 to vacuous at 95%: its posterior probability of a change is sharply

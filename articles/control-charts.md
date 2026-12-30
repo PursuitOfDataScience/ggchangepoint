@@ -52,12 +52,12 @@ cusum
 #>   Baseline observations: 400
 #>   Monitored observations: 350
 #>   Alarms: 1
-#>   Restart after alarm: TRUE (re-learning 20 observations)
+#>   Restart after alarm: TRUE (re-learning 50 observations)
 #> 
-#> # A tibble: 1 × 3
-#>    time statistic threshold
-#>   <int>     <dbl>     <dbl>
-#> 1   206      5.55      5.07
+#> # A tibble: 1 × 4
+#>    time statistic threshold    cp
+#>   <int>     <dbl>     <dbl> <int>
+#> 1   206      5.55      5.07   200
 ```
 
 ``` r
@@ -104,7 +104,8 @@ monitor itself, against the target:
 ``` r
 
 cal <- cpt_calibration
-cal[grepl("cusum|ewma", cal$call), c("call", "nominal", "realised", "mcse")]
+cal[grepl("cusum|ewma", cal$call) & cal$kind == "run_length",
+    c("call", "nominal", "realised", "mcse")]
 #> # A tibble: 2 × 4
 #>   call                                 nominal realised  mcse
 #>   <chr>                                  <dbl>    <dbl> <dbl>
@@ -114,7 +115,49 @@ cal[grepl("cusum|ewma", cal$call), c("call", "nominal", "realised", "mcse")]
 
 The calibration treats the baseline’s mean and standard deviation as
 exact, so a longer baseline keeps the run length on target: a few
-hundred observations is a good minimum.
+hundred observations is a good minimum. The average alone hides what a
+short one does, which is to alarm early. Share of in-control streams
+with an alarm within the first 50 observations, for a chart set to one
+per 500, by the length of its baseline:
+
+``` r
+
+early <- cal[cal$kind == "early_alarm" & grepl("baseline = b", cal$call), ]
+early[, c("setting", "realised", "mcse")]
+#> # A tibble: 2 × 3
+#>   setting                                       realised   mcse
+#>   <chr>                                            <dbl>  <dbl>
+#> 1 a baseline of 20, in-control N(0, 1), n = 50     0.292 0.01  
+#> 2 a baseline of 100, in-control N(0, 1), n = 50    0.138 0.0077
+```
+
+## Phase I without a history
+
+A new process has no history to learn from. `self_start = TRUE` compares
+every observation with the ones before it, on a scale where in-control
+normal data are exactly standard normal however few came before (Hawkins
+1987), so the limits hold from the start:
+
+``` r
+
+newborn <- cpt_monitor("cusum", self_start = TRUE)
+alarms(cpt_update(newborn, stream))
+#> # A tibble: 1 × 4
+#>    time statistic threshold    cp
+#>   <int>     <dbl>     <dbl> <int>
+#> 1   204      5.40      5.07   200
+cal[cal$kind == "early_alarm" & grepl("cusum.*self_start", cal$call),
+    c("setting", "nominal", "realised")]
+#> # A tibble: 3 × 3
+#>   setting                                  nominal realised
+#>   <chr>                                      <dbl>    <dbl>
+#> 1 no baseline, in-control N(0, 1), n = 50      0.1   0.0635
+#> 2 no baseline, in-control N(0, 1), n = 200     0.4   0.344 
+#> 3 no baseline, in-control N(0, 1), n = 250     0.5   0.374
+```
+
+`nominal` is the most that a chart with an average of one false alarm
+per 500 observations may raise by then (Ramdas 2026).
 
 ## Choosing the chart
 
@@ -122,9 +165,10 @@ hundred observations is a good minimum.
 |:---|:---|
 | A sustained shift of about one standard deviation | `cpt_monitor("cusum", k = 0.5)` |
 | A small shift, half a standard deviation or less | `cpt_monitor("ewma", lambda = 0.05)` |
-| A shift of unknown size | `cpt_monitor("edetector")`, which mixes over sizes with a run-length guarantee |
+| A shift of unknown size | `cpt_monitor("focus")`, or `"edetector"` for a guaranteed run length |
 | A change in distribution, not just the mean | `cpt_monitor("cpm")` |
-| Many streams at once | `cpt_monitor("ocd")` |
+| One system measured in many coordinates | `cpt_monitor("ocd")` |
+| Many separate streams | A chart each, with `arl0` multiplied by their number, so that the plant as a whole raises one false alarm per 500 observations |
 
 Rational subgroups, Western Electric run rules and capability indices
 are part of formal process control and are not modelled here; for a
@@ -136,12 +180,18 @@ and use this one for the detection, the delay accounting and the plots.
 Brook, D. and Evans, D. A. (1972). An approach to the probability
 distribution of CUSUM run length. *Biometrika*, 59(3), 539-549.
 
+Hawkins, D. M. (1987). Self-starting cusum charts for location and
+scale. *The Statistician*, 36(4), 299-316.
+
 Lucas, J. M. and Saccucci, M. S. (1990). Exponentially weighted moving
 average control schemes: properties and enhancements. *Technometrics*,
 32(1), 1-12.
 
 Page, E. S. (1954). Continuous inspection schemes. *Biometrika*,
 41(1/2), 100-115.
+
+Ramdas, A. (2026). Why ARL control (alone) can be meaningless in
+sequential change detection, and a fix. arXiv:2612.19498.
 
 Roberts, S. W. (1959). Control chart tests based on geometric moving
 averages. *Technometrics*, 1(3), 239-250.

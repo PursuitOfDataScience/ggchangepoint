@@ -121,15 +121,19 @@ each regime pooling its segments' sums of squares about their own means;
 the best grouping for every number of regimes is found exactly (by
 dynamic programming over the segments sorted by the parameter, where the
 optimal groups are contiguous); otherwise by agglomerative merging, each
-step joining the two regimes whose union costs least. The criterion is
-\\n \log(\mathrm{RSS}/n) + \kappa k d\\ for a regime parameter of
-dimension \\d\\, with \\\kappa = \log n\\ (BIC) or 2 (AIC).
+step joining the two regimes whose union costs least. For `"mean"` the
+criterion is \\n d \log(\mathrm{RSS}/(n d)) + \kappa k d\\ with \\d\\
+coordinates, each first divided by its own noise standard deviation (the
+pooled one within segments), and \\\kappa = \log n\\ (BIC) or 2 (AIC);
+for the others it is the cost above plus \\\kappa\\ times the number of
+parameters. Up to 0.8.0 a multivariate fit was scored without the \\d\\
+in the first term and without the scaling, which chose too few regimes.
 
-Measured on 400 series of 500 observations alternating between two
+Measured on 2,000 series of 500 observations alternating between two
 levels over five segments of 100, segmented by `"pelt"`: two regimes
 were chosen in 90% of series for levels one noise standard deviation
-apart (95% of those where the five segments were found), in 95% at 1.5
-and in 96% at 2; the misses chose three.
+apart (94% of those where the five segments were found), and in 94% at
+1.5 and at 2. Most of the others chose three.
 
 ## When the segments are not the right object
 
@@ -162,7 +166,7 @@ fit <- cpt_detect(x, method = "pelt")
 reg <- cpt_regimes(fit)
 reg
 #> ggcpt_regimes (2 regimes over 5 segments)
-#>   Source:             estimated from the segments' mean, chosen by BIC
+#>   Source:             estimated from the segments' mean, their number chosen by BIC
 #>   Recurring:          regime 1, 2
 #> 
 #> # A tibble: 2 × 6

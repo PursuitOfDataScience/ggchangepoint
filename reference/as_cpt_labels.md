@@ -5,7 +5,9 @@ Turns a plain ground-truth changepoint set (the kind
 takes) into labelled regions, so one annotation can drive both the
 metric and the supervised machinery. Each true changepoint becomes a
 `"one_change"` region of width `2 * margin + 1`, and the stretches
-between them become `"no_change"` regions.
+between them become `"no_change"` regions. Where two true changepoints
+are closer than that, their regions stop half way between them, so every
+changepoint is inside its own region and no other's.
 
 ## Usage
 

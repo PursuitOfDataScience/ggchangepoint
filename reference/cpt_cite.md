@@ -14,9 +14,12 @@ cpt_cite(x)
 
 - x:
 
-  A `ggcpt` object, a method name (e.g. `"pelt"`), or missing, in which
-  case references for every known method are returned. A method
-  registered with
+  A `ggcpt` object, a
+  [`cpt_monitor()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_monitor.md),
+  a method name (e.g. `"pelt"`), or missing, in which case references
+  for every known method are returned, and for the package's tools that
+  rest on a paper of their own (`"conformal"`, `"count_bound"`,
+  `"self_start"`, ...). A method registered with
   [`cpt_register_method()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_register_method.md)
   returns the citation that registration supplied, or a plain statement
   that none was given.

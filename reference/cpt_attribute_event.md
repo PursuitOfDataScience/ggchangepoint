@@ -42,8 +42,19 @@ cpt_attribute_event(fit, event, level = 0.95, ...)
 
 A tibble with one row per event: `event`, `event_position`, the nearest
 changepoint `cp` (and `cp_index`), its interval `ci_lower`/`ci_upper`,
-`distance` (positions from the changepoint to the event), `inside` and a
+`distance` (positions from the changepoint to the event; 0 and 1 both
+mean the event sits exactly at the change), `inside` and a
 plain-language `verdict`.
+
+## Details
+
+A changepoint is reported as the *last observation of the old regime*,
+while an event is usually dated on the day its effect begins, the first
+observation of the new one. An event dated on an observation may act on
+that observation or from the next one, and the data cannot say which, so
+both readings count: the event is consistent when it lies between
+`ci_lower` and `ci_upper + 1`. With a changepoint at 100 located
+exactly, events on day 100 and on day 101 both agree with it.
 
 ## See also
 
@@ -52,6 +63,7 @@ Other inference:
 [`cpt_assumptions()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_assumptions.md),
 [`cpt_attribute()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_attribute.md),
 [`cpt_confint_coverage()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_confint_coverage.md),
+[`cpt_count_bound()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_count_bound.md),
 [`cpt_effect()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_effect.md),
 [`cpt_gof()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_gof.md),
 [`cpt_k_weights()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_k_weights.md),

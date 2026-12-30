@@ -13,7 +13,7 @@ the segment's own model."><meta property="og:image" content="https://pursuitofda
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -118,8 +118,12 @@ with its defaults when omitted.</p></dd>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A tibble with <code>time</code> (when forecasting by horizon),
-  <code>.pred</code>, and <code>.lower</code>/<code>.upper</code> when the model supplies
-  a prediction interval.</p>
+  <code>.pred</code>, and <code>.lower</code>/<code>.upper</code> when a prediction
+  interval exists: from the model for a Gaussian segment, from the
+  negative binomial predictive distribution for counts, and from the F
+  distribution for waiting times. Both of the latter carry the
+  uncertainty of the estimated rate. A binary outcome has a predicted
+  probability and no interval.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

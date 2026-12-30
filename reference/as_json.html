@@ -11,7 +11,7 @@ them."><meta property="og:image" content="https://pursuitofdatascience.github.io
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -101,8 +101,9 @@ without it the output is the answer alone, a few hundred bytes.</p></dd>
 
 
 <dt id="arg-digits">digits<a class="anchor" aria-label="anchor" href="#arg-digits"></a></dt>
-<dd><p>Significant digits for numbers. Defaults to <code>NA</code>, the
-full precision needed for an exact round trip.</p></dd>
+<dd><p>Significant digits for numbers. Defaults to <code>NA</code>,
+which writes each number with the digits it takes to read back the same
+number.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -110,13 +111,16 @@ full precision needed for an exact round trip.</p></dd>
     <p>A single string of class <code>"json"</code>.</p>
     </div>
     <div class="section level2">
-    <h2 id="schema-">Schema 1.0.0<a class="anchor" aria-label="anchor" href="#schema-"></a></h2>
+    <h2 id="schema-">Schema 1.1.0<a class="anchor" aria-label="anchor" href="#schema-"></a></h2>
 
 
 <p>One object with these fields. Every field is always present; one that
-does not apply is <code>null</code>, so a reader never has to test for a key.</p><dl><dt><code>schema</code>, <code>schema_version</code></dt>
+does not apply is <code>null</code>, so a reader never has to test for a key.
+Version 1.1.0 added <code>engine_args</code>, <code>regression</code>,
+<code>details</code>, <code>columns</code> and <code>data$index_number</code> to 1.0.0,
+whose fields are unchanged.</p><dl><dt><code>schema</code>, <code>schema_version</code></dt>
 <dd><p><code>"ggchangepoint.ggcpt"</code>
-    and the version, <code>"1.0.0"</code>.</p></dd>
+    and the version, <code>"1.1.0"</code>.</p></dd>
 
   <dt><code>method</code>, <code>engine</code>, <code>engine_version</code>,
     <code>ggchangepoint_version</code>, <code>r_version</code>, <code>created</code></dt>
@@ -128,7 +132,16 @@ does not apply is <code>null</code>, so a reader never has to test for a key.</p
     distribution family if one was asked for.</p></dd>
 
   <dt><code>penalty</code></dt>
-<dd><p><code>{"type", "value"}</code>.</p></dd>
+<dd><p><code>{"type", "value"}</code>, and <code>"target"</code> and
+    <code>"noise"</code> for a penalty from <code><a href="cpt_calibrate.html">cpt_calibrate()</a></code>.</p></dd>
+
+  <dt><code>engine_args</code></dt>
+<dd><p><code>{"values", "per_observation",
+    "not_recovered"}</code>: the engine arguments the fit was made with, and
+    the names of those that hold one value per observation or have no
+    JSON form, which are not written. A value that is not a plain number,
+    string, flag or array of them is <code>{"type", "value", "names",
+    "dim"}</code>.</p></dd>
 
   <dt><code>cp_convention</code></dt>
 <dd><p><code>"left"</code>: a changepoint is the last
@@ -138,10 +151,12 @@ does not apply is <code>null</code>, so a reader never has to test for a key.</p
 <dd><p>the series length.</p></dd>
 
   <dt><code>index</code></dt>
-<dd><p><code>{"class", "label", "tz"}</code> of the time
-    index, or <code>null</code>. Dates are written as ISO 8601 strings and
-    timestamps with their offset; <code>tz</code> is a timestamp index's time
-    zone (<code>null</code> otherwise).</p></dd>
+<dd><p><code>{"class", "label", "tz", "attributes"}</code> of
+    the time index, or <code>null</code>. Dates are written as ISO 8601
+    strings and timestamps with their offset; <code>tz</code> is a timestamp
+    index's time zone (<code>null</code> otherwise). <code>attributes</code> is what
+    rebuilds a <code>yearmon</code>, <code>yearweek</code> or <code>difftime</code> index
+    from <code>data$index_number</code>.</p></dd>
 
   <dt><code>changepoints</code></dt>
 <dd><p>an array of objects, one per changepoint:
@@ -157,6 +172,20 @@ does not apply is <code>null</code>, so a reader never has to test for a key.</p
 <dd><p>the
     optional slots, as arrays of objects (or an object), or <code>null</code>.</p></dd>
 
+  <dt><code>columns</code></dt>
+<dd><p>for each of those tables, the name and type of
+    its columns, so a table without rows keeps them.</p></dd>
+
+  <dt><code>regression</code></dt>
+<dd><p>for a fit with covariates: the formula as
+    text, the names of its response and terms, the design matrix and the
+    variables. Written with the data.</p></dd>
+
+  <dt><code>details</code></dt>
+<dd><p>what else the engine reported: the level of the
+    significance regions, thresholds used, the baseline anomalies are
+    measured from, the run time.</p></dd>
+
   <dt><code>diagnostics</code></dt>
 <dd><p><code>residual_dependence</code> (Ljung-Box
     <code>p_value</code>, <code>lag</code>, <code>acf1</code>), <code>na_omitted</code> and
@@ -170,10 +199,12 @@ does not apply is <code>null</code>, so a reader never has to test for a key.</p
 <dd><p>the call that made the result, as text.</p></dd>
 
   <dt><code>data</code></dt>
-<dd><p><code>{"index", "value", "fitted",
-    "coordinates"}</code> arrays, or <code>null</code>. <code>coordinates</code> is an
-    object with one array per coordinate of a multivariate result
-    (<code>null</code> for a single series), whose first is <code>value</code>.</p></dd>
+<dd><p><code>{"index", "index_number", "value",
+    "fitted", "coordinates"}</code> arrays, or <code>null</code>.
+    <code>coordinates</code> is an object with one array per coordinate of a
+    multivariate result (<code>null</code> for a single series), whose first is
+    <code>value</code>. <code>index_number</code> is the number R stores for each
+    entry of the index, where the text alone would not give it back.</p></dd>
 
 
 </dl></div>
@@ -202,26 +233,27 @@ does not apply is <code>null</code>, so a reader never has to test for a key.</p
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="fu">as_json</span><span class="op">(</span><span class="va">fit</span>, data <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> {</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   "schema": "ggchangepoint.ggcpt",</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   "schema_version": "1.0.0",</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   "schema_version": "1.1.0",</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   "method": "pelt",</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   "engine": "changepoint",</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   "engine_version": "2.3",</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   "ggchangepoint_version": "0.8.0",</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   "ggchangepoint_version": "0.9.0",</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   "r_version": "4.6.2",</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   "created": "2026-12-14T19:04:08+0000",</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   "created": "2026-12-30T09:29:12+0000",</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   "change_in": "mean",</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   "family": null,</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   "penalty": {</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     "type": "MBIC",</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     "value": null</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   },</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   "engine_args": null,</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   "cp_convention": "left",</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   "n": 100,</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   "index": null,</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   "changepoints": [</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     {</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>       "cp": 50,</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>       "cp_value": 0.881107726454215</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>       "cp_value": 0.8811077264542148</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     }</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   ],</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   "segments": [</span>
@@ -230,38 +262,57 @@ does not apply is <code>null</code>, so a reader never has to test for a key.</p
 <span class="r-out co"><span class="r-pr">#&gt;</span>       "start": 1,</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>       "end": 50,</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>       "n": 50,</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>       "param_estimate": 0.100448279960256</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>       "param_estimate": 0.1004482799602557</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     },</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     {</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>       "seg_id": 2,</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>       "start": 51,</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>       "end": 100,</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>       "n": 50,</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>       "param_estimate": 3.11732645386905</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>       "param_estimate": 3.117326453869054</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     }</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   ],</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   "regions": null,</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   "coefficients": null,</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   "columns": {</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     "changepoints": {</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>       "cp": "integer",</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>       "cp_value": "double"</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     },</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     "segments": {</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>       "seg_id": "integer",</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>       "start": "integer",</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>       "end": "integer",</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>       "n": "integer",</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>       "param_estimate": "double"</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     },</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     "regions": null,</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     "coefficients": null</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   },</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   "constraints": null,</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   "regression": null,</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   "details": {</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     "runtime": 0.0030000000000001137</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   },</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   "diagnostics": {</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     "residual_dependence": {</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>       "p_value": 0.80524816626966,</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>       "statistic": 6.1180662037446,</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>       "p_value": 0.8052481662696599,</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>       "statistic": 6.118066203744605,</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>       "lag": 10,</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>       "acf1": -0.00382933266738007</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>       "acf1": -0.0038293326673800717</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     }</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   },</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   "assumptions": [</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     {</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>       "component": "residual_dependence",</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>       "value": 0.80524816626966,</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>       "value": 0.8052481662696599,</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>       "flag": false,</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>       "detail": "Ljung-Box at lag 10; lag-1 autocorrelation 0",</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>       "advice": null</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     },</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     {</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>       "component": "scale_sensitivity",</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>       "value": 0.973588001682784,</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>       "value": 0.9735880016827838,</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>       "flag": false,</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>       "detail": "noise sd 0.974; this engine's cost assumes unit noise",</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>       "advice": null</span>
@@ -270,14 +321,14 @@ does not apply is <code>null</code>, so a reader never has to test for a key.</p
 <span class="r-out co"><span class="r-pr">#&gt;</span>       "component": "expected_false_positives",</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>       "value": 0,</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>       "flag": false,</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>       "detail": "measured on pure noise at n = 1,000 (50 replicates)",</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>       "detail": "0 per series of independent noise at n = 300, at the method's default penalty",</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>       "advice": null</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     },</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     {</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>       "component": "count_plausibility",</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>       "value": 1,</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>       "flag": false,</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>       "detail": "1 changepoints in 100 observations (1 per hundred)",</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>       "detail": "1 changepoint in 100 observations (1 per hundred)",</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>       "advice": null</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     },</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     {</span>

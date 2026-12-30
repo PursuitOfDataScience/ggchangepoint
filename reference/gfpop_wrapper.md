@@ -7,7 +7,10 @@ is told that the level only rises (`graph = "isotonic"`), that rises and
 falls alternate, as in a series of peaks (`"updown"`), or that a change
 smaller than `gap` is no change at all (`"relevant"`); and with a finite
 `robust_k` the cost is the biweight loss, so a single outlier cannot buy
-itself a segment.
+itself a segment. `family` changes what is searched for: the rate of
+counts or of waiting times, or the variance; and with `decay` below one
+a segment falls towards zero instead of staying level, which is the
+shape of a calcium trace or of a drug washing out.
 
 ## Usage
 
@@ -19,6 +22,8 @@ gfpop_wrapper(
   gap = 0,
   robust_k = Inf,
   standardise = TRUE,
+  family = c("gaussian", "poisson", "exponential", "variance"),
+  decay = 1,
   ...
 )
 ```
@@ -65,6 +70,26 @@ gfpop_wrapper(
   threshold mean the same thing on any scale; with `FALSE` the penalty
   is on the series' own squared units, as the engine takes it.
 
+- family:
+
+  The cost: `"gaussian"` (default) for a change in mean, `"poisson"` for
+  counts, `"exponential"` for waiting times, or `"variance"` for a
+  change in spread around a constant mean
+  (`cpt_detect(change_in = "var")`). The penalty is on the same scale
+  for all of them, twice the log-likelihood. For counts more variable
+  than Poisson,
+  [`cpt_calibrate`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_calibrate.md)`(x, "gfpop", family = "poisson")`
+  finds the penalty that allows for it.
+
+- decay:
+
+  Factor by which a segment's level shrinks from one observation to the
+  next, for example `0.95`. Defaults to `1`: a constant level. Below
+  one, a change is a jump off the decaying curve, so
+  `graph = "isotonic"` finds the upward jumps only. For `"gaussian"` and
+  `"poisson"`; zero must mean nothing, since that is where a segment
+  decays to.
+
 - ...:
 
   Passed to [`gfpop::gfpop()`](https://rdrr.io/pkg/gfpop/man/gfpop.html)
@@ -107,6 +132,12 @@ Runge V, Hocking TD, Romano G, Afghah F, Fearnhead P, Rigaill G (2023).
 Detection.” *Journal of Statistical Software*, **106**(6), 1–39.
 [doi:10.18637/jss.v106.i06](https://doi.org/10.18637/jss.v106.i06) .
 
+Jewell SW, Hocking TD, Fearnhead P, Witten DM (2020). “Fast nonconvex
+deconvolution of calcium imaging data.” *Biostatistics*, **21**(4),
+709–726.
+[doi:10.1093/biostatistics/kxy083](https://doi.org/10.1093/biostatistics/kxy083)
+.
+
 ## See also
 
 Other changepoint engines:
@@ -135,6 +166,7 @@ Other changepoint engines:
 [`idetect_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/idetect_wrapper.md),
 [`inspect_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/inspect_wrapper.md),
 [`kcp_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/kcp_wrapper.md),
+[`kernel_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/kernel_wrapper.md),
 [`kwc_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/kwc_wrapper.md),
 [`mcp_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/mcp_wrapper.md),
 [`mosum_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/mosum_wrapper.md),
@@ -144,6 +176,7 @@ Other changepoint engines:
 [`nsp_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/nsp_wrapper.md),
 [`ocd_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/ocd_wrapper.md),
 [`pilliat_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/pilliat_wrapper.md),
+[`sbs_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/sbs_wrapper.md),
 [`segmented_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/segmented_wrapper.md),
 [`smuce_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/smuce_wrapper.md),
 [`sn_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/sn_wrapper.md),
@@ -154,7 +187,8 @@ Other changepoint engines:
 [`var_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/var_wrapper.md),
 [`wbs2_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/wbs2_wrapper.md),
 [`wbs_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/wbs_wrapper.md),
-[`wbsts_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/wbsts_wrapper.md)
+[`wbsts_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/wbsts_wrapper.md),
+[`wcm_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/wcm_wrapper.md)
 
 ## Examples
 
@@ -171,4 +205,9 @@ gfpop_wrapper(x, robust_k = 3)$changepoints$cp
 # a level that can only rise
 fit <- gfpop_wrapper(cumsum(rnorm(300, 0.02)), graph = "isotonic")
 ggplot2::autoplot(fit, show_fit = TRUE)
+
+# doses that wash out by 5% per observation
+level <- c(8 * 0.95^(0:59), 12 * 0.95^(0:89))
+doses <- gfpop_wrapper(level + rnorm(150, 0, 0.5), decay = 0.95)
+ggplot2::autoplot(doses, show_fit = TRUE)
 ```

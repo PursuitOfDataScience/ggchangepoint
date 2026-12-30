@@ -46,11 +46,13 @@
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_attribute_event.html</loc></url>
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_batch.html</loc></url>
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_benchmark.html</loc></url>
+<url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_calibrate.html</loc></url>
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_calibration.html</loc></url>
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_cite.html</loc></url>
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_confint.html</loc></url>
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_confint_coverage.html</loc></url>
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_consensus.html</loc></url>
+<url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_count_bound.html</loc></url>
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_counterfactual.html</loc></url>
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_crops.html</loc></url>
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_data_types.html</loc></url>
@@ -130,7 +132,6 @@
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/ggchangepoint-ggproto.html</loc></url>
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/ggchangepoint-package.html</loc></url>
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/ggcpt_compare.html</loc></url>
-<url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/ggcpt_compare_table.html</loc></url>
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/ggcpt_eval.html</loc></url>
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/ggcpt_interactive.html</loc></url>
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/ggcpt_methods.html</loc></url>
@@ -147,6 +148,7 @@
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/inspect_wrapper.html</loc></url>
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/is_ggcpt.html</loc></url>
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/kcp_wrapper.html</loc></url>
+<url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/kernel_wrapper.html</loc></url>
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/kwc_wrapper.html</loc></url>
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/mcp_wrapper.html</loc></url>
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/mosum_wrapper.html</loc></url>
@@ -160,6 +162,7 @@
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/predict.ggcpt.html</loc></url>
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/print.ggcpt.html</loc></url>
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/reexports.html</loc></url>
+<url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/sbs_wrapper.html</loc></url>
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/scale_colour_cpt.html</loc></url>
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/scale_fill_cpt_label.html</loc></url>
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/segmented_wrapper.html</loc></url>
@@ -183,5 +186,6 @@
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/wbs2_wrapper.html</loc></url>
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/wbs_wrapper.html</loc></url>
 <url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/wbsts_wrapper.html</loc></url>
+<url><loc>https://pursuitofdatascience.github.io/ggchangepoint/reference/wcm_wrapper.html</loc></url>
 </urlset>
 

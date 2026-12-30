@@ -13,7 +13,7 @@ entry point for hand-built input; use as_ggcpt() for that."><meta property="og:i
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -193,6 +193,19 @@ for with <code><a href="https://rdrr.io/r/base/NULL.html" class="external-link">
   <dt><code>registered</code></dt>
 <dd><p><code>TRUE</code> when the result came from a
     user-registered detector rather than a wired engine.</p></dd>
+
+  <dt><code>from_dist</code></dt>
+<dd><p><code>TRUE</code> for a <code><a href="kernel_wrapper.html">kernel_wrapper()</a></code>
+    fit of a <code>dist</code> object: <code>$data$value</code> is then the first
+    principal coordinate of the distances, for drawing.</p></dd>
+
+  <dt><code>engine_args</code></dt>
+<dd><p>the engine arguments the fit was made with,
+    which the tools that re-run it replay.</p></dd>
+
+  <dt><code>constraints</code></dt>
+<dd><p>the <code>fixed</code>, <code>within</code>,
+    <code>min_segment</code> and <code>min_effect</code> it was made under.</p></dd>
 
 
 </dl><p><code><a href="as_ggcpt.html">as_ggcpt()</a></code> is the validating way to build one of these from

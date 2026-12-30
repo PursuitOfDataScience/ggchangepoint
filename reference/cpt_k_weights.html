@@ -13,7 +13,7 @@ that it is a changepoint."><meta property="og:image" content="https://pursuitofd
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -144,6 +144,7 @@ given one falls (<code><a href="cpt_confint.html">cpt_confint()</a></code> answe
 <code><a href="cpt_attribute.html">cpt_attribute()</a></code>,
 <code><a href="cpt_attribute_event.html">cpt_attribute_event()</a></code>,
 <code><a href="cpt_confint_coverage.html">cpt_confint_coverage()</a></code>,
+<code><a href="cpt_count_bound.html">cpt_count_bound()</a></code>,
 <code><a href="cpt_effect.html">cpt_effect()</a></code>,
 <code><a href="cpt_gof.html">cpt_gof()</a></code>,
 <code><a href="cpt_null_power.html">cpt_null_power()</a></code>,
@@ -161,29 +162,28 @@ given one falls (<code><a href="cpt_confint.html">cpt_confint()</a></code> answe
 <span class="r-in"><span><span class="va">w</span> <span class="op">&lt;-</span> <span class="fu">cpt_k_weights</span><span class="op">(</span><span class="va">sel</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">w</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> ggcpt_k_weights (weights over the number of changepoints, from bic)</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   Chosen:             K = 2, weight 0.861</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   Largest weights:    K = 2: 0.861; K = 3: 0.128; K = 4: 0.009</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   Chosen:             K = 2, weight 0.868</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   Largest weights:    K = 2: 0.868; K = 3: 0.129; K = 5: 0.002</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   95% of the weight:  K in {2, 3}</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># A tibble: 7 × 5</span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># A tibble: 6 × 5</span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>       k value delta   weight chosen</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;int&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;lgl&gt;</span> </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">1</span>     0  65.4 48.9  2.10<span style="color: #949494;">e</span><span style="color: #BB0000;">-11</span> FALSE </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">2</span>     1  31.3 14.7  5.44<span style="color: #949494;">e</span><span style="color: #BB0000;">- 4</span> FALSE </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">3</span>     2  16.6  0    8.61<span style="color: #949494;">e</span><span style="color: #BB0000;">- 1</span> TRUE  </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">4</span>     3  20.4  3.81 1.28<span style="color: #949494;">e</span><span style="color: #BB0000;">- 1</span> FALSE </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">5</span>     4  25.6  9.06 9.29<span style="color: #949494;">e</span><span style="color: #BB0000;">- 3</span> FALSE </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">6</span>     5  29.4 12.9  1.38<span style="color: #949494;">e</span><span style="color: #BB0000;">- 3</span> FALSE </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">7</span>     6  34.5 17.9  1.12<span style="color: #949494;">e</span><span style="color: #BB0000;">- 4</span> FALSE </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">1</span>     0  65.4 48.9  2.12<span style="color: #949494;">e</span><span style="color: #BB0000;">-11</span> FALSE </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">2</span>     1  31.3 14.7  5.48<span style="color: #949494;">e</span><span style="color: #BB0000;">- 4</span> FALSE </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">3</span>     2  16.6  0    8.68<span style="color: #949494;">e</span><span style="color: #BB0000;">- 1</span> TRUE  </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">4</span>     3  20.4  3.81 1.29<span style="color: #949494;">e</span><span style="color: #BB0000;">- 1</span> FALSE </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">5</span>     5  28.6 12.0  2.14<span style="color: #949494;">e</span><span style="color: #BB0000;">- 3</span> FALSE </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">6</span>     6  33.6 17.0  1.74<span style="color: #949494;">e</span><span style="color: #BB0000;">- 4</span> FALSE </span>
 <span class="r-in"><span><span class="fu"><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">tidy</a></span><span class="op">(</span><span class="va">w</span>, what <span class="op">=</span> <span class="st">"locations"</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># A tibble: 6 × 3</span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   position index probability</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>      <span style="color: #949494; font-style: italic;">&lt;int&gt;</span> <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>       <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">1</span>       15    15    0.010<span style="text-decoration: underline;">8</span>  </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">2</span>       37    37    0.001<span style="text-decoration: underline;">49</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">1</span>       23    23    0.002<span style="text-decoration: underline;">31</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">2</span>       30    30    0.002<span style="text-decoration: underline;">31</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">3</span>       76    76    1.000   </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">4</span>      117   117    0.139   </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">5</span>      122   122    0.000<span style="text-decoration: underline;">112</span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">4</span>      117   117    0.131   </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">5</span>      122   122    0.000<span style="text-decoration: underline;">174</span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">6</span>      161   161    0.999   </span>
 <span class="r-in"><span><span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/autoplot.html" class="external-link">autoplot</a></span><span class="op">(</span><span class="va">w</span><span class="op">)</span></span></span>
 <span class="r-plt img"><img src="cpt_k_weights-1.png" alt="" width="700" height="433"></span>

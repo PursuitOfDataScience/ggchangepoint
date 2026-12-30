@@ -1,6 +1,6 @@
 # Extending ggchangepoint
 
-This package wraps 53 detectors. It will never wrap all of them, and
+This package wraps 56 detectors. It will never wrap all of them, and
 some of the most interesting ones it *cannot* wrap: `changeforest`
 (Londschien et al. 2023) is on conda-forge only, `ChangepointInference`
 (Jewell et al. 2022) is on GitHub only, `cpss` was removed from CRAN,
@@ -316,8 +316,8 @@ tab <- cpt_methods()
 table(status = tab$status, installed = tab$installed, useNA = "ifany")
 #>            installed
 #> status      TRUE <NA>
-#>   available   53    0
-#>   planned      0    4
+#>   available   56    0
+#>   planned      0    1
 ```
 
 ## What the contract is

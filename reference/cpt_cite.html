@@ -11,7 +11,7 @@ methodological paper without leaving R."><meta property="og:image" content="http
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -72,8 +72,11 @@ methodological paper without leaving R.</p>
 
 
 <dl><dt id="arg-x">x<a class="anchor" aria-label="anchor" href="#arg-x"></a></dt>
-<dd><p>A <code>ggcpt</code> object, a method name (e.g. <code>"pelt"</code>), or
-missing, in which case references for every known method are returned.
+<dd><p>A <code>ggcpt</code> object, a <code><a href="cpt_monitor.html">cpt_monitor()</a></code>, a method
+name (e.g. <code>"pelt"</code>), or missing, in which case references for
+every known method are returned, and for the package's tools that rest on
+a paper of their own (<code>"conformal"</code>, <code>"count_bound"</code>,
+<code>"self_start"</code>, ...).
 A method registered with <code><a href="cpt_register_method.html">cpt_register_method()</a></code> returns
 the citation that registration supplied, or a plain statement that none
 was given.</p></dd>

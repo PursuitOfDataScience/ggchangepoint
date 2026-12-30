@@ -75,22 +75,32 @@ engines:
   dispatch.
 
 - **Search-based methods** (WBS, WBS2, NOT, MOSUM, IDetect, TGUH): use
-  internal model-selection criteria (e.g., sSIC, threshold) and
-  generally *ignore* the `penalty` argument. Specify thresholds via the
-  wrapper's own arguments.
+  internal model-selection criteria (e.g., sSIC, threshold), which
+  `penalty` does not reach. Specify thresholds via the wrapper's own
+  arguments. This holds for every method not named in this list:
+  [`cpt_detect()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_detect.md)
+  warns (class `ggchangepoint_penalty_ignored`) when a penalty is passed
+  to one, and names the argument that does its job.
 
 - **`fastcpd`** takes its penalty as `beta`, on its own scale, and
   defaults to its native `"MBIC"`.
   [`cpt_detect()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_detect.md)
   forwards a numeric `penalty` as `beta`, and translates the three names
   the two packages share (`"MBIC"`, `"BIC"`/`"SIC"`, `"MDL"`). Any other
-  character penalty (`"AIC"`, `"Hannan-Quinn"`, `"sSIC"`, `"None"`) has
-  no fastcpd equivalent and is left to the engine's default rather than
-  being silently approximated; pass `beta` yourself to pin it. Whatever
-  is used is recorded on the result, so
+  name (`"AIC"`, `"Hannan-Quinn"`, `"sSIC"`, `"None"`) has no fastcpd
+  equivalent and is refused; pass a number instead. Whatever is used is
+  recorded on the result, so
   [`print()`](https://rdrr.io/r/base/print.html) and
   [`glance()`](https://generics.r-lib.org/reference/glance.html) report
   the penalty of the fit in hand.
+
+- **`kernel`** measures its cost in units of the distance between
+  observations, so no named penalty applies. Its default is calibrated
+  by permutation; a number is used as it is.
+
+- **`geomcp`** runs PELT on its two mapped series and takes `"MBIC"`,
+  `"BIC"`/`"SIC"`, `"Hannan-Quinn"` or a number, the same number for
+  both.
 
 - **Inference/Bayesian methods** (`smuce`, `bcp`, `bocpd`, `beast`,
   `cpm`, `sn`): are tuned by a significance level, posterior-probability

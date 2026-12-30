@@ -11,7 +11,7 @@ power curve, and the number that belongs in a pre-registration."><meta property=
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -95,7 +95,8 @@ power curve, and the number that belongs in a pre-registration.</p>
 
 
 <dl><dt id="arg-n">n<a class="anchor" aria-label="anchor" href="#arg-n"></a></dt>
-<dd><p>Series length.</p></dd>
+<dd><p>Series length. A vector is answered length by length, which is
+the question "how much longer would I have to measure?".</p></dd>
 
 
 <dt id="arg-sigma">sigma<a class="anchor" aria-label="anchor" href="#arg-sigma"></a></dt>
@@ -145,7 +146,7 @@ a flat line into one rising by <code>jump * sigma</code> over the series.</p></d
 <dt id="arg-location">location<a class="anchor" aria-label="anchor" href="#arg-location"></a></dt>
 <dd><p>Changepoint position, as a fraction of <code>n</code> in
 \((0, 1)\) or an integer position. Defaults to <code>0.5</code>. A vector
-runs one scenario per value.</p></dd>
+is answered value by value, at every <code>n</code>.</p></dd>
 
 
 <dt id="arg-noise">noise<a class="anchor" aria-label="anchor" href="#arg-noise"></a></dt>
@@ -186,9 +187,13 @@ simulation loop does not pin the loop's own stream.</p></dd>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A list with <code>jump</code> (the smallest change reaching
-  <code>power</code>), <code>achieved_power</code>, <code>mc_se</code>, and the
-  <code>trace</code> of evaluations, with <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> and <code><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">tidy()</a></code>
-  (one row) methods.</p>
+  <code>power</code>), <code>achieved_power</code>, <code>mc_se</code>, <code>n</code>,
+  <code>location</code>, <code>note</code> (why there is no answer inside
+  <code>range</code>, or <code>NULL</code>) and the <code>trace</code> of evaluations. With
+  several values of <code>n</code> or <code>location</code> each of these has one
+  element per scenario, and <code>trace</code> says which scenario each
+  evaluation belongs to. With <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> and <code><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">tidy()</a></code> (one row
+  per scenario) methods.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
@@ -198,9 +203,8 @@ simulation loop does not pin the loop's own stream.</p></dd>
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="co"># \donttest{</span></span></span>
-<span class="r-in"><span><span class="co"># n_sim = 10, max_iter = 3: the search is n_sim detector fits per</span></span></span>
-<span class="r-in"><span><span class="co"># iteration, and n_sim = 30 with max_iter = 4 measured 5.4 s against</span></span></span>
-<span class="r-in"><span><span class="co"># CRAN's 5 s example budget. Raise both for a usable answer.</span></span></span>
+<span class="r-in"><span><span class="co"># The search makes n_sim fits per iteration. These settings keep the</span></span></span>
+<span class="r-in"><span><span class="co"># example short; leave both at their defaults for a usable answer.</span></span></span>
 <span class="r-in"><span><span class="fu">cpt_min_detectable</span><span class="op">(</span>n <span class="op">=</span> <span class="fl">200</span>, n_sim <span class="op">=</span> <span class="fl">10</span>, max_iter <span class="op">=</span> <span class="fl">3</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Smallest detectable change</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   Target power:      0.8</span>

@@ -35,12 +35,17 @@ of 120 weeks can show:
 
 alone <- cpt_panel(stores, pooling = "none", index = weeks)
 alone$common
-#> # A tibble: 2 × 7
-#>      cp cp_index   n_support share support   statistic source 
-#>   <int> <date>         <int> <dbl> <list>        <dbl> <chr>  
-#> 1    62 2025-03-03         6 0.2   <chr [6]>        NA aligned
-#> 2    90 2025-09-15         5 0.167 <chr [5]>        NA aligned
+#> # A tibble: 3 × 8
+#>      cp cp_index   n_support share support   statistic source  p_value
+#>   <int> <date>         <int> <dbl> <list>        <dbl> <chr>     <dbl>
+#> 1    60 2025-02-17         3 0.1   <chr [3]>        NA aligned   0.542
+#> 2    66 2025-03-31         3 0.1   <chr [3]>        NA aligned   0.542
+#> 3    90 2025-09-15         5 0.167 <chr [5]>        NA aligned   0.003
 ```
+
+`p_value` compares each of these with how often as many stores would
+line up within a week or two if their changes were unrelated. The
+competitor stands out; the promotion does not.
 
 Pooling asks a different question: is there a change that the stores
 share? The pooled search adds up the evidence of all thirty at every
@@ -87,9 +92,9 @@ Two details make those tests trustworthy. Each store is tested at a week
 chosen by the *other* stores, so no store can pick the split that suits
 its own noise; and the p-values of one changepoint are adjusted across
 the stores. On panels like this one the false discovery rate of the
-support calls was 0.025 at a nominal 0.05 (the full measurements are in
+support calls was 0.024 at a nominal 0.05 (the full measurements are in
 [`?cpt_panel`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_panel.md),
-and two of them ship in `cpt_calibration`).
+and three of them ship in `cpt_calibration`).
 
 A common changepoint that no single store supports is not a
 contradiction. It is the case pooling exists for: a shift the panel
@@ -118,7 +123,7 @@ fit <- cpt_detect(y, method = "pelt")
 reg <- cpt_regimes(fit)
 reg
 #> ggcpt_regimes (2 regimes over 5 segments)
-#>   Source:             estimated from the segments' mean, chosen by BIC
+#>   Source:             estimated from the segments' mean, their number chosen by BIC
 #>   Recurring:          regime 1, 2
 #> 
 #> # A tibble: 2 × 6
@@ -147,9 +152,9 @@ reg$transitions
 #>    2 2 0
 ```
 
-Measured on 400 such series (two levels alternating over five segments
+Measured on 2,000 such series (two levels alternating over five segments
 of 100), two regimes were chosen in 90% of series when the levels were
-one noise standard deviation apart and 95% at 1.5.
+one noise standard deviation apart and 94% at 1.5.
 
 ### When a changepoint model is the wrong tool
 

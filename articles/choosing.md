@@ -1,6 +1,6 @@
 # Choosing a Method: a Decision Tree and a Cheatsheet
 
-“Which of these 53 do I want?” is the first question every new user has.
+“Which of these 56 do I want?” is the first question every new user has.
 This page answers it three ways: a tree to walk, a cheatsheet to scan,
 and
 [`cpt_recommend()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_recommend.md),
@@ -14,18 +14,30 @@ when the page is built, so it cannot drift from the registry.
 Pick the method from what you know about the problem, before you see
 what each method says about your series. A method chosen because it
 found a change carries no valid p-value, and that selection is the
-easiest mistake to make with 53 methods behind one call.
+easiest mistake to make with 56 methods behind one call.
 
 ## The tree
 
     What arrives?
     |
     +-- data still arriving, and you want an alarm ---> cpt_monitor()
-    |                                                   (edetector, cpm, ocd)
+    |       one stream         --> "edetector", "cusum", "ewma", "focus", "cpm"
+    |       no baseline yet    --> self_start = TRUE
+    |       a vector at a time --> "ocd"
+    |
     +-- a formula: did a regression's relationship change?
     |       ---> cpt_detect(y ~ x, data, method = "strucchange" | "segmented" | "fastcpd")
     |
-    +-- several series that should change together ---> the multivariate methods
+    +-- texts, networks, images, curves: anything with a distance
+    |       ---> cpt_detect(dist(...), method = "kernel")
+    |
+    +-- several measurements of one system, changing at the same moments
+    |       ---> the multivariate methods; cpt_attribute() says which changed
+    |
+    +-- many related series
+    |       which changes do they share, and who carries them? ---> cpt_panel()
+    |       which of them changed at all?                      ---> cpt_screen()
+    |       each on its own                                    ---> cpt_batch()
     |
     +-- one finished series. What changes?
         |
@@ -33,15 +45,17 @@ easiest mistake to make with 53 methods behind one call.
         |     is the noise independent?   yes --> see "A change in mean" below
         |                                 no  --> cpt_assumptions() says so; see
         |                                         "Autocorrelated noise"
-        +-- its spread, or level and spread together --> change_in = "var" / "meanvar"
-        +-- its slope, the level staying continuous   --> change_in = "slope"
-        +-- its whole distribution                    --> change_in = "distribution"
-        +-- counts, 0/1 outcomes, waiting times       --> family = "poisson" |
-                                                          "binomial" | "exponential"
+        +-- its level, for a while, and then it returns --> method = "capa"
+        +-- its state, among a few that recur           --> cpt_regimes()
+        +-- its spread, or level and spread together    --> change_in = "var" / "meanvar"
+        +-- its slope, the level staying continuous     --> change_in = "slope"
+        +-- its whole distribution                      --> change_in = "distribution"
+        +-- counts, 0/1 outcomes, waiting times         --> family = "poisson" |
+                                                            "binomial" | "exponential"
 
 ## A change in mean
 
-40 methods detect a change in mean. Which of them depends on three
+42 methods detect a change in mean. Which of them depends on three
 things.
 
 **How long is the series?** The univariate ones measured to fit a
@@ -78,7 +92,50 @@ posterior over locations: `bcp`, `bocpd`, `beast`, `mcp`.
 **Is the noise on unit scale?** These were measured to give a different
 answer on the same series in different units, so standardise first or
 choose another: `pelt`, `binseg`, `segneigh`, `amoc`, `fpop`, `geomcp`,
-`envcpt`, `var`.
+`var`.
+
+## How large a penalty?
+
+`pelt`, `binseg`, `segneigh`, `fpop`, `gfpop`, `np`, `cpop`, `decafs`,
+`fastcpd` weigh every changepoint against a penalty. The usual ones
+assume independent noise of unit variance.
+[`cpt_calibrate()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_calibrate.md)
+finds the one that fits your series: it simulates series with the same
+noise and no change, and returns the smallest penalty at which the
+method stays silent on 95% of them.
+
+``` r
+
+set.seed(5)
+y <- as.numeric(arima.sim(list(ar = 0.5), 300)) + rep(c(0, 2.5), each = 150)
+cpt_detect(y, method = "pelt")$changepoints$cp
+#> [1]  10  26 151
+cal <- cpt_calibrate(y, method = "pelt", seed = 1)
+cal
+#> ggcpt_calibration (method: pelt, change in mean, n = 300)
+#>   Penalty:       41.88
+#>   Target:        a changepoint in 5% of series like this one without a change
+#>   Realised:      3.5% of 199 fresh ones (95% interval 1.4% to 7.1%)
+#>   Default:       73% at the method's own penalty
+#>   Drawn from:    AR(1) noise, lag-one correlation 0.53, taken as 0.58, sd 1.14 around 2 levels
+cpt_detect(y, method = "pelt", penalty = cal)$changepoints$cp
+#> [1] 151
+```
+
+``` r
+
+ggplot2::autoplot(cal)
+```
+
+![Share of simulated series without a change in which one is reported,
+falling as the penalty rises, with the chosen penalty
+marked](choosing_files/figure-html/calibrate-plot-1.png)
+
+On series without a change, the penalty calibrated on the same series
+kept false alarms at 5% or below for independent, heavy-tailed and
+autocorrelated noise (`cpt_calibration`). A calibrated penalty cannot
+give back the power that dependence costs. When the printed result says
+the dependence is strong, a method that models it is the better choice:
 
 ## Autocorrelated noise
 
@@ -93,12 +150,12 @@ head(ar[order(-ar$hits, ar$fp), c("call", "hits", "fp")], 6)
 #> # A tibble: 6 × 3
 #>   call                                                       hits    fp
 #>   <chr>                                                     <dbl> <dbl>
-#> 1 "cpt_detect(x, method = \"kcp\")"                           1.9   0.3
-#> 2 "cpt_detect(x, method = \"bfast\")"                         1.6   1  
-#> 3 "cpt_detect(x, method = \"ga\")"                            1.2   0.3
-#> 4 "cpt_detect(x, method = \"nsp\", variant = \"selfnorm\")"   1.2   0.8
-#> 5 "cpt_detect(x, method = \"pettitt\")"                       0.8   0.2
-#> 6 "cpt_detect(x, method = \"buishand\")"                      0.7   0.3
+#> 1 "cpt_detect(x, method = \"kcp\")"                          1.75  0.2 
+#> 2 "cpt_detect(x, method = \"wcm\")"                          1.7   0.55
+#> 3 "cpt_detect(x, method = \"sn\")"                           1.57  0.98
+#> 4 "cpt_detect(x, method = \"nsp\", variant = \"selfnorm\")"  1.4   0.6 
+#> 5 "cpt_detect(x, method = \"ga\")"                           1.23  0.22
+#> 6 "cpt_detect(x, method = \"buishand\")"                     0.85  0.15
 ```
 
 A general-purpose detector on the same data, for comparison:
@@ -110,15 +167,15 @@ subset(cpt_noise_benchmark, regime == "ar1" & method == "pelt" &
 #> # A tibble: 1 × 3
 #>   call                                hits    fp
 #>   <chr>                              <dbl> <dbl>
-#> 1 "cpt_detect(x, method = \"pelt\")"   1.7   1.5
+#> 1 "cpt_detect(x, method = \"pelt\")"  1.77  1.23
 ```
 
 ## Counts, binary outcomes and waiting times
 
 Methods that fit a Poisson cost: `pelt`, `binseg`, `segneigh`, `amoc`,
-`smuce`, `bocpd`, `segmented`, `fastcpd`, `binsegrcpp`. A binomial cost:
-`smuce`, `cpm`, `segmented`, `fastcpd`. An exponential cost: `pelt`,
-`binseg`, `segneigh`, `amoc`, `cpm`, `fastcpd`.
+`smuce`, `bocpd`, `segmented`, `fastcpd`, `binsegrcpp`, `gfpop`. A
+binomial cost: `smuce`, `cpm`, `segmented`, `fastcpd`. An exponential
+cost: `pelt`, `binseg`, `segneigh`, `amoc`, `cpm`, `fastcpd`, `gfpop`.
 [`cpt_families()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_families.md)
 has the engine call each combination becomes.
 
@@ -139,15 +196,24 @@ before reporting it.
 | A default for one series, one kind of change | `cpt_detect(x)` (`pelt`, on standardised data) |
 | Intervals for the locations | `cpt_detect(x, method = "smuce")`, `"strucchange"`, `"nsp"` |
 | A posterior probability of change at each time | `method = "bcp"`, `"beast"`, `"bocpd"` |
-| Robustness to outliers | `cpt_detect(x, method = "binsegrcpp", family = "l1")` |
+| A penalty that fits my noise | `cpt_detect(x, penalty = cpt_calibrate(x))` |
+| Autocorrelated noise | `method = "wcm"`, `"kcp"`, `"ga"`, `"decafs"` |
+| Robustness to outliers | `cpt_detect(x, method = "gfpop", robust_k = 3)`, or `method = "binsegrcpp", family = "l1"` |
 | A change in slope | `cpt_detect(x, method = "cpop", change_in = "slope")` |
 | Counts | `cpt_detect(x, method = "pelt", family = "poisson")` |
 | 0/1 outcomes | `cpt_detect(x, method = "smuce", family = "binomial")` |
 | A regression break | `cpt_detect(y ~ x, data = d, method = "strucchange")` |
-| Several series at once | `cpt_detect(X, method = "inspect")`, `"geomcp"`, `"ecp"` |
+| Several measurements at once | `cpt_detect(X, method = "inspect")`, `"geomcp"`, `"ecp"`, `"sbs"` |
+| Many related series | `cpt_panel(X)` |
+| Which of many series changed | `cpt_screen(X)` |
+| A stretch that returns to normal | `cpt_detect(x, method = "capa")` |
+| States that recur | `cpt_regimes(fit)` |
+| Texts, networks, images | `cpt_detect(dist(features), method = "kernel")` |
 | A long series (10^6) | `method = "pelt"`, `"fpop"`, `"binsegrcpp"`, `"mosum"` |
 | An alarm as data arrive | `cpt_monitor("edetector", baseline = b)` |
+| An alarm, with no history | `cpt_monitor("cusum", self_start = TRUE)` |
 | A test at a date fixed in advance | `cpt_test_at(x, when = date)` |
+| How many changes are beyond doubt | `cpt_count_bound(fit)` |
 | To know whether to believe the answer | `cpt_assumptions(fit)`, `cpt_robustness(fit)` |
 
 ## The same answer in code
@@ -162,26 +228,29 @@ reason:
 cpt_recommend(noise = "autocorrelated", n = 5000, n_expected = 2)
 #> Recommended methods for: univariate series, change in mean, autocorrelated noise, n = 5000, 2 change(s) expected
 #> 
-#> 1. cpt_detect(x, method = "binseg")
-#>    measured: 1.7 of 2 changes found, 1.3 spurious per series
+#> 1. cpt_detect(x, method = "wcm")
+#>    measured: 1.7 of 2 changes found and 0.55 false per series (n = 300)
 #>    why: handles change_in = "mean"; measured under autocorrelated noise; fast at this length
-#>    caveat: 1.3 spurious changepoints per series measured under autocorrelated noise; check the fit with cpt_assumptions()
-#> 2. cpt_detect(x, method = "fpop")
-#>    measured: 1.7 of 2 changes found, 1.4 spurious per series
+#> 2. cpt_detect(x, method = "decafs")
+#>    measured: 0.78 of 2 changes found and 0.17 false per series (n = 300)
 #>    why: handles change_in = "mean"; measured under autocorrelated noise; fast at this length
-#>    caveat: 1.4 spurious changepoints per series measured under autocorrelated noise; check the fit with cpt_assumptions()
-#> 3. cpt_detect(x, method = "pelt")
-#>    measured: 1.7 of 2 changes found, 1.5 spurious per series
-#>    why: handles change_in = "mean"; measured under autocorrelated noise; fast at this length
-#>    caveat: 1.5 spurious changepoints per series measured under autocorrelated noise; check the fit with cpt_assumptions()
-#> 4. cpt_detect(x, method = "decafs")
-#>    measured: 0.5 of 2 changes found, 0.3 spurious per series
-#>    why: handles change_in = "mean"; measured under autocorrelated noise; fast at this length
-#> 5. cpt_detect(x, method = "fastcpd", family = "ar")
-#>    measured: 0.2 of 2 changes found, 0 spurious per series
-#>    why: handles change_in = "mean"; its best setting under autocorrelated noise is family = "ar"; measured under autocorrelated noise; fast at this length
+#> 3. cpt_detect(x, method = "kcp")
+#>    measured: 1.75 of 2 changes found and 0.2 false per series (n = 300)
+#>    why: handles change_in = "mean"; measured under autocorrelated noise
+#>    caveat: slow at n = 5,000
+#> 4. cpt_detect(x, method = "ga")
+#>    measured: 1.23 of 2 changes found and 0.22 false per series (n = 300)
+#>    why: handles change_in = "mean"; measured under autocorrelated noise
+#>    caveat: slow at n = 5,000
+#> 5. cpt_detect(x, method = "sn")
+#>    measured: 1.57 of 2 changes found and 0.98 false per series (n = 300)
+#>    why: handles change_in = "mean"; measured under autocorrelated noise
+#>    caveat: slow at n = 5,000
 #> 
 #> (34 further candidate(s); the full table is the return value.)
+#> 
+#> Methods with a penalty (pelt, fpop, np, ...) are scored at their default one, which
+#> assumes independent Gaussian noise. cpt_calibrate(x) sets it to the noise in your series.
 #> 
 #> Cite the method you use with cpt_cite(). Cross-check the choice with
 #> cpt_robustness() and cpt_assumptions().
@@ -197,9 +266,9 @@ fit <- suppressWarnings(cpt_detect(as.numeric(arima.sim(list(ar = 0.7), 400)),
                                    method = "pelt"))
 head(cpt_recommend(fit = fit)[, c("method", "call", "why")], 3)
 #> # A tibble: 3 × 3
-#>   method call                                 why                               
-#>   <chr>  <chr>                                <chr>                             
-#> 1 kcp    "cpt_detect(x, method = \"kcp\")"    "handles change_in = \"mean\"; me…
-#> 2 ga     "cpt_detect(x, method = \"ga\")"     "handles change_in = \"mean\"; me…
-#> 3 binseg "cpt_detect(x, method = \"binseg\")" "handles change_in = \"mean\"; me…
+#>   method call                              why                                  
+#>   <chr>  <chr>                             <chr>                                
+#> 1 kcp    "cpt_detect(x, method = \"kcp\")" "handles change_in = \"mean\"; measu…
+#> 2 wcm    "cpt_detect(x, method = \"wcm\")" "handles change_in = \"mean\"; measu…
+#> 3 ga     "cpt_detect(x, method = \"ga\")"  "handles change_in = \"mean\"; measu…
 ```

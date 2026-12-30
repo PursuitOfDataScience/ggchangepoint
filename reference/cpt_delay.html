@@ -23,7 +23,7 @@ signature it could not.)"><meta property="og:image" content="https://pursuitofda
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -108,7 +108,9 @@ signature it could not.)</p>
 <dt id="arg-truth">truth<a class="anchor" aria-label="anchor" href="#arg-truth"></a></dt>
 <dd><p>Integer vector of true changepoint positions, on the same
 clock as the alarms. When <code>object</code> is a monitor built by
-<code><a href="cpt_replay.html">cpt_replay()</a></code> the baseline offset is applied automatically.</p></dd>
+<code><a href="cpt_replay.html">cpt_replay()</a></code> the baseline offset is applied automatically.
+A changepoint is the last observation before the change, so an alarm at
+that observation is a false one and the shortest delay is 1.</p></dd>
 
 
 <dt id="arg-max-delay">max_delay<a class="anchor" aria-label="anchor" href="#arg-max-delay"></a></dt>
@@ -148,15 +150,15 @@ false alarms rather than late detections. Defaults to <code>Inf</code>.</p></dd>
 <span class="r-out co"><span class="r-pr">#&gt;</span> ggcpt_delay</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   True changes:       1</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   Detected:           1</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   Mean delay:         16</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   Median delay:       16</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   False alarms:       4</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   Average run length: 75</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   Mean delay:         10</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   Median delay:       10</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   False alarms:       2</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   Average run length: 150</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># A tibble: 1 × 4</span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   truth alarm delay detected</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;int&gt;</span> <span style="color: #949494; font-style: italic;">&lt;int&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;lgl&gt;</span>   </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">1</span>   200   216    16 TRUE    </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">1</span>   200   210    10 TRUE    </span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

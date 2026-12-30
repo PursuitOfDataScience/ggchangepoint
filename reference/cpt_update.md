@@ -8,7 +8,7 @@ is returned, so the idiom is `mon <- cpt_update(mon, new_obs)`.
 ## Usage
 
 ``` r
-cpt_update(monitor, new_obs)
+cpt_update(monitor, new_obs, index = NULL)
 ```
 
 ## Arguments
@@ -20,7 +20,15 @@ cpt_update(monitor, new_obs)
 - new_obs:
 
   New observations: a numeric vector, or a matrix with rows as time
-  points for a multivariate monitor.
+  points for a multivariate monitor. A `ts`, `xts`, `zoo` or `tsibble`
+  object brings its own time stamps.
+
+- index:
+
+  Optional time stamps, one per new observation. The alarm log then says
+  when each alarm and the change behind it were, as `alarm_index` and
+  `cp_index`. A monitor takes time stamps with every update or with
+  none.
 
 ## Value
 
@@ -43,8 +51,8 @@ set.seed(2026)
 mon <- cpt_monitor("edetector", baseline = rnorm(100))
 mon <- cpt_update(mon, c(rnorm(50), rnorm(50, 3)))
 alarms(mon)
-#> # A tibble: 1 × 3
-#>    time statistic threshold
-#>   <int>     <dbl>     <dbl>
-#> 1    51      134.       100
+#> # A tibble: 1 × 4
+#>    time statistic threshold    cp
+#>   <int>     <dbl>     <dbl> <int>
+#> 1    51      134.       100    50
 ```

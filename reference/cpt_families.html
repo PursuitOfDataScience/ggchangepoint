@@ -17,7 +17,7 @@ and the engine call each becomes."><meta property="og:image" content="https://pu
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -136,8 +136,8 @@ binomial, exponential and gamma requests use <code>change_in = "mean"</code>.</p
 <p>A grammar that marks the changing parameter
 (<code>poisson(rate = NA)</code>, <code>normal(mean = NA, sd = 1)</code>) would unify
 <code>change_in</code>, <code>family</code> and the formula interface in one
-expression, and measured against the fifty methods it fits 42 of them
-cleanly. It is deferred to 1.0, where <code>change_in</code> can be replaced
+expression, and measured against the fifty methods of 0.6.0 it fits 42
+of them cleanly. It is deferred to 1.0, where <code>change_in</code> can be replaced
 rather than joined by a second idiom, and this table is the first half of
 it: <code>change_in = "mean", family = "poisson"</code> already means
 <code>poisson(rate = NA)</code> internally.</p>
@@ -163,8 +163,8 @@ it: <code>change_in = "mean", family = "poisson"</code> already means
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">6</span> pelt   var       gaussian    <span style="color: #949494;">"</span>changepoint::cpt.var(method = \"PELT\")<span style="color: #949494;">"</span>   <span style="color: #BB0000;">NA</span>   </span>
 <span class="r-in"><span><span class="co"># every method that can fit a Poisson rate</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/unique.html" class="external-link">unique</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/subset.html" class="external-link">subset</a></span><span class="op">(</span><span class="fu">cpt_families</span><span class="op">(</span><span class="op">)</span>, <span class="va">family</span> <span class="op">==</span> <span class="st">"poisson"</span><span class="op">)</span><span class="op">$</span><span class="va">method</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "pelt"       "binseg"     "segneigh"   "amoc"       "smuce"     </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [6] "bocpd"      "segmented"  "fastcpd"    "binsegrcpp"</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  [1] "pelt"       "binseg"     "segneigh"   "amoc"       "smuce"     </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  [6] "bocpd"      "segmented"  "fastcpd"    "binsegrcpp" "gfpop"     </span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">counts</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Poisson.html" class="external-link">rpois</a></span><span class="op">(</span><span class="fl">100</span>, <span class="fl">3</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/stats/Poisson.html" class="external-link">rpois</a></span><span class="op">(</span><span class="fl">100</span>, <span class="fl">9</span><span class="op">)</span><span class="op">)</span></span></span>

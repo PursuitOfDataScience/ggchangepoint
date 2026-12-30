@@ -151,6 +151,23 @@ test for with [`is.null()`](https://rdrr.io/r/base/NULL.html):
   `TRUE` when the result came from a user-registered detector rather
   than a wired engine.
 
+- `from_dist`:
+
+  `TRUE` for a
+  [`kernel_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/kernel_wrapper.md)
+  fit of a `dist` object: `$data$value` is then the first principal
+  coordinate of the distances, for drawing.
+
+- `engine_args`:
+
+  the engine arguments the fit was made with, which the tools that
+  re-run it replay.
+
+- `constraints`:
+
+  the `fixed`, `within`, `min_segment` and `min_effect` it was made
+  under.
+
 [`as_ggcpt()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/as_ggcpt.md)
 is the validating way to build one of these from the outside; this
 constructor does not check its arguments.

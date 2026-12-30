@@ -39,7 +39,8 @@ print(x, ...)
 
 - n:
 
-  Series length.
+  Series length. A vector is answered length by length, which is the
+  question "how much longer would I have to measure?".
 
 - sigma:
 
@@ -88,7 +89,8 @@ print(x, ...)
 - location:
 
   Changepoint position, as a fraction of `n` in \\(0, 1)\\ or an integer
-  position. Defaults to `0.5`. A vector runs one scenario per value.
+  position. Defaults to `0.5`. A vector is answered value by value, at
+  every `n`.
 
 - noise:
 
@@ -128,10 +130,13 @@ print(x, ...)
 ## Value
 
 A list with `jump` (the smallest change reaching `power`),
-`achieved_power`, `mc_se`, and the `trace` of evaluations, with
-[`print()`](https://rdrr.io/r/base/print.html) and
-[`tidy()`](https://generics.r-lib.org/reference/tidy.html) (one row)
-methods.
+`achieved_power`, `mc_se`, `n`, `location`, `note` (why there is no
+answer inside `range`, or `NULL`) and the `trace` of evaluations. With
+several values of `n` or `location` each of these has one element per
+scenario, and `trace` says which scenario each evaluation belongs to.
+With [`print()`](https://rdrr.io/r/base/print.html) and
+[`tidy()`](https://generics.r-lib.org/reference/tidy.html) (one row per
+scenario) methods.
 
 ## See also
 
@@ -141,9 +146,8 @@ methods.
 
 ``` r
 # \donttest{
-# n_sim = 10, max_iter = 3: the search is n_sim detector fits per
-# iteration, and n_sim = 30 with max_iter = 4 measured 5.4 s against
-# CRAN's 5 s example budget. Raise both for a usable answer.
+# The search makes n_sim fits per iteration. These settings keep the
+# example short; leave both at their defaults for a usable answer.
 cpt_min_detectable(n = 200, n_sim = 10, max_iter = 3, seed = 1)
 #> Smallest detectable change
 #>   Target power:      0.8

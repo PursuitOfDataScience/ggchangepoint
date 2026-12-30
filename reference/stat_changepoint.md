@@ -46,7 +46,10 @@ stat_changepoint(
 
 - ...:
 
-  Other arguments passed to the geom.
+  Further arguments. Those the detector takes
+  ([`cpt_detect()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_detect.md)'s
+  own, such as `penalty` and `min_segment`, and the engine's) go to it,
+  the rest to the geom.
 
 - method:
 
@@ -88,4 +91,8 @@ set.seed(2026)
 d <- data.frame(t = 1:100, y = c(rnorm(50), rnorm(50, 4)))
 ggplot(d, aes(t, y)) + geom_line() +
   stat_changepoint(method = "pelt", colour = "blue")
+
+# the detector's own arguments work here too
+ggplot(d, aes(t, y)) + geom_line() +
+  stat_changepoint(penalty = "BIC", min_segment = 10, colour = "blue")
 ```

@@ -1,7 +1,9 @@
 # Multi-annotator evaluation
 
-Computes averaged covering and F1 scores against multiple annotation
-sets, as used in the Turing Change Point Dataset benchmark.
+The covering and F1 scores of the Turing Change Point Dataset benchmark
+(van den Burg and Williams 2020), for one prediction against several
+annotators, so a number computed here can be set beside the ones in that
+paper.
 
 ## Usage
 
@@ -30,11 +32,8 @@ cpt_metrics_annotated(pred, annotations, n = NULL, margin = 5)
 
 ## Value
 
-A tibble with one row: `n`, `n_annotators`, `n_pred`, and the **four**
-metrics this averages: `precision`, `recall`, `f1` and `covering`. Each
-is a plain unweighted mean of the per-annotator value from
-[`cpt_metrics()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_metrics.md),
-over all `n_annotators` of them.
+A tibble with one row: `n`, `n_annotators`, `n_pred`, `precision`,
+`recall`, `f1` and `covering`.
 
 **This is a narrower table than
 [`cpt_metrics()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_metrics.md)
@@ -55,9 +54,41 @@ three. Score those per annotator with
 and combine them yourself if you want them, so the divisor is yours to
 choose.
 
-`covering` and `f1` are the pair the Turing Change Point Dataset
-benchmark reports, which is why they are the ones averaged here;
-`precision` and `recall` come along as F1's parts.
+`covering` and `f1` are the pair the benchmark reports; `precision` and
+`recall` come along as F1's parts.
+
+## How the scores are defined
+
+These are the definitions of the benchmark's own `metrics.py`, and they
+are not averages of
+[`cpt_metrics()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_metrics.md)
+over annotators:
+
+- **Precision** is the share of predictions matched by a changepoint
+  that *any* annotator marked, so disagreeing with one annotator while
+  agreeing with another is not a false positive.
+
+- **Recall** is computed for each annotator and averaged, so finding
+  what only one annotator marked is rewarded in proportion.
+
+- **F1** is the harmonic mean of those two.
+
+- The start of the series, position 0, is added to the prediction and to
+  every annotator, which keeps all of it defined when somebody marked
+  nothing.
+
+- **Covering** is the average over annotators of the covering metric in
+  [`cpt_metrics()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_metrics.md).
+
+Up to version 0.8.0 the first three were averages of the per-annotator
+scores, which is stricter wherever annotators disagree: a prediction
+that agrees with one of three annotators scored 0.33 where the benchmark
+gives 0.91.
+
+## References
+
+van den Burg, G. J. J. and Williams, C. K. I. (2020). An evaluation of
+change point detection algorithms. arXiv:2003.06222.
 
 ## See also
 

@@ -25,7 +25,7 @@ cpt_install_engines(bundle = "core", dry_run = FALSE, ...)
 
   `"bayesian"`
 
-  :   bcp, ocp, Rbeast.
+  :   bcp, ocp, Rbeast, mcp (which needs the JAGS library).
 
   `"nonparametric"`
 
@@ -33,7 +33,9 @@ cpt_install_engines(bundle = "core", dry_run = FALSE, ...)
 
   `"highdim"`
 
-  :   InspectChangepoint, ocd, changepoint.geo, HDCD, changepoints.
+  :   InspectChangepoint, ocd, changepoint.geo, HDCD, changepoints,
+      hdbinseg (which needs R 4.5 or later, and is skipped on an older
+      one).
 
   `"functional"`
 

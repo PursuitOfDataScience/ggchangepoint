@@ -48,11 +48,8 @@ autoplot(
 - method:
 
   Detection method used to build the candidate ladder. Defaults to
-  `"pelt"`. Taken from `x` when it is a `ggcpt`. The penalised methods
-  (`"pelt"`, `"binseg"`, `"segneigh"`, `"amoc"`, `"fpop"`) give a full
-  nested ladder; the search-based methods tune themselves by an internal
-  criterion and largely ignore `penalty`, so their ladder collapses to
-  one or two rungs and the function warns.
+  `"pelt"`. Taken from `x` when it is a `ggcpt`. Every rung is a
+  segmentation the method itself returns; see the section on the ladder.
 
 - criterion:
 
@@ -60,13 +57,14 @@ autoplot(
 
   `"bic"`
 
-  :   Gaussian BIC over the ladder, \\n\log(\mathrm{RSS}/n) + (2K +
-      1)\log n\\. The first term is the Gaussian profile cost reported
-      in the `cost` column (\\-2\log L\\ up to an additive constant, for
-      a common variance); the parameter count is \\K\\ locations plus
-      \\K + 1\\ segment means. Stated because the `value` column is
-      otherwise not reproducible: both the cost convention and the
-      parameter count vary between authors.
+  :   BIC over the ladder: the `cost` column (\\-2\log L\\ up to an
+      additive constant) plus \\\log n\\ for each parameter, the \\K\\
+      locations included. For a change in mean that is
+      \\n\log(\mathrm{RSS}/n) + (2K + 1)\log n\\: \\K\\ locations and
+      \\K + 1\\ segment means. The section on the score gives the other
+      change types. Stated because the `value` column is otherwise not
+      reproducible: both the cost convention and the parameter count
+      vary between authors.
 
   `"mbic"`
 
@@ -80,19 +78,20 @@ autoplot(
       be expressed by
       [`cpt_penalty()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_penalty.md)'s
       function of \\n\\ and \\k\\ alone. This is the one place in the
-      package where the real Zhang-Siegmund penalty is computed.
+      package where the real Zhang-Siegmund penalty is computed. It is
+      derived for a change in mean; where a segment has two parameters
+      the \\3\\ becomes \\4\\, as in the changepoint package.
 
   `"aic"`
 
-  :   Gaussian AIC over the ladder, \\n\log(\mathrm{RSS}/n) + 2(2K +
-      1)\\: the same cost and the same parameter count as `"bic"`, with
-      \\2\\ in place of \\\log n\\. That penalty does not grow with
-      \\n\\, so it over-selects changepoints, often taking every rung
-      offered: on a 300-point series with changes at 100 and 200,
-      `"bic"` and `"mbic"` both choose \\K = 2\\ and `"aic"` chooses the
-      largest \\K\\ available. Included because people ask for it and
-      because seeing the curve is instructive; `"bic"` or `"mbic"` is
-      the better default.
+  :   AIC over the ladder: the same cost and the same parameter count as
+      `"bic"`, with \\2\\ in place of \\\log n\\. That penalty does not
+      grow with \\n\\, so it over-selects changepoints, often taking
+      every rung offered: on a 300-point series with changes at 100 and
+      200, `"bic"` and `"mbic"` both choose \\K = 2\\ and `"aic"`
+      chooses the largest \\K\\ available. Included because people ask
+      for it and because seeing the curve is instructive; `"bic"` or
+      `"mbic"` is the better default.
 
   `"crops_elbow"`
 
@@ -108,16 +107,19 @@ autoplot(
       crossvalidationCP. This is the criterion with a consistency
       guarantee. It chooses \\K\\ with that package's own least-squares
       estimator (a change in the *mean*), not by re-running `method`,
-      which then supplies the segmentation at that \\K\\. Note that
-      `cpss`, the authors' own package, was removed from CRAN;
-      crossvalidationCP is the supportable route.
+      which then supplies the segmentation at that \\K\\ (the
+      least-squares one where `method` returns none with \\K\\
+      changepoints). Note that `cpss`, the authors' own package, was
+      removed from CRAN; crossvalidationCP is the supportable route.
 
   `"stability"`
 
-  :   the \\K\\ whose changepoints are re-detected most often under
-      within-segment bootstrap resampling. A robustness criterion, not a
-      model-selection one; use it to cross-check the others. It **cannot
-      return** \\K = 0\\.
+  :   the largest \\K\\ whose changepoints are all re-detected, within
+      five positions, in at least 95% of within-segment bootstrap
+      replicates; where no \\K\\ reaches that, the one whose least
+      stable changepoint does best. That lowest re-detection rate is the
+      `value` column. A robustness criterion, not a model-selection one;
+      use it to cross-check the others. It **cannot return** \\K = 0\\.
 
   `"bic"`, `"mbic"` and `"cv"` can return \\K = 0\\; `"aic"` in
   principle can and in practice (measured at \\n = 400\\) picked `k_max`
@@ -145,18 +147,6 @@ autoplot(
   Passed to the detector, and inherited from `x` when `x` is a `ggcpt`
   (an explicit value still wins). Defaults to `"mean"`.
 
-  **The three closed-form criteria assume a change in the mean whatever
-  this is set to.** `"bic"`, `"aic"` and `"mbic"` all score the ladder
-  with the Gaussian profile cost \\n\log(\mathrm{RSS}/n)\\ (the deviance
-  for a change in mean with a common variance), so on a
-  `change_in = "var"` ladder the *candidates* come from the variance
-  detector while the *score* does not, and splitting a segment whose
-  mean did not move barely reduces \\\mathrm{RSS}\\: the criterion will
-  tend to choose \\K = 0\\ on a real variance change. Use `"stability"`
-  there, which scores by re-detection with the same `change_in` and so
-  carries no such assumption. `"cv"` does not help: its estimator is a
-  least-squares change in the mean as well.
-
 - index:
 
   Optional time index (a vector of dates, or a `ts`, `xts`, `zoo` or
@@ -174,9 +164,12 @@ autoplot(
 
 - ...:
 
-  Additional arguments passed to
-  [`cpt_detect()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_detect.md)
-  when the ladder is built by repeated detection.
+  Additional arguments for
+  [`cpt_detect()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_detect.md):
+  `family`, `min_segment` and the engine's own. A fit passed as `x`
+  brings the ones it was made with. `penalty` is what the ladder varies,
+  so a value given here is used only where `criterion = "stability"`
+  runs the detector again.
 
 - object:
 
@@ -207,6 +200,54 @@ list-column), `k` (the chosen number), `fit` (the `ggcpt` at that
 [`autoplot()`](https://ggplot2.tidyverse.org/reference/autoplot.html)
 with `plot_type = "criterion"`, `"segmentation"` or `"ladder"`.
 
+## The ladder
+
+A rung is a segmentation the method returns, so what a ladder holds
+depends on the method:
+
+- `"segneigh"`: the optimal segmentation with exactly \\K\\
+  changepoints, for every \\K\\.
+
+- `"binseg"` and `"binsegrcpp"`: the nested path of binary segmentation,
+  one split at a time.
+
+- The methods with a penalty (`"pelt"`, `"fpop"`, `"np"`, `"cpop"`,
+  ...): every segmentation with up to `k_max` changepoints that is
+  returned as the penalty moves over its range, found by interval
+  subdivision as CROPS does (Haynes, Eckley and Fearnhead 2017). Some
+  values of \\K\\ are optimal under no penalty and are absent. The fit
+  chosen from such a ladder records the penalty that gives it, so tools
+  that run it again find the same changepoints.
+
+- `"amoc"`: no change, or its one change.
+
+- Methods that tune themselves in another way return one segmentation;
+  the function warns that there is nothing to choose.
+
+## The score
+
+The criteria score a candidate with the model it was found under. With
+\\l_i\\ the length of segment \\i\\, the `cost` column is
+
+- change in mean: \\n\log(\mathrm{RSS}/n)\\, \\2K + 1\\ parameters;
+
+- change in variance: \\\sum_i l_i\log s_i^2\\ about the mean of the
+  series, \\2K + 1\\ parameters;
+
+- change in mean and variance: the same about each segment's own mean,
+  \\3K + 2\\ parameters;
+
+- change in slope: \\n\log(\mathrm{RSS}/n)\\ of the best continuous
+  broken line, \\2K + 2\\ parameters;
+
+- `family = "poisson"` and the others: minus twice that family's
+  log-likelihood, \\2K + 1\\ parameters.
+
+For any other change type (a change in distribution, say) the score is
+the one for a change in mean and the function warns;
+`criterion = "stability"` scores by re-detection and carries no such
+assumption. `"cv"` always looks for changes in the mean.
+
 ## References
 
 Zou C, Wang G, Li R (2020). “Consistent selection of the number of
@@ -223,6 +264,8 @@ data.” *Biometrics*, **63**(1), 22–32.
 Haynes K, Eckley IA, Fearnhead P (2017). “Computationally efficient
 changepoint detection for a range of penalties.” *Journal of
 Computational and Graphical Statistics*, **26**(1), 134–143.
+[doi:10.1080/10618600.2015.1116445](https://doi.org/10.1080/10618600.2015.1116445)
+.
 
 ## See also
 
@@ -249,9 +292,9 @@ sel
 #> 2     1 233.  217.   FALSE 
 #> 3     2  20.8  -6.60 TRUE  
 #> 4     3  25.4 -13.0  FALSE 
-#> 5     4  30.1 -19.2  FALSE 
-#> 6     5  35.3 -24.9  FALSE 
-#> 7     6  40.9 -30.3  FALSE 
+#> 5     4  29.8 -19.5  FALSE 
+#> 6     5  34.4 -25.9  FALSE 
+#> 7     6  39.5 -31.8  FALSE 
 ggplot2::autoplot(sel)
 
 ggplot2::autoplot(sel, plot_type = "ladder")

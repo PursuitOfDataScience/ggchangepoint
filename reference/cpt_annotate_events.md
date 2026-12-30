@@ -1,13 +1,14 @@
 # Match detected changepoints to known events
 
-Joins a table of real-world events to a detection result and reports all
-three outcomes: changepoints an event explains, changepoints no event
-explains, and events no changepoint found. Matching reuses the same
-tolerance rule as
-[`cpt_metrics()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_metrics.md)
-and
-[`cpt_consensus()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_consensus.md),
-so the package has one notion of "close enough" throughout.
+Joins a table of real-world events to a detection result and reports
+every outcome: changepoints an event explains, changepoints no event
+explains, events no changepoint found, and events that lie outside the
+series. Matching reuses the same rule as
+[`cpt_metrics()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_metrics.md):
+one event to one changepoint, as many pairs within `tolerance` as
+possible, and of those the closest. When two events are equally close,
+the one just after the changepoint is taken, because `cp` is the last
+observation *before* the change.
 
 ## Usage
 
@@ -42,15 +43,18 @@ autoplot(object, repel = NULL, ...)
   A data frame of events with a location column and a label column. The
   location may be on the position scale or, when the result carries a
   time index, on the index scale (dates, say); which one is detected
-  automatically from the column's type and reported. An event whose
-  location cannot be placed on the series (a missing value, text that is
-  not a number, or a date string against a `Date` index) is left out of
-  all three outcomes, with a warning that names it.
+  automatically from the column's type. A `Date` column is accepted for
+  a `POSIXct` index and the other way round (a date is the start of that
+  day in the index's time zone); dates for a result without a time index
+  are an error. An event whose location cannot be read at all (a missing
+  value, text that is not a number, or a date string against a `Date`
+  index) is left out of every outcome, with a warning that names it.
 
 - location:
 
   Name of the location column. Defaults to the first column whose type
-  matches the result's index (or the first numeric column).
+  matches the result's index, else the first date or time column, else
+  the first numeric one.
 
 - label:
 
@@ -93,18 +97,26 @@ A `ggcpt_events` object: a list with
 
   events with no changepoint (`event`, `event_value`, `event_position`).
 
+- `outside`:
+
+  events before the first observation, or a full step or more after the
+  last, in the same columns with `event_position` `NA`. They are neither
+  detected nor missed: the series has nothing to say about them.
+
 `matched` and `unexplained` carry `cp_index`, the changepoint on the
 original scale, when (and only when) the result carries a time index, so
 `"cp_index" %in% names(x)` is the test for it.
 
 [`tidy()`](https://generics.r-lib.org/reference/tidy.html) flattens
-those three slots into **one** table with a `status` column, and the row
-count is therefore the number of changepoints *plus* the number of
-events, not either one alone. The three values are `"matched"` (a pair:
-both `cp` and `event` filled, with `distance`),
+those slots into **one** table with a `status` column and one row per
+pair, unexplained changepoint and unmatched event. The values are
+`"matched"` (a pair: both `cp` and `event` filled, with `distance`),
 `"unexplained_changepoint"` (a changepoint with no event: `cp` filled,
-`event` and `distance` `NA`) and `"undetected_event"` (an event with no
-changepoint: `event` and `position` filled, `cp` and `distance` `NA`).
+`event` and `distance` `NA`), `"undetected_event"` (an event with no
+changepoint: `event` and `position` filled, `cp` and `distance` `NA`)
+and `"event_outside_series"` (`position` `NA` as well). The event's own
+location is in `event_value`, and `cp_index` is there whenever the
+result has an index.
 
 **Filter on `status`, not on `is.na(cp)`.** An
 `"unexplained_changepoint"` row has a non-missing `cp`, so

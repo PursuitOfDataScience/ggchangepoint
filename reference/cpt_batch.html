@@ -15,7 +15,7 @@ future.apply package is available, with parallel-safe RNG."><meta property="og:i
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -77,6 +77,7 @@ vectors. Honours <code><a href="https://future.futureverse.org/reference/plan.ht
 <span>  index <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  seed <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  keep_fit <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  on_error <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"stop"</span>, <span class="st">"record"</span><span class="op">)</span>,</span>
 <span>  <span class="va">...</span></span>
 <span><span class="op">)</span></span>
 <span></span>
@@ -96,7 +97,9 @@ vectors. Honours <code><a href="https://future.futureverse.org/reference/plan.ht
 
 <dl><dt id="arg-x">x<a class="anchor" aria-label="anchor" href="#arg-x"></a></dt>
 <dd><p>For <code>cpt_batch()</code>, a numeric matrix or data frame (columns
-are series) or a list of numeric vectors; for the <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> and
+are series) or a list of numeric vectors. Series that bring their own
+time stamps (<code>ts</code>, <code>xts</code>, <code>zoo</code>, <code>tsibble</code>) keep
+them, as in <code><a href="cpt_detect.html">cpt_detect()</a></code>. For the <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> and
 <code><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">tidy()</a></code> methods, a <code>ggcpt_batch</code> object.</p></dd>
 
 
@@ -114,8 +117,9 @@ are series) or a list of numeric vectors; for the <code><a href="https://rdrr.io
 vector of dates, say), or a named list of one index per series. A list
 has to cover every series, with indices of one type, because
 <code><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">tidy()</a></code> and <code><a href="https://ggplot2.tidyverse.org/reference/autoplot.html" class="external-link">autoplot()</a></code> stack them into one table and one
-axis. Carried onto each result and used by <code><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">tidy()</a></code> and <code><a href="https://ggplot2.tidyverse.org/reference/autoplot.html" class="external-link">autoplot()</a></code>, so a
-faceted plot of fifty series shows dates rather than positions.</p></dd>
+axis. Carried onto each result and used by <code><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">tidy()</a></code> and
+<code><a href="https://ggplot2.tidyverse.org/reference/autoplot.html" class="external-link">autoplot()</a></code>, so a faceted plot of fifty series shows dates rather
+than positions. Replaces the time stamps the series bring themselves.</p></dd>
 
 
 <dt id="arg-seed">seed<a class="anchor" aria-label="anchor" href="#arg-seed"></a></dt>
@@ -137,8 +141,19 @@ single 2000-point series costs about 135 MB, and <code>bfast</code> and
 number of series. Everything else on the object, including
 <code><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">tidy()</a></code> and <code><a href="https://ggplot2.tidyverse.org/reference/autoplot.html" class="external-link">autoplot()</a></code>, is unaffected; only accessors
 that read <code>$fit</code> (<code><a href="cpt_statistic.html">cpt_statistic()</a></code>,
-<code><a href="ggcpt_posterior.html">ggcpt_posterior()</a></code>, <code>cpt_confint(engine = \"native\")</code>)
-need it.</p></dd>
+<code><a href="ggcpt_posterior.html">ggcpt_posterior()</a></code>,
+<code><a href="cpt_confint.html">cpt_confint</a>(type = "native")</code>) need it.</p></dd>
+
+
+<dt id="arg-on-error">on_error<a class="anchor" aria-label="anchor" href="#arg-on-error"></a></dt>
+<dd><p>What to do about a series that cannot be segmented (too
+short for the method, missing values without <code>na_action</code>, an engine
+that fails on it): <code>"stop"</code> (the default) ends the run and names
+the series; <code>"record"</code> keeps its row, with <code>NA</code> for the
+number of changepoints and the message in an <code>error</code> column, and
+carries on. A member that is not a numeric series, and a request that
+could not work for any series (an unknown method, an engine that is not
+installed, a change type the method does not offer), stop either way.</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
@@ -154,10 +169,14 @@ need it.</p></dd>
     <p>A <code>ggcpt_batch</code> object: a tibble with one row per series and
   columns <code>series</code>, <code>n_changepoints</code>, <code>changepoints</code> (a
   list-column of tidy tibbles), and <code>result</code> (a list-column of
-  <code>ggcpt</code> objects). Methods: <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code>, <code><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">tidy()</a></code> (one row
-  per changepoint across all series, with columns <code>series</code>,
-  <code>cp</code> and <code>cp_value</code>), and <code><a href="https://ggplot2.tidyverse.org/reference/autoplot.html" class="external-link">autoplot()</a></code> (faceted
-  small-multiples with each series' changepoints).</p>
+  <code>ggcpt</code> objects), plus <code>error</code> under <code>on_error =
+  "record"</code> (<code>NA</code> for a series that was segmented; one that was not
+  has <code>NULL</code> for its <code>result</code>). Methods: <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code>,
+  <code><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">tidy()</a></code> (one row per changepoint across all series, with columns
+  <code>series</code>, <code>cp</code> and <code>cp_value</code>, and <code>cp_index</code> when
+  the series carry a time index), and <code><a href="https://ggplot2.tidyverse.org/reference/autoplot.html" class="external-link">autoplot()</a></code> (faceted
+  small-multiples with each series' changepoints; a series that was not
+  segmented is named in the caption instead of drawn).</p>
     </div>
 
     <div class="section level2">
@@ -180,6 +199,17 @@ need it.</p></dd>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">1</span> a         60   -<span style="color: #BB0000;">0.999</span></span>
 <span class="r-in"><span><span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/autoplot.html" class="external-link">autoplot</a></span><span class="op">(</span><span class="va">batch</span><span class="op">)</span></span></span>
 <span class="r-plt img"><img src="cpt_batch-1.png" alt="" width="700" height="433"></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># One bad series need not cost the other 99</span></span></span>
+<span class="r-in"><span><span class="fu">cpt_batch</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>a <span class="op">=</span> <span class="va">X</span><span class="op">[</span>, <span class="st">"a"</span><span class="op">]</span>, b <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">2</span><span class="op">)</span><span class="op">)</span>, on_error <span class="op">=</span> <span class="st">"record"</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> ggcpt_batch (2 series, method: pelt)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Not segmented: 1 of 2 series (first: `b`: `x` must have at least 3 observations.)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># A tibble: 2 × 3</span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   series n_changepoints error                                 </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>           <span style="color: #949494; font-style: italic;">&lt;int&gt;</span> <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>                                 </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">1</span> a                   1 <span style="color: #BB0000;">NA</span>                                    </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">2</span> b                  <span style="color: #BB0000;">NA</span> `x` must have at least 3 observations.</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

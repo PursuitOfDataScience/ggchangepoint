@@ -17,7 +17,7 @@ matrix."><meta property="og:image" content="https://pursuitofdatascience.github.
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -152,10 +152,10 @@ replicate, pass it as <code>copy2</code> and none of this applies.</p>
     </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
-    <p>Yu Y, Padilla OHM, Wang D, Rinaldo A (2021).
-“Optimal network online change point localisation.”
-<em>arXiv preprint arXiv:2101.05477</em>.
-<a href="https://doi.org/10.48550/arXiv.2101.05477" class="external-link">doi:10.48550/arXiv.2101.05477</a>
+    <p>Wang D, Yu Y, Rinaldo A (2021).
+“Optimal change point detection and localization in sparse dynamic networks.”
+<em>The Annals of Statistics</em>, <b>49</b>(1), 203–232.
+<a href="https://doi.org/10.1214/20-AOS1953" class="external-link">doi:10.1214/20-AOS1953</a>
 .</p>
     </div>
     <div class="section level2">
@@ -187,6 +187,7 @@ replicate, pass it as <code>copy2</code> and none of this applies.</p>
 <code><a href="idetect_wrapper.html">idetect_wrapper()</a></code>,
 <code><a href="inspect_wrapper.html">inspect_wrapper()</a></code>,
 <code><a href="kcp_wrapper.html">kcp_wrapper()</a></code>,
+<code><a href="kernel_wrapper.html">kernel_wrapper()</a></code>,
 <code><a href="kwc_wrapper.html">kwc_wrapper()</a></code>,
 <code><a href="mcp_wrapper.html">mcp_wrapper()</a></code>,
 <code><a href="mosum_wrapper.html">mosum_wrapper()</a></code>,
@@ -195,6 +196,7 @@ replicate, pass it as <code>copy2</code> and none of this applies.</p>
 <code><a href="nsp_wrapper.html">nsp_wrapper()</a></code>,
 <code><a href="ocd_wrapper.html">ocd_wrapper()</a></code>,
 <code><a href="pilliat_wrapper.html">pilliat_wrapper()</a></code>,
+<code><a href="sbs_wrapper.html">sbs_wrapper()</a></code>,
 <code><a href="segmented_wrapper.html">segmented_wrapper()</a></code>,
 <code><a href="smuce_wrapper.html">smuce_wrapper()</a></code>,
 <code><a href="sn_wrapper.html">sn_wrapper()</a></code>,
@@ -205,7 +207,8 @@ replicate, pass it as <code>copy2</code> and none of this applies.</p>
 <code><a href="var_wrapper.html">var_wrapper()</a></code>,
 <code><a href="wbs2_wrapper.html">wbs2_wrapper()</a></code>,
 <code><a href="wbs_wrapper.html">wbs_wrapper()</a></code>,
-<code><a href="wbsts_wrapper.html">wbsts_wrapper()</a></code></p></div>
+<code><a href="wbsts_wrapper.html">wbsts_wrapper()</a></code>,
+<code><a href="wcm_wrapper.html">wcm_wrapper()</a></code></p></div>
     </div>
 
     <div class="section level2">
@@ -217,7 +220,7 @@ replicate, pass it as <code>copy2</code> and none of this applies.</p>
 <span class="r-in"><span><span class="op">}</span></span></span>
 <span class="r-in"><span><span class="va">X</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind</a></span><span class="op">(</span><span class="fu">mk</span><span class="op">(</span><span class="fl">40</span>, <span class="fl">0.2</span><span class="op">)</span>, <span class="fu">mk</span><span class="op">(</span><span class="fl">40</span>, <span class="fl">0.6</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">network_wrapper</span><span class="op">(</span><span class="va">X</span>, n_intervals <span class="op">=</span> <span class="fl">20</span>, n_perm <span class="op">=</span> <span class="fl">20</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> No independent second observation supplied: splitting each edge at random to build one. See the "When you have only one copy" section of ?network_wrapper.</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> No independent second observation supplied, so one is made from `x`: every edge count is split at random between two copies (binomial thinning). See the "When you have only one copy" section of ?network_wrapper.</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> ggcpt (changepoint detection result)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   Method:             network</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   Change in:          network</span>

@@ -13,7 +13,7 @@ cpt_counterfactual(
   fit,
   model = NULL,
   data = NULL,
-  engine = stats::lm,
+  engine = NULL,
   level = 0.95,
   ...
 )
@@ -43,7 +43,8 @@ autoplot(object, ...)
   [`cpt_segment_models()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_segment_models.md):
   the model fitted to each segment (by default its level, its line for a
   change in slope, or the formula of a formula fit), covariates it uses,
-  and the fitting function.
+  and the fitting function (by default the one the fit's `family` calls
+  for: a Poisson model for counts, and so on).
 
 - level:
 
@@ -64,12 +65,15 @@ A `ggcpt_counterfactual` tibble with one row per observation after each
 changepoint, up to the next: `cp` (the change it belongs to),
 `position`, `index` (the time index, or the position when there is
 none), `observed`, `counterfactual`, `lower` and `upper` (the prediction
-interval, `NA` when the model supplies none) and `effect`
-(`observed - counterfactual`).
+interval, as
+[`predict.ggcpt()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/predict.ggcpt.md)
+gives it; `NA` where there is none, as for a binary outcome) and
+`effect` (`observed - counterfactual`, `NA` at a gap in the series).
 [`autoplot()`](https://ggplot2.tidyverse.org/reference/autoplot.html)
 draws the series with each counterfactual and its band;
 [`glance()`](https://generics.r-lib.org/reference/glance.html) gives one
-row per change with the mean and cumulative effect;
+row per change with the number of observations and their mean and
+cumulative effect (a gap adds nothing to either);
 [`print()`](https://rdrr.io/r/base/print.html) and
 [`tidy()`](https://generics.r-lib.org/reference/tidy.html) work as
 usual.

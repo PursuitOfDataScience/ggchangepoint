@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -90,8 +90,8 @@ Yu<br><span style="font-size:85%;">University of Chicago</span>
 changepoint detection across the methodological spectrum. It introduces
 a single S3 result class, <code>ggcpt</code>, with
 <code>broom</code>-style methods (<code><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">tidy()</a></code>,
-<code><a href="https://generics.r-lib.org/reference/glance.html" class="external-link">glance()</a></code>, <code><a href="https://generics.r-lib.org/reference/augment.html" class="external-link">augment()</a></code>) <span class="citation">(Robinson 2017)</span>, a central dispatcher
-<code><a href="../reference/cpt_detect.html">cpt_detect()</a></code> covering 53 detection methods across six
+<code><a href="https://generics.r-lib.org/reference/glance.html" class="external-link">glance()</a></code>, <code><a href="https://generics.r-lib.org/reference/augment.html" class="external-link">augment()</a></code>) <span class="citation">(Robinson 2014)</span>, a central dispatcher
+<code><a href="../reference/cpt_detect.html">cpt_detect()</a></code> covering 56 detection methods across six
 algorithmic families, and native <code>ggplot2</code> <span class="citation">(Wickham 2016)</span> visualisation through
 <code><a href="https://ggplot2.tidyverse.org/reference/autoplot.html" class="external-link">autoplot()</a></code> and a set of composable geoms. Where a method
 quantifies its uncertainty (the simultaneous confidence intervals of
@@ -117,8 +117,8 @@ of <span class="citation">Page (1954)</span>, and one of its most
 active: recent surveys catalogue dozens of methods <span class="citation">(Truong et al. 2020; Aminikhanghahi and Cook
 2017)</span>. Its applications span virtually every domain that produces
 sequential data, including genomics <span class="citation">(Picard et
-al. 2005)</span>, finance <span class="citation">(Athey et al.
-2022)</span>, climate science <span class="citation">(Haslett and
+al. 2005)</span>, finance <span class="citation">(Andreou and Ghysels
+2009)</span>, climate science <span class="citation">(Haslett and
 Raftery 1989)</span>, and signal processing <span class="citation">(Lavielle 2005)</span>.</p>
 <p>The R ecosystem mirrors this breadth. Penalised optimal partitioning
 lives in <strong>changepoint</strong> <span class="citation">(Killick
@@ -153,9 +153,11 @@ confidence intervals, fitted signals, posteriors, penalty paths) draws
 with <code><a href="https://ggplot2.tidyverse.org/reference/autoplot.html" class="external-link">autoplot()</a></code> and extends with ordinary
 <code>ggplot2</code> layers.</li>
 <li>
-<strong>Wrap, don’t reinvent.</strong> All detection is delegated to
-the peer-reviewed upstream engines; optional engines live in
-<code>Suggests</code> and are loaded only when requested.</li>
+<strong>Wrap, don’t reinvent.</strong> Detection is delegated to
+peer-reviewed upstream engines; optional engines live in
+<code>Suggests</code> and are loaded only when requested. The few
+detectors implemented here, because no R package had them, are labelled
+as such.</li>
 </ol>
 </div>
 <div class="section level2">
@@ -281,7 +283,7 @@ accepts <code>"mean"</code>, <code>"var"</code>, <code>"meanvar"</code>,
 <code>"slope"</code>, <code>"distribution"</code>,
 <code>"covariance"</code>, <code>"network"</code>,
 <code>"regression"</code> and <code>"seasonality"</code>, the nine
-values <code><a href="../reference/cpt_methods.html">cpt_methods()</a></code> lists in its <code>supports</code>
+values <code><a href="../reference/cpt_methods.html">cpt_methods()</a></code> lists in its <code>change_in</code>
 column, each routable to the methods that declare it. Nonparametric
 engines (energy statistics <span class="citation">(Matteson and James
 2014)</span>, nonparametric cost functions <span class="citation">(Haynes et al. 2017)</span>, kernel running statistics
@@ -326,10 +328,12 @@ instead: <code>region_start</code>, <code>region_end</code> and the
 <li>
 <code>data</code>: the analysed series as a tibble
 (<code>index</code>, <code>value</code>), plus a <code>fitted</code>
-column when the engine estimates a signal (SMUCE, HSMUCE, CPOP, bcp,
-BEAST, DeCAFS, segmented, mcp, bfast; these are the engines
-<code><a href="../reference/cpt_methods.html">cpt_methods()</a></code> marks in its <code>fitted</code>
-column).</li>
+column when the engine estimates a signal (<code><a href="../reference/cpt_methods.html">cpt_methods()</a></code>
+marks them in its <code>fitted</code> column: <code>smuce</code>,
+<code>hsmuce</code>, <code>cpop</code>, <code>bcp</code>,
+<code>bocpd</code>, <code>beast</code>, <code>decafs</code>,
+<code>segmented</code>, <code>envcpt</code>, <code>mcp</code>,
+<code>bfast</code>, <code>gfpop</code>).</li>
 <li>
 <code>method</code>, <code>change_in</code>, <code>penalty</code> (a
 <code>list(type, value)</code> descriptor), <code>cp_convention</code>
@@ -340,12 +344,13 @@ for experts).</li>
 </ul>
 <p>Multivariate results additionally carry a <code>data_wide</code>
 tibble with one column per coordinate, which <code><a href="https://ggplot2.tidyverse.org/reference/autoplot.html" class="external-link">autoplot()</a></code>
-renders as faceted small-multiples. Two methods plot a derived series
-instead, because for them the coordinates are not what a reader wants to
-see: <code>network</code> takes a sequence of adjacency matrices and
-reports mean edge weight (one facet per matrix entry would be
-unreadable), and <code>hdreg</code> plots the response it regressed on
-the covariates. Both carry no <code>data_wide</code>.</p>
+renders as faceted small-multiples or, beyond two dozen coordinates, as
+a heatmap. Two methods plot a derived series instead, because for them
+the coordinates are not what a reader wants to see: <code>network</code>
+takes a sequence of adjacency matrices and reports mean edge weight (one
+facet per matrix entry would be unreadable), and <code>hdreg</code>
+plots the response it regressed on the covariates. Both carry no
+<code>data_wide</code>.</p>
 </div>
 <div class="section level3">
 <h3 id="tidy-methods-and-the-plotting-layer">Tidy methods and the plotting layer<a class="anchor" aria-label="anchor" href="#tidy-methods-and-the-plotting-layer"></a>
@@ -429,7 +434,8 @@ upstream fit via <code>$fit</code>.</li>
 unchanged.</li>
 <li>
 <strong>P7. Document everything you ship</strong>: every export is
-introduced in the README and a vignette.</li>
+introduced in the README, a vignette or an article of the website, and a
+test checks it.</li>
 </ul>
 <p>Release 0.4.0 adds an eighth: <strong>P8. Carry the
 uncertainty</strong>. Where a method quantifies uncertainty, the
@@ -441,6 +447,11 @@ has never heard of can join the same grammar through
 <code><a href="../reference/as_ggcpt.html">as_ggcpt()</a></code> and <code><a href="../reference/cpt_register_method.html">cpt_register_method()</a></code>, and is
 labelled as user-supplied wherever it appears. See
 <code><a href="../articles/extending.html">vignette("extending", package = "ggchangepoint")</a></code>.</p>
+<p>Release 0.9.0 adds a tenth: <strong>P10. A number means what it
+says</strong>. Every level, coverage and false alarm rate the package
+prints has been measured by simulation, on heavy-tailed and
+autocorrelated data too, and the measurements ship with it as
+<code>cpt_calibration</code>.</p>
 </div>
 </div>
 <div class="section level2">
@@ -574,8 +585,11 @@ Eckley 2014)</span>; FPOP <span class="citation">(Maidstone et al.
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span>   200    1.90</span></span></code></pre></div>
 <p>The Achilles heel of penalised methods is the choice of
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>β</mi><annotation encoding="application/x-tex">\beta</annotation></semantics></math>.
-Rather than committing to one value, <code><a href="../reference/cpt_crops.html">cpt_crops()</a></code> computes
-<em>every</em> optimal segmentation as
+The usual values assume independent noise of unit variance;
+<code><a href="../reference/cpt_calibrate.html">cpt_calibrate()</a></code> finds the one that keeps the false alarms
+on <em>your</em> series, with its tails and its autocorrelation, at a
+rate you choose. And rather than committing to one value,
+<code><a href="../reference/cpt_crops.html">cpt_crops()</a></code> computes <em>every</em> optimal segmentation as
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>β</mi><annotation encoding="application/x-tex">\beta</annotation></semantics></math>
 ranges over an interval (the CROPS algorithm of Haynes, Eckley and
 Fearnhead (2017), as implemented by <strong>changepoint</strong>) and
@@ -612,7 +626,7 @@ map from penalty to model size:</p>
 <code class="sourceCode R"><span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/autoplot.html" class="external-link">autoplot</a></span><span class="op">(</span><span class="va">path</span>, type <span class="op">=</span> <span class="st">"segmentations"</span><span class="op">)</span></span></code></pre></div>
 <p><img src="introduction_files/figure-html/crops-segmentations-1.png" class="r-plt" alt="The series faceted by CROPS solution, each panel showing that solution's changepoints" width="576"></p>
 <p>The modern <strong>fastcpd</strong> engine <span class="citation">(Li
-and Zhang 2024)</span> brings the same penalised formulation to a wide
+and Zhang 2026)</span> brings the same penalised formulation to a wide
 family of models (mean, variance, mean-and-variance, and AR/ARMA/GARCH
 model changes) with sequential-gradient-descent speed:</p>
 <div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
@@ -622,6 +636,11 @@ model changes) with sequential-gradient-descent speed:</p>
 <span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>   100   -<span style="color: #BB0000;">0.100</span></span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span>   200    1.90</span></span></code></pre></div>
+<p><strong>gfpop</strong> <span class="citation">(Runge et al.
+2023)</span> adds constraints (“the level only rises”) and losses that
+outliers cannot pull <span class="citation">(Fearnhead and Rigaill
+2019)</span>, through <code><a href="../reference/gfpop_wrapper.html">gfpop_wrapper()</a></code>’s <code>graph</code>
+and <code>robust_k</code>.</p>
 </div>
 <div class="section level3">
 <h3 id="multiscale-and-search-methods">Multiscale and search methods<a class="anchor" aria-label="anchor" href="#multiscale-and-search-methods"></a>
@@ -717,10 +736,11 @@ routes <code>cpt_detect(x, method = "not", change_in = "slope")</code>
 to it automatically:</p>
 <div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">tidy</a></span><span class="op">(</span><span class="fu"><a href="../reference/cpt_detect.html">cpt_detect</a></span><span class="op">(</span><span class="va">x_slope</span>, method <span class="op">=</span> <span class="st">"not"</span>, change_in <span class="op">=</span> <span class="st">"slope"</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 1 × 2</span></span></span>
+<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 2 × 2</span></span></span>
 <span><span class="co">#&gt;      cp cp_value</span></span>
 <span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>   100     38.6</span></span></code></pre></div>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>    85     36.8</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span>   101     40.7</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="bayesian-detection">Bayesian detection<a class="anchor" aria-label="anchor" href="#bayesian-detection"></a>
@@ -812,6 +832,19 @@ self-normalised segmentation (<code><a href="../reference/sn_wrapper.html">sn_wr
 altogether and tests changes in means, variances, autocorrelations, or
 bivariate correlations <span class="citation">(Zhao et al.
 2022)</span>.</p>
+<p>And when the observations are not numbers at all,
+<code><a href="../reference/kernel_wrapper.html">kernel_wrapper()</a></code> needs only the distances between them,
+with a penalty calibrated by permutation <span class="citation">(Arlot
+et al. 2019; Garreau and Arlot 2018)</span>. Texts, networks and images
+qualify:</p>
+<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">2026</span><span class="op">)</span></span>
+<span><span class="va">graphs</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/t.html" class="external-link">t</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">sapply</a></span><span class="op">(</span><span class="fl">1</span><span class="op">:</span><span class="fl">80</span>, <span class="kw">function</span><span class="op">(</span><span class="va">i</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/stats/Binomial.html" class="external-link">rbinom</a></span><span class="op">(</span><span class="fl">45</span>, <span class="fl">1</span>, <span class="kw">if</span> <span class="op">(</span><span class="va">i</span> <span class="op">&lt;=</span> <span class="fl">40</span><span class="op">)</span> <span class="fl">0.3</span> <span class="kw">else</span> <span class="fl">0.5</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/cpt_detect.html">cpt_detect</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/dist.html" class="external-link">dist</a></span><span class="op">(</span><span class="va">graphs</span>, <span class="st">"manhattan"</span><span class="op">)</span>, method <span class="op">=</span> <span class="st">"kernel"</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span><span class="op">$</span><span class="va">changepoints</span></span>
+<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 1 × 3</span></span></span>
+<span><span class="co">#&gt;      cp cp_value strength</span></span>
+<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>    41    -<span style="color: #BB0000;">1.65</span>     51.2</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="robustness-to-drift-autocorrelation-and-model-ambiguity">Robustness to drift, autocorrelation, and model ambiguity<a class="anchor" aria-label="anchor" href="#robustness-to-drift-autocorrelation-and-model-ambiguity"></a>
@@ -822,7 +855,7 @@ whose baseline drifts or whose noise is autocorrelated, and then
 reporting a changepoint wherever the model is wrong. DeCAFS <span class="citation">(Romano et al. 2022)</span> models exactly this regime
 (abrupt changes superimposed on random-walk drift and AR(1) noise) and
 separates the two:</p>
-<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">res_decafs</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/decafs_wrapper.html">decafs_wrapper</a></span><span class="op">(</span><span class="va">x_mean</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">tidy</a></span><span class="op">(</span><span class="va">res_decafs</span><span class="op">)</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 1 × 2</span></span></span>
@@ -837,7 +870,7 @@ competing descriptions (constant mean or linear trend, each with or
 without changepoints, and with white-noise, AR(1) or AR(2) errors) and
 reports changepoints only if a changepoint model wins on an information
 criterion:</p>
-<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">res_env</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/envcpt_wrapper.html">envcpt_wrapper</a></span><span class="op">(</span><span class="va">x_mean</span>, models <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"mean"</span>, <span class="st">"meancpt"</span>, <span class="st">"trendcpt"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://generics.r-lib.org/reference/glance.html" class="external-link">glance</a></span><span class="op">(</span><span class="va">res_env</span><span class="op">)</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 1 × 11</span></span></span>
@@ -850,6 +883,17 @@ criterion:</p>
 (<code>penalty_type</code> above, here <code>AIC: meancpt</code>), so
 “no changepoints, it’s just autocorrelation” is a first-class
 answer.</p>
+<p>WCM <span class="citation">(Cho and Fryzlewicz 2024)</span>, in
+<strong>breakfast</strong>, compares each set of changepoints with an
+autoregression that has none. It keeps its error rate where the
+penalised methods lose theirs:</p>
+<div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">2026</span><span class="op">)</span></span>
+<span><span class="va">ar_noise</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">as.numeric</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/arima.sim.html" class="external-link">arima.sim</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>ar <span class="op">=</span> <span class="fl">0.7</span><span class="op">)</span>, n <span class="op">=</span> <span class="fl">400</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="fu"><a href="../reference/cpt_detect.html">cpt_detect</a></span><span class="op">(</span><span class="va">ar_noise</span>, method <span class="op">=</span> <span class="st">"pelt"</span><span class="op">)</span><span class="op">$</span><span class="va">changepoints</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] 6</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="fu"><a href="../reference/cpt_detect.html">cpt_detect</a></span><span class="op">(</span><span class="va">ar_noise</span>, method <span class="op">=</span> <span class="st">"wcm"</span><span class="op">)</span><span class="op">$</span><span class="va">changepoints</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] 0</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="multivariate-and-high-dimensional-detection">Multivariate and high-dimensional detection<a class="anchor" aria-label="anchor" href="#multivariate-and-high-dimensional-detection"></a>
@@ -863,7 +907,7 @@ Samworth 2018)</span> finds an optimal sparse projection of the CUSUM
 matrix and reports the projected evidence (<code>strength</code>).
 Multivariate results render as faceted small-multiples with shared
 changepoint rules:</p>
-<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">2026</span><span class="op">)</span></span>
 <span><span class="va">X</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">cbind</a></span><span class="op">(</span>a <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">80</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">80</span>, <span class="fl">3</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>           b <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">80</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">80</span>, <span class="op">-</span><span class="fl">2</span><span class="op">)</span><span class="op">)</span>,</span>
@@ -890,7 +934,9 @@ detection delay), recorded in <code>declared_at</code>; the wrapper
 estimates the pre-change baseline from an initial training window and
 resets after each declaration so that several changes can be found. Like
 the method itself, it needs at least two coordinates and refuses a
-single series.</p>
+single series. <code><a href="../reference/sbs_wrapper.html">sbs_wrapper()</a></code> (engine
+<strong>hdbinseg</strong>) adds up the evidence of the series that show
+a change at a location and leaves out the rest <span class="citation">(Cho and Fryzlewicz 2015)</span>.</p>
 </div>
 <div class="section level3">
 <h3 id="structural-breaks-in-regression">Structural breaks in regression<a class="anchor" aria-label="anchor" href="#structural-breaks-in-regression"></a>
@@ -901,7 +947,7 @@ Bai-Perron estimator <span class="citation">(Bai and Perron 1998,
 <em>with confidence intervals</em>; called on a bare series it dates
 mean shifts, and called with a formula it dates breaks in arbitrary
 regressions:</p>
-<div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb27"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">res_bp</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/strucchange_wrapper.html">strucchange_wrapper</a></span><span class="op">(</span><span class="va">x_mean</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">tidy</a></span><span class="op">(</span><span class="va">res_bp</span><span class="op">)</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 1 × 4</span></span></span>
@@ -914,7 +960,7 @@ regressions:</p>
 jump), <strong>segmented</strong> <span class="citation">(Muggeo 2003,
 2008)</span> estimates broken-line relationships with standard errors
 for the breakpoints:</p>
-<div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb28"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">res_seg</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/segmented_wrapper.html">segmented_wrapper</a></span><span class="op">(</span><span class="va">x_slope</span>, npsi <span class="op">=</span> <span class="fl">1</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">tidy</a></span><span class="op">(</span><span class="va">res_seg</span><span class="op">)</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 1 × 4</span></span></span>
@@ -938,7 +984,7 @@ carrying both the tidy changepoints and the full <code>ggcpt</code>
 object in list-columns. With <strong>future</strong> and
 <strong>future.apply</strong> installed it honours a non-sequential
 <code><a href="https://future.futureverse.org/reference/plan.html" class="external-link">future::plan()</a></code>, using parallel-safe RNG:</p>
-<div class="sourceCode" id="cb27"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb29"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">2026</span><span class="op">)</span></span>
 <span><span class="va">panel</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">cbind</a></span><span class="op">(</span>shifted <span class="op">=</span> <span class="va">x_mean</span>, quiet <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">200</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">batch</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cpt_batch.html">cpt_batch</a></span><span class="op">(</span><span class="va">panel</span>, method <span class="op">=</span> <span class="st">"pelt"</span><span class="op">)</span></span>
@@ -968,7 +1014,7 @@ re-runs the detector on each replicate, and reports how often each
 location is re-detected: a cheap, model-agnostic confidence signal
 available for <em>every</em> engine, including the many that ship no
 intervals of their own:</p>
-<div class="sourceCode" id="cb28"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb30"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">st</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cpt_stability.html">cpt_stability</a></span><span class="op">(</span><span class="va">x_mean</span>, method <span class="op">=</span> <span class="st">"pelt"</span>, B <span class="op">=</span> <span class="fl">50</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">st</span></span>
 <span><span class="co">#&gt; ggcpt_stability (50 iid bootstrap replicates, method: pelt)</span></span>
@@ -1001,7 +1047,7 @@ untouched.</p>
 <p>Finally, because every method here is someone’s published work,
 <code><a href="../reference/cpt_cite.html">cpt_cite()</a></code> returns the reference(s) behind a result, so
 analyses can cite the right paper without leaving R:</p>
-<div class="sourceCode" id="cb29"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb31"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/cpt_cite.html">cpt_cite</a></span><span class="op">(</span><span class="st">"pelt"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [pelt] Killick, R., Fearnhead, P. and Eckley, I. A. (2012). Optimal detection of changepoints with a linear computational cost. Journal of the American Statistical Association, 107(500), 1590-1598.</span></span></code></pre></div>
 </div>
@@ -1014,15 +1060,11 @@ contributes a <em>surface</em>. The value of a common contract compounds
 with the number of methods behind it: the same <code><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">tidy()</a></code>
 pipeline, the same plot, and the same evaluation code now span
 penalised, multiscale, nonparametric, Bayesian, high-dimensional, and
-regression-based detection: 53 methods in this release,
-graph-constrained optimal partitioning <span class="citation">(Runge et
-al. 2023)</span> among the newest. Four more are listed as
-<em>planned</em> in <code><a href="../reference/cpt_methods.html">cpt_methods()</a></code>: robust segmentation
-under outliers <span class="citation">(Fearnhead and Rigaill
-2019)</span>, FOCuS and random-forest classification <span class="citation">(Londschien et al. 2023)</span>, whose engines are not
-currently on CRAN, and sparsified binary segmentation, whose engine is
-but needs a newer R than this package does. Each will slot into the same
-wrapper pattern; until then they are not callable.</p>
+regression-based detection: 56 methods in this release. One more is
+listed as <em>planned</em> in <code><a href="../reference/cpt_methods.html">cpt_methods()</a></code>: random-forest
+classification <span class="citation">(Londschien et al. 2023)</span>,
+whose engine is not on CRAN. It will slot into the same wrapper pattern;
+until then it is not callable.</p>
 <p>Two practical notes. First, wrapped engines run with sensible
 defaults, but every wrapper forwards <code>...</code> to its engine and
 the raw fit is always in <code>$fit</code>; the package is a front door,
@@ -1036,7 +1078,7 @@ between methods.</p>
 </h2>
 <p>This package stands on the shoulders of the authors of the wrapped
 engines and of the R <span class="citation">(R Core Team 2024)</span>,
-ggplot2 <span class="citation">(Wickham 2016)</span>, and broom <span class="citation">(Robinson 2017)</span> projects.</p>
+ggplot2 <span class="citation">(Wickham 2016)</span>, and broom <span class="citation">(Robinson 2014)</span> projects.</p>
 </div>
 <div class="section level2">
 <h2 class="unnumbered" id="references">References<a class="anchor" aria-label="anchor" href="#references"></a>
@@ -1044,7 +1086,8 @@ ggplot2 <span class="citation">(Wickham 2016)</span>, and broom <span class="cit
 <div id="refs" class="references csl-bib-body hanging-indent">
 <div id="ref-adams2007bocpd" class="csl-entry">
 Adams, Ryan Prescott, and David JC MacKay. 2007. <span>“Bayesian Online
-Changepoint Detection.”</span> <em>arXiv Preprint arXiv:0710.3742</em>.
+Changepoint Detection.”</span> <em>arXiv Preprint arXiv:0710.3742</em>,
+ahead of print. <a href="https://doi.org/10.48550/arXiv.0710.3742" class="external-link">https://doi.org/10.48550/arXiv.0710.3742</a>.
 </div>
 <div id="ref-aminikhanghahi2017survey" class="csl-entry">
 Aminikhanghahi, Samaneh, and Diane J Cook. 2017. <span>“A Survey of
@@ -1054,32 +1097,32 @@ and Information Systems</em> 51 (2): 339–67. <a href="https://doi.org/10.1007/
 <div id="ref-anastasiou2022idetect" class="csl-entry">
 Anastasiou, Andreas, and Piotr Fryzlewicz. 2022. <span>“Detecting
 Multiple Generalized Change-Points by Isolating Single Ones.”</span>
-<em>Metrika</em> 85: 141–74. <a href="https://doi.org/10.1007/s00184-021-00821-6" class="external-link">https://doi.org/10.1007/s00184-021-00821-6</a>.
+<em>Metrika</em> 85 (2): 141–74. <a href="https://doi.org/10.1007/s00184-021-00821-6" class="external-link">https://doi.org/10.1007/s00184-021-00821-6</a>.
+</div>
+<div id="ref-andreou2009structural" class="csl-entry">
+Andreou, Elena, and Eric Ghysels. 2009. <span>“Structural Breaks in
+Financial Time Series.”</span> In <em>Handbook of Financial Time
+Series</em>. Springer. <a href="https://doi.org/10.1007/978-3-540-71297-8_37" class="external-link">https://doi.org/10.1007/978-3-540-71297-8_37</a>.
 </div>
 <div id="ref-arlot2019kernel" class="csl-entry">
 Arlot, Sylvain, Alain Celisse, and Zaid Harchaoui. 2019. <span>“A Kernel
 Multiple Change-Point Algorithm via Model Selection.”</span> <em>Journal
 of Machine Learning Research</em> 20 (162): 1–56.
 </div>
-<div id="ref-athey2022detecting" class="csl-entry">
-Athey, Susan, Mohsen Bayati, Guido Imbens, and Zhaonan Qu. 2022.
-<span>“Detecting Change Points in High-Dimensional Time Series.”</span>
-<em>Journal of Econometrics</em> 227 (2): 367–89.
-</div>
 <div id="ref-auger1989segment" class="csl-entry">
 Auger, Ivan E, and Charles E Lawrence. 1989. <span>“Algorithms for the
 Optimal Identification of Segment Neighborhoods.”</span> <em>Bulletin of
-Mathematical Biology</em> 51 (1): 39–54.
+Mathematical Biology</em> 51 (1): 39–54. <a href="https://doi.org/10.1016/s0092-8240(89)80047-3" class="external-link">https://doi.org/10.1016/s0092-8240(89)80047-3</a>.
 </div>
 <div id="ref-bai1998estimating" class="csl-entry">
 Bai, Jushan, and Pierre Perron. 1998. <span>“Estimating and Testing
 Linear Models with Multiple Structural Changes.”</span>
-<em>Econometrica</em> 66 (1): 47–78.
+<em>Econometrica</em> 66 (1): 47–78. <a href="https://doi.org/10.2307/2998540" class="external-link">https://doi.org/10.2307/2998540</a>.
 </div>
 <div id="ref-bai2003computation" class="csl-entry">
 Bai, Jushan, and Pierre Perron. 2003. <span>“Computation and Analysis of
 Multiple Structural Change Models.”</span> <em>Journal of Applied
-Econometrics</em> 18 (1): 1–22.
+Econometrics</em> 18 (1): 1–22. <a href="https://doi.org/10.1002/jae.659" class="external-link">https://doi.org/10.1002/jae.659</a>.
 </div>
 <div id="ref-baranowski2019narrowest" class="csl-entry">
 Baranowski, Rafał, Yining Chen, and Piotr Fryzlewicz. 2019.
@@ -1090,24 +1133,36 @@ Society Series B</em> 81 (3): 649–72. <a href="https://doi.org/10.1111/rssb.12
 <div id="ref-barry1993bayesian" class="csl-entry">
 Barry, Daniel, and John A Hartigan. 1993. <span>“A Bayesian Analysis for
 Change Point Problems.”</span> <em>Journal of the American Statistical
-Association</em> 88 (421): 309–19.
+Association</em> 88 (421): 309–19. <a href="https://doi.org/10.1080/01621459.1993.10594323" class="external-link">https://doi.org/10.1080/01621459.1993.10594323</a>.
 </div>
 <div id="ref-beaulieu2018envcpt" class="csl-entry">
 Beaulieu, Claudie, and Rebecca Killick. 2018. <span>“Distinguishing
 Trends and Shifts from Memory in Climate Data.”</span> <em>Journal of
-Climate</em> 31 (23): 9519–43.
+Climate</em> 31 (23): 9519–43. <a href="https://doi.org/10.1175/jcli-d-17-0863.1" class="external-link">https://doi.org/10.1175/jcli-d-17-0863.1</a>.
 </div>
 <div id="ref-cabrieto2018kcprs" class="csl-entry">
 Cabrieto, Jedelyn, Janne Adolf, Francis Tuerlinckx, Peter Kuppens, and
 Eva Ceulemans. 2018. <span>“Detecting Long-Lived Autodependency Changes
 in a Multivariate System via Change Point Detection and Regime Switching
-Models.”</span> <em>Scientific Reports</em> 8: 15637.
+Models.”</span> <em>Scientific Reports</em> 8: 15637. <a href="https://doi.org/10.1038/s41598-018-33819-8" class="external-link">https://doi.org/10.1038/s41598-018-33819-8</a>.
 </div>
 <div id="ref-chen2022ocd" class="csl-entry">
 Chen, Yudong, Tengyao Wang, and Richard J Samworth. 2022.
 <span>“High-Dimensional, Multiscale Online Changepoint
 Detection.”</span> <em>Journal of the Royal Statistical Society: Series
-B</em> 84 (1): 234–66.
+B</em> 84 (1): 234–66. <a href="https://doi.org/10.1111/rssb.12447" class="external-link">https://doi.org/10.1111/rssb.12447</a>.
+</div>
+<div id="ref-cho2015sbs" class="csl-entry">
+Cho, Haeran, and Piotr Fryzlewicz. 2015. <span>“Multiple-Change-Point
+Detection for High Dimensional Time Series via Sparsified Binary
+Segmentation.”</span> <em>Journal of the Royal Statistical Society:
+Series B</em> 77 (2): 475–507. <a href="https://doi.org/10.1111/rssb.12079" class="external-link">https://doi.org/10.1111/rssb.12079</a>.
+</div>
+<div id="ref-cho2024wcm" class="csl-entry">
+Cho, Haeran, and Piotr Fryzlewicz. 2024. <span>“Multiple Change Point
+Detection Under Serial Dependence: Wild Contrast Maximisation and Gappy
+<span>Schwarz</span> Algorithm.”</span> <em>Journal of Time Series
+Analysis</em> 45 (3): 479–94. <a href="https://doi.org/10.1111/jtsa.12722" class="external-link">https://doi.org/10.1111/jtsa.12722</a>.
 </div>
 <div id="ref-donoho1994ideal" class="csl-entry">
 Donoho, David L, and John M Johnstone. 1994. <span>“Ideal Spatial
@@ -1122,18 +1177,18 @@ Procedure for the Estimation of Multiple Random Change Points.”</span>
 <div id="ref-erdman2007bcp" class="csl-entry">
 Erdman, Chandra, and John W Emerson. 2007. <span>“Bcp: An r Package for
 Performing a Bayesian Analysis of Change Point Problems.”</span>
-<em>Journal of Statistical Software</em> 23 (3): 1–13.
+<em>Journal of Statistical Software</em> 23 (3): 1–13. <a href="https://doi.org/10.18637/jss.v023.i03" class="external-link">https://doi.org/10.18637/jss.v023.i03</a>.
 </div>
 <div id="ref-fearnhead2024cpop" class="csl-entry">
 Fearnhead, Paul, and Daniel Grose. 2024. <span>“Cpop: Detecting Changes
 in Piecewise-Linear Signals.”</span> <em>Journal of Statistical
-Software</em> 109 (7): 1–30.
+Software</em> 109 (7): 1–30. <a href="https://doi.org/10.18637/jss.v109.i07" class="external-link">https://doi.org/10.18637/jss.v109.i07</a>.
 </div>
 <div id="ref-fearnhead2019cpop" class="csl-entry">
 Fearnhead, Paul, Robert Maidstone, and Adam Letchford. 2019.
 <span>“Detecting Changes in Slope with an L0 Penalty.”</span>
 <em>Journal of Computational and Graphical Statistics</em> 28 (2):
-265–75.
+265–75. <a href="https://doi.org/10.1080/10618600.2018.1512868" class="external-link">https://doi.org/10.1080/10618600.2018.1512868</a>.
 </div>
 <div id="ref-fearnhead2019changepoint" class="csl-entry">
 Fearnhead, Paul, and Guillem Rigaill. 2019. <span>“Changepoint Detection
@@ -1143,7 +1198,7 @@ Statistical Association</em> 114 (525): 169–83. <a href="https://doi.org/10.10
 <div id="ref-frick2014smuce" class="csl-entry">
 Frick, Klaus, Axel Munk, and Hannes Sieling. 2014. <span>“Multiscale
 Change Point Inference.”</span> <em>Journal of the Royal Statistical
-Society: Series B</em> 76 (3): 495–580.
+Society: Series B</em> 76 (3): 495–580. <a href="https://doi.org/10.1111/rssb.12047" class="external-link">https://doi.org/10.1111/rssb.12047</a>.
 </div>
 <div id="ref-fryzlewicz2014wild" class="csl-entry">
 Fryzlewicz, Piotr. 2014. <span>“Wild Binary Segmentation for Multiple
@@ -1153,32 +1208,41 @@ Change-Point Detection.”</span> <em>The Annals of Statistics</em> 42
 <div id="ref-fryzlewicz2018tail" class="csl-entry">
 Fryzlewicz, Piotr. 2018. <span>“Tail-Greedy Bottom-up Data
 Decompositions and Fast Multiple Change-Point Detection.”</span> <em>The
-Annals of Statistics</em> 46 (6B): 3390–421.
+Annals of Statistics</em> 46 (6B): 3390–421. <a href="https://doi.org/10.1214/17-aos1662" class="external-link">https://doi.org/10.1214/17-aos1662</a>.
 </div>
 <div id="ref-fryzlewicz2020detecting" class="csl-entry">
-Fryzlewicz, Piotr. 2020. <span>“Detecting Multiple Change-Point Features
-via Narrowest-over-Threshold.”</span> <em>Journal of the Royal
-Statistical Society Series B</em> 82 (5): 1377–418.
+Fryzlewicz, Piotr. 2020. <span>“Detecting Possibly Frequent
+Change-Points: Wild Binary Segmentation 2 and Steepest-Drop Model
+Selection.”</span> <em>Journal of the Korean Statistical Society</em> 49
+(4): 1027–70. <a href="https://doi.org/10.1007/s42952-020-00060-x" class="external-link">https://doi.org/10.1007/s42952-020-00060-x</a>.
+</div>
+<div id="ref-garreau2018kernel" class="csl-entry">
+Garreau, Damien, and Sylvain Arlot. 2018. <span>“Consistent Change-Point
+Detection with Kernels.”</span> <em>Electronic Journal of
+Statistics</em> 12 (2): 4440–86. <a href="https://doi.org/10.1214/18-EJS1513" class="external-link">https://doi.org/10.1214/18-EJS1513</a>.
 </div>
 <div id="ref-grundy2020geomcp" class="csl-entry">
 Grundy, Thomas, Rebecca Killick, and Gueorgui Mihaylov. 2020.
 <span>“High-Dimensional Changepoint Detection via a Geometrically
-Inspired Mapping.”</span> <em>Statistics and Computing</em> 30: 1155–66.
+Inspired Mapping.”</span> <em>Statistics and Computing</em> 30 (4):
+1155–66. <a href="https://doi.org/10.1007/s11222-020-09940-y" class="external-link">https://doi.org/10.1007/s11222-020-09940-y</a>.
 </div>
 <div id="ref-haslett1989space" class="csl-entry">
 Haslett, John, and Adrian E Raftery. 1989. <span>“Space-Time Modelling
 with Long-Memory Dependence: Assessing <span>Ireland</span>’s Wind Power
 Resource.”</span> <em>Journal of the Royal Statistical Society: Series
-C</em> 38 (1): 1–21.
+C</em> 38 (1): 1–21. <a href="https://doi.org/10.2307/2347679" class="external-link">https://doi.org/10.2307/2347679</a>.
 </div>
 <div id="ref-haynes2017computationally" class="csl-entry">
 Haynes, Kaylea, Paul Fearnhead, and Idris A Eckley. 2017. <span>“A
 Computationally Efficient Nonparametric Approach for Changepoint
-Detection.”</span> <em>Statistics and Computing</em> 27 (5): 1313–29. <a href="https://doi.org/10.1007/s11222-016-9687-5" class="external-link">https://doi.org/10.1007/s11222-016-9687-5</a>.
+Detection.”</span> <em>Statistics and Computing</em> 27 (5): 1293–305.
+<a href="https://doi.org/10.1007/s11222-016-9687-5" class="external-link">https://doi.org/10.1007/s11222-016-9687-5</a>.
 </div>
 <div id="ref-hinkley1970inference" class="csl-entry">
 Hinkley, David V. 1970. <span>“Inference about the Change-Point in a
 Sequence of Random Variables.”</span> <em>Biometrika</em> 57 (1): 1–17.
+<a href="https://doi.org/10.1093/biomet/57.1.1" class="external-link">https://doi.org/10.1093/biomet/57.1.1</a>.
 </div>
 <div id="ref-james2014ecp" class="csl-entry">
 James, Nicholas A, and David S Matteson. 2014. <span>“Ecp: An
@@ -1198,13 +1262,14 @@ Cost.”</span> <em>Journal of the American Statistical Association</em>
 107 (500): 1590–98. <a href="https://doi.org/10.1080/01621459.2012.737745" class="external-link">https://doi.org/10.1080/01621459.2012.737745</a>.
 </div>
 <div id="ref-lavielle2005using" class="csl-entry">
-Lavielle, Marc. 2005. <span>“Using the Maximum of the CUSUM Statistic to
-Detect Changes.”</span> <em>Computational Statistics &amp; Data
-Analysis</em> 48 (4): 679–96.
+Lavielle, Marc. 2005. <span>“Using Penalized Contrasts for the
+Change-Point Problem.”</span> <em>Signal Processing</em> 85 (8):
+1501–10. <a href="https://doi.org/10.1016/j.sigpro.2005.01.012" class="external-link">https://doi.org/10.1016/j.sigpro.2005.01.012</a>.
 </div>
 <div id="ref-li2024fastcpd" class="csl-entry">
-Li, Xingchi, and Xianyang Zhang. 2024. <span>“Fastcpd: Fast Change Point
-Detection in r.”</span> <em>arXiv Preprint arXiv:2404.05933</em>.
+Li, Xingchi, and Xianyang Zhang. 2026. <span>“Fastcpd: Fast Change Point
+Detection in <span>R</span>.”</span> <em>Journal of Statistical
+Software</em> 116 (6). <a href="https://doi.org/10.18637/jss.v116.i06" class="external-link">https://doi.org/10.18637/jss.v116.i06</a>.
 </div>
 <div id="ref-londschien2023changeforest" class="csl-entry">
 Londschien, Malte, Peter Bühlmann, and Solt Kovács. 2023. <span>“Random
@@ -1220,16 +1285,17 @@ Data.”</span> <em>Statistics and Computing</em> 27 (2): 519–33. <a href="htt
 Matteson, David S, and Nicholas A James. 2014. <span>“A Nonparametric
 Approach for Multiple Change Point Analysis of Multivariate
 Data.”</span> <em>Journal of the American Statistical Association</em>
-109 (505): 334–45.
+109 (505): 334–45. <a href="https://doi.org/10.1080/01621459.2013.849605" class="external-link">https://doi.org/10.1080/01621459.2013.849605</a>.
 </div>
 <div id="ref-mcgonigle2023npmojo" class="csl-entry">
 McGonigle, Euan T, and Haeran Cho. 2025. <span>“Nonparametric Data
 Segmentation in Multivariate Time Series via Joint Characteristic
-Functions.”</span> <em>Biometrika</em> 112 (2): asaf024.
+Functions.”</span> <em>Biometrika</em> 112 (2): asaf024. <a href="https://doi.org/10.1093/biomet/asaf024" class="external-link">https://doi.org/10.1093/biomet/asaf024</a>.
 </div>
 <div id="ref-muggeo2003segmented" class="csl-entry">
 Muggeo, Vito MR. 2003. <span>“Estimating Regression Models with Unknown
 Break-Points.”</span> <em>Statistics in Medicine</em> 22 (19): 3055–71.
+<a href="https://doi.org/10.1002/sim.1545" class="external-link">https://doi.org/10.1002/sim.1545</a>.
 </div>
 <div id="ref-muggeo2008segmented" class="csl-entry">
 Muggeo, Vito MR. 2008. <span>“Segmented: An r Package to Fit Regression
@@ -1238,38 +1304,38 @@ Models with Broken-Line Relationships.”</span> <em>R News</em> 8 (1):
 </div>
 <div id="ref-page1954continuous" class="csl-entry">
 Page, Ewan S. 1954. <span>“Continuous Inspection Schemes.”</span>
-<em>Biometrika</em> 41 (1/2): 100–115.
+<em>Biometrika</em> 41 (1/2): 100–115. <a href="https://doi.org/10.1093/biomet/41.1-2.100" class="external-link">https://doi.org/10.1093/biomet/41.1-2.100</a>.
 </div>
 <div id="ref-pein2017hsmuce" class="csl-entry">
 Pein, Florian, Hannes Sieling, and Axel Munk. 2017. <span>“Heterogeneous
 Change Point Inference.”</span> <em>Journal of the Royal Statistical
-Society: Series B</em> 79 (4): 1207–27.
+Society: Series B</em> 79 (4): 1207–27. <a href="https://doi.org/10.1111/rssb.12202" class="external-link">https://doi.org/10.1111/rssb.12202</a>.
 </div>
 <div id="ref-picard2005statistical" class="csl-entry">
 Picard, Franck, Stéphane Robin, Marc Lavielle, Christiane Vaisse, and
 Jean-Jacques Daudin. 2005. <span>“A Statistical Approach for Array
 <span>CGH</span> Data Analysis.”</span> <em>BMC Bioinformatics</em> 6
-(1): 27.
+(1): 27. <a href="https://doi.org/10.1186/1471-2105-6-27" class="external-link">https://doi.org/10.1186/1471-2105-6-27</a>.
 </div>
 <div id="ref-rcore" class="csl-entry">
 R Core Team. 2024. <em>R: A Language and Environment for Statistical
 Computing</em>. R Foundation for Statistical Computing. <a href="https://www.R-project.org/" class="external-link">https://www.R-project.org/</a>.
 </div>
-<div id="ref-robinson2017broom" class="csl-entry">
-Robinson, David. 2017. <span>“Broom: An <span>R</span> Package for
+<div id="ref-robinson2014broom" class="csl-entry">
+Robinson, David. 2014. <span>“Broom: An <span>R</span> Package for
 Converting Statistical Analysis Objects into Tidy Data Frames.”</span>
-<em>Journal of Open Source Software</em> 2 (19): 401. <a href="https://doi.org/10.21105/joss.00401" class="external-link">https://doi.org/10.21105/joss.00401</a>.
+<em>arXiv Preprint arXiv:1412.3565</em>, ahead of print. <a href="https://doi.org/10.48550/arXiv.1412.3565" class="external-link">https://doi.org/10.48550/arXiv.1412.3565</a>.
 </div>
 <div id="ref-romano2022decafs" class="csl-entry">
 Romano, Gaetano, Guillem Rigaill, Vincent Runge, and Paul Fearnhead.
 2022. <span>“Detecting Abrupt Changes in the Presence of Local
 Fluctuations and Autocorrelated Noise.”</span> <em>Journal of the
-American Statistical Association</em> 117 (540): 2147–62.
+American Statistical Association</em> 117 (540): 2147–62. <a href="https://doi.org/10.1080/01621459.2021.1909598" class="external-link">https://doi.org/10.1080/01621459.2021.1909598</a>.
 </div>
 <div id="ref-ross2015cpm" class="csl-entry">
 Ross, Gordon J. 2015. <span>“Parametric and Nonparametric Sequential
 Change Detection in r: The Cpm Package.”</span> <em>Journal of
-Statistical Software</em> 66 (3): 1–20.
+Statistical Software</em> 66 (3): 1–20. <a href="https://doi.org/10.18637/jss.v066.i03" class="external-link">https://doi.org/10.18637/jss.v066.i03</a>.
 </div>
 <div id="ref-runge2023gfpop" class="csl-entry">
 Runge, Vincent, Toby Dylan Hocking, Gaetano Romano, Fatemeh Afghah, Paul
@@ -1280,7 +1346,7 @@ Statistical Software</em> 106 (6): 1–39. <a href="https://doi.org/10.18637/jss
 <div id="ref-scott1974cluster" class="csl-entry">
 Scott, A J, and M Knott. 1974. <span>“A Cluster Analysis Method for
 Grouping Means in the Analysis of Variance.”</span> <em>Biometrics</em>
-30 (3): 507–12.
+30 (3): 507–12. <a href="https://doi.org/10.2307/2529204" class="external-link">https://doi.org/10.2307/2529204</a>.
 </div>
 <div id="ref-truong2020selective" class="csl-entry">
 Truong, Charles, Laurent Oudre, and Nicolas Vayatis. 2020.
@@ -1301,7 +1367,7 @@ Doklady</em> 24: 55–59.
 <div id="ref-wang2018inspect" class="csl-entry">
 Wang, Tengyao, and Richard J Samworth. 2018. <span>“High Dimensional
 Change Point Estimation via Sparse Projection.”</span> <em>Journal of
-the Royal Statistical Society: Series B</em> 80 (1): 57–83.
+the Royal Statistical Society: Series B</em> 80 (1): 57–83. <a href="https://doi.org/10.1111/rssb.12243" class="external-link">https://doi.org/10.1111/rssb.12243</a>.
 </div>
 <div id="ref-wickham2016ggplot2" class="csl-entry">
 Wickham, Hadley. 2016. <em>Ggplot2: Elegant Graphics for Data
@@ -1316,19 +1382,19 @@ Probability Letters</em> 6 (3): 181–89. <a href="https://doi.org/10.1016/0167-
 Zeileis, Achim, Friedrich Leisch, Kurt Hornik, and Christian Kleiber.
 2002. <span>“Strucchange: An r Package for Testing for Structural Change
 in Linear Regression Models.”</span> <em>Journal of Statistical
-Software</em> 7 (2): 1–38.
+Software</em> 7 (2): 1–38. <a href="https://doi.org/10.18637/jss.v007.i02" class="external-link">https://doi.org/10.18637/jss.v007.i02</a>.
 </div>
 <div id="ref-zhao2019beast" class="csl-entry">
 Zhao, Kaiguang, Michael A Wulder, Tongxi Hu, et al. 2019.
 <span>“Detecting Change-Point, Trend, and Seasonality in Satellite Time
 Series Data to Track Abrupt Changes and Nonlinear Dynamics: A Bayesian
 Ensemble Algorithm.”</span> <em>Remote Sensing of Environment</em> 232:
-111181.
+111181. <a href="https://doi.org/10.1016/j.rse.2019.04.034" class="external-link">https://doi.org/10.1016/j.rse.2019.04.034</a>.
 </div>
 <div id="ref-zhao2022snseg" class="csl-entry">
 Zhao, Zifeng, Feiyu Jiang, and Xiaofeng Shao. 2022. <span>“Segmenting
 Time Series via Self-Normalisation.”</span> <em>Journal of the Royal
-Statistical Society: Series B</em> 84 (5): 1699–725.
+Statistical Society: Series B</em> 84 (5): 1699–725. <a href="https://doi.org/10.1111/rssb.12552" class="external-link">https://doi.org/10.1111/rssb.12552</a>.
 </div>
 </div>
 </div>

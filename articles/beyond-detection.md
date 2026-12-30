@@ -111,15 +111,44 @@ bootstrap:
 
 cal[grepl("location", cal$guarantee) & grepl("conformal|bootstrap", cal$call),
     c("call", "nominal", "realised", "mcse")]
-#> # A tibble: 2 × 4
-#>   call                                                 nominal realised   mcse
-#>   <chr>                                                  <dbl>    <dbl>  <dbl>
-#> 1 "cpt_confint(cpt_detect(x), method = \"bootstrap\")"    0.95    0.968 0.0056
-#> 2 "cpt_confint(cpt_detect(x), method = \"conformal\")"    0.95    0.97  0.0054
+#> # A tibble: 3 × 4
+#>   call                                                   nominal realised   mcse
+#>   <chr>                                                    <dbl>    <dbl>  <dbl>
+#> 1 "cpt_confint(cpt_detect(x), method = \"bootstrap\")"      0.95    0.968 0.0056
+#> 2 "cpt_confint(cpt_detect(x), method = \"conformal\")"      0.95    0.97  0.0054
+#> 3 "cpt_confint(fit, method = \"conformal\", score = \"r…    0.95    0.956 0.0065
 ```
 
 [`cpt_confint_coverage()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_confint_coverage.md)
-runs the same study for your own length, jump and noise.
+runs the same study for your own length, jump and noise. When a few
+extreme values dominate the noise, `score = "rank"` compares ranks
+instead of values and gives a shorter set with the same guarantee (Peng,
+Wu, Yan, Shen and Zhang 2026). It is the default for a detector that
+looks for any change in distribution, such as `np`:
+
+``` r
+
+set.seed(28)
+wild <- c(rt(100, df = 2), rt(100, df = 2) + 2)
+at <- cpt_detect(wild, method = "np")
+sapply(c("mean", "rank"), function(s) {
+  cpt_confint(at, method = "conformal", score = s, B = 199, seed = 1)$set_size
+})
+#> mean rank 
+#>   46    7
+```
+
+And when the question is only how many changes are beyond doubt,
+[`cpt_count_bound()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_count_bound.md)
+answers with a number that is too large in at most 5% of series,
+whatever the noise:
+
+``` r
+
+cpt_count_bound(wild)
+#> ggcpt_count_bound (n = 200)
+#> At least 1 change in level (95% confidence).
+```
 
 ## What would have happened
 
@@ -196,6 +225,36 @@ autoplot(ep)
 ![Series with an anomalous stretch shaded and a point anomaly
 ringed](beyond-detection_files/figure-html/capa-1.png)
 
+## When an observation is not a number
+
+A document, a network or an image has no mean to shift, but two of them
+have a distance. `method = "kernel"` takes the distances and finds where
+the objects start to differ, with a permutation test so that the level
+holds for any kind of object (Arlot et al. 2019; Garreau and Arlot
+2018). Here 80 short texts whose words change after the fiftieth:
+
+``` r
+
+set.seed(8)
+before <- c("the river was calm and low", "a calm morning by the river",
+            "low water and calm wind", "the river ran low all day")
+after <- c("the storm broke the dam at night", "flood water took the bridge",
+           "a storm and then the flood", "the dam and the bridge are gone")
+texts <- c(sample(before, 50, replace = TRUE),
+           sample(after, 30, replace = TRUE))
+d <- as.dist(adist(texts))             # edit distance between the texts
+fit_text <- cpt_detect(d, method = "kernel", seed = 1)
+fit_text$changepoints
+#> # A tibble: 1 × 3
+#>      cp cp_value strength
+#>   <int>    <dbl>    <dbl>
+#> 1    50     13.5     121.
+autoplot(fit_text)
+```
+
+![Distances between 80 texts as a map, with the changepoint at the
+fiftieth](beyond-detection_files/figure-html/kernel-1.png)
+
 ## How many changes, and which series
 
 [`cpt_k_weights()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_k_weights.md)
@@ -211,20 +270,17 @@ w <- cpt_k_weights(cpt_select(c(rnorm(100), rnorm(100, 0.8), rnorm(100)),
                               criterion = "bic", k_max = 6))
 w
 #> ggcpt_k_weights (weights over the number of changepoints, from bic)
-#>   Chosen:             K = 2, weight 0.596
-#>   Largest weights:    K = 2: 0.596; K = 3: 0.370; K = 4: 0.032
+#>   Chosen:             K = 2, weight 0.616
+#>   Largest weights:    K = 2: 0.616; K = 3: 0.383; K = 6: 0.001
 #>   95% of the weight:  K in {2, 3}
 #> 
-#> # A tibble: 7 × 5
+#> # A tibble: 4 × 5
 #>       k value  delta     weight chosen
 #>   <int> <dbl>  <dbl>      <dbl> <lgl> 
-#> 1     0  35.1 23.0   0.00000605 FALSE 
-#> 2     1  30.7 18.6   0.0000539  FALSE 
-#> 3     2  12.1  0     0.596      TRUE  
-#> 4     3  13.1  0.952 0.370      FALSE 
-#> 5     4  17.9  5.82  0.0325     FALSE 
-#> 6     5  25.4 13.3   0.000777   FALSE 
-#> 7     6  33.7 21.6   0.0000124  FALSE
+#> 1     0  35.1 23.0   0.00000625 FALSE 
+#> 2     2  12.1  0     0.616      TRUE  
+#> 3     3  13.1  0.952 0.383      FALSE 
+#> 4     6  24.5 12.4   0.00128    FALSE
 autoplot(w)
 ```
 
@@ -244,10 +300,10 @@ panel <- c(lapply(1:52, function(i) rnorm(120)),
 names(panel) <- paste0("store", 1:60)
 sc <- cpt_screen(panel)
 glance(sc)
-#> # A tibble: 1 × 5
-#>   n_series n_flagged alpha control test   
-#>      <int>     <int> <dbl> <chr>   <chr>  
-#> 1       60         9  0.05 fdr     pettitt
+#> # A tibble: 1 × 6
+#>   n_series n_tested n_flagged alpha control test   
+#>      <int>    <int>     <int> <dbl> <chr>   <chr>  
+#> 1       60       60         9  0.05 fdr     pettitt
 autoplot(sc)
 ```
 
@@ -256,9 +312,16 @@ line](beyond-detection_files/figure-html/screen-1.png)
 
 ## References
 
+Arlot, S., Celisse, A. and Harchaoui, Z. (2019). A kernel multiple
+change-point algorithm via model selection. *Journal of Machine Learning
+Research*, 20(162), 1-56.
+
 Fisch, A. T. M., Eckley, I. A. and Fearnhead, P. (2022). A linear time
 method for the detection of collective and point anomalies. *Statistical
 Analysis and Data Mining*, 15(4), 494-508.
+
+Garreau, D. and Arlot, S. (2018). Consistent change-point detection with
+kernels. *Electronic Journal of Statistics*, 12(2), 4440-4486.
 
 Hore, R. and Ramdas, A. (2026). Conformal changepoint localization.
 arXiv:2602.06267.
@@ -266,3 +329,8 @@ arXiv:2602.06267.
 Peng, C., Wu, M., Yan, Q., Chen, D. and Shen, Z. (2026). ARM:
 Detector-agnostic changepoint attribution with finite-sample error
 control. arXiv:2608.01691.
+
+Peng, C., Wu, M., Yan, Q., Shen, Z. and Zhang, J. (2026). ARC:
+Augmented-Rank Conformalization for changepoint localization:
+finite-sample validity and distribution-robust efficiency.
+arXiv:2608.08424.

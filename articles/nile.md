@@ -132,8 +132,8 @@ cpt_assumptions(fit)
 #> ggcpt_assumptions (method: strucchange)
 #>    residual_dependence       Ljung-Box at lag 10; lag-1 autocorrelation 0.16
 #>    scale_sensitivity         noise sd 115; this engine's answer does not depend on the units
-#>    expected_false_positives  measured on pure noise at n = 1,000 (50 replicates)
-#>    count_plausibility        1 changepoints in 100 observations (1 per hundred)
+#>    expected_false_positives  0 per series of independent noise at n = 300, at the method's default penalty
+#>    count_plausibility        1 changepoint in 100 observations (1 per hundred)
 #>    data_type                 looks continuous; family gaussian
 #> 
 #> No assumption check raised a concern.
@@ -142,5 +142,5 @@ cpt_assumptions(fit)
 The flow fell by about a fifth. Had the date been fixed in advance (the
 first Aswan dam was built between 1898 and 1902),
 [`cpt_test_at()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_test_at.md)
-is an exact test with no selection to adjust for; a test at the detected
+is a valid test with no selection to adjust for; a test at the detected
 date, chosen by the same data, is not.

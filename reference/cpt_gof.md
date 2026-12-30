@@ -39,7 +39,8 @@ tidy(x, ...)
 
 A `ggcpt_gof` tibble with one row per segment (per segment and
 coordinate for a multivariate fit): `seg_id`, `start`, `end`, `n`,
-`mean`, `sd`, `acf1` (lag-1 autocorrelation of the residuals),
+`mean`, `sd` (of the residuals, so that a segment's own slope is not
+counted as spread), `acf1` (lag-1 autocorrelation of the residuals),
 `ljung_box_p`, `shapiro_p`, and `too_short` (fewer than 12 observations,
 where the tests are left `NA`). The whole-series Ljung-Box result is
 attached as the `"overall"` attribute, and
@@ -58,6 +59,7 @@ Other inference:
 [`cpt_attribute()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_attribute.md),
 [`cpt_attribute_event()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_attribute_event.md),
 [`cpt_confint_coverage()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_confint_coverage.md),
+[`cpt_count_bound()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_count_bound.md),
 [`cpt_effect()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_effect.md),
 [`cpt_k_weights()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_k_weights.md),
 [`cpt_null_power()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_null_power.md),
@@ -73,7 +75,7 @@ set.seed(1)
 fit <- cpt_detect(c(rnorm(100), rnorm(100, 3, 2)), method = "pelt")
 cpt_gof(fit)
 #> ggcpt_gof (method: pelt, 5 segment rows)
-#> Whole series: Ljung-Box p = 0.00075 at lag 10, lag-1 autocorrelation -0.18
+#> Whole series: Ljung-Box p < 0.001 at lag 10, lag-1 autocorrelation -0.18
 #> Note: 1 segment(s) with non-Gaussian residuals
 #> Note: segment spreads differ by a factor of 2.2 
 #> 

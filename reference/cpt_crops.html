@@ -17,7 +17,7 @@ with its cost, and picks the elbow."><meta property="og:image" content="https://
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -120,7 +120,8 @@ or <code>"meanvar"</code>. Defaults to <code>"mean"</code>.</p></dd>
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
 <dd><p>Additional arguments passed to the underlying
 <code><a href="https://rdrr.io/pkg/changepoint/man/cpt.mean.html" class="external-link">changepoint::cpt.mean()</a></code>, <code>cpt.var()</code>, or
-<code>cpt.meanvar()</code> call.</p></dd>
+<code>cpt.meanvar()</code> call, and <code>na_action = "omit"</code> for a series
+with missing values, as in <code><a href="cpt_detect.html">cpt_detect()</a></code>.</p></dd>
 
 
 <dt id="arg-object">object<a class="anchor" aria-label="anchor" href="#arg-object"></a></dt>
@@ -158,10 +159,14 @@ drawn).</p></dd>
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
     <p>Haynes K, Eckley IA, Fearnhead P (2017).
 “Computationally efficient changepoint detection for a range of penalties.”
-<em>Journal of Computational and Graphical Statistics</em>, <b>26</b>(1), 134–143.</p>
+<em>Journal of Computational and Graphical Statistics</em>, <b>26</b>(1), 134–143.
+<a href="https://doi.org/10.1080/10618600.2015.1116445" class="external-link">doi:10.1080/10618600.2015.1116445</a>
+.</p>
 <p>Killick R, Eckley I (2014).
 “changepoint: An R package for changepoint analysis.”
-<em>Journal of statistical software</em>, <b>58</b>(3), 1–19.</p>
+<em>Journal of statistical software</em>, <b>58</b>(3), 1–19.
+<a href="https://doi.org/10.18637/jss.v058.i03" class="external-link">doi:10.18637/jss.v058.i03</a>
+.</p>
     </div>
 
     <div class="section level2">

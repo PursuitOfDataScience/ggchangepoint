@@ -5,14 +5,15 @@
 **ggchangepoint** provides a unified, tidy, `ggplot2`-native interface
 to changepoint detection in R: one dispatcher
 ([`cpt_detect()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_detect.md))
-covering 53 methods across six methodological families, one result class
+covering 56 methods across six methodological families, one result class
 (`ggcpt`) with a stable tidy contract, and one visualisation entry point
 ([`autoplot()`](https://ggplot2.tidyverse.org/reference/autoplot.html))
 that draws everything a method reports, including confidence intervals
-and posterior probabilities (Wickham 2016; Robinson 2017). This vignette
-is the *feature tour*: it visits **every exported function** in the
-package at the point where it belongs in the workflow, so a reader can
-map the full surface in one sitting.
+and posterior probabilities (Wickham 2016; Robinson 2014). This vignette
+is the *feature tour*: it runs the functions an analysis calls, at the
+point where each belongs in the workflow, and closes with a table of
+[the rest](#the-rest), so a reader can map the full surface in one
+sitting.
 
 Six companion vignettes go deeper:
 [`vignette("introduction")`](https://pursuitofdatascience.github.io/ggchangepoint/articles/introduction.md)
@@ -86,6 +87,21 @@ accounting.
 > ([`ga_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/ga_wrapper.md)),
 > a genetic search for mean changes under autocorrelated errors. The
 > “Panels and regimes” article on the package website goes further.
+
+> **New in 0.9.0.** Error rates that belong to your series rather than
+> to a textbook: a penalty calibrated to it
+> ([`cpt_calibrate()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_calibrate.md)),
+> the number of changes that are certain
+> ([`cpt_count_bound()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_count_bound.md)),
+> confidence sets from ranks that heavy tails cannot stretch, and
+> monitors that need no baseline. Three methods: `kernel`
+> ([`kernel_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/kernel_wrapper.md))
+> for texts, networks and anything else with a distance, `wcm`
+> ([`wcm_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/wcm_wrapper.md))
+> for autocorrelated series, and `sbs`
+> ([`sbs_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/sbs_wrapper.md))
+> for many series that change together. [The last
+> section](#the-0.9.0-surface) runs them.
 
 ``` r
 
@@ -231,7 +247,7 @@ in (`change_in` = `"mean"`, `"var"`, `"meanvar"`, `"slope"`,
 `"distribution"`, `"covariance"`, `"network"`, `"regression"` or
 `"seasonality"`, the values
 [`cpt_methods()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_methods.md)
-lists in its `supports` column), and optionally set a `penalty`.
+lists in its `change_in` column), and optionally set a `penalty`.
 Incompatible `method`/`change_in` combinations error; they are never
 silently substituted.
 
@@ -269,13 +285,11 @@ tidy(cpt_detect(x, method = "not", contrast = "pcwsLinMean"))
 
 [`cpt_methods()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_methods.md)
 is the live capability table: every method the package knows, its engine
-package, what it can detect, and whether the engine is installed. Four
-rows carry status `"planned"` rather than `"available"`: three of their
-engines (`robseg`, `FOCuS`, `changeforest`) are not on CRAN, and the
-fourth (`hdbinseg`, for sparsified binary segmentation) is, but needs a
-newer R than this package does, so it waits for 0.9.0; none of the four
-is wired to
-[`cpt_detect()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_detect.md).
+package, what it can detect, and whether the engine is installed. One
+row carries status `"planned"`: `changeforest`, whose engine is not on
+CRAN, is not wired to
+[`cpt_detect()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_detect.md)
+yet.
 
 ``` r
 
@@ -294,7 +308,7 @@ print(cpt_methods(), n = Inf)
 #>  9 wbs2         mean         break… avail… TRUE      NA             FALSE       
 #> 10 not          mean, var, … not    avail… TRUE      NA             FALSE       
 #> 11 mosum        mean         mosum  avail… TRUE      NA             FALSE       
-#> 12 idetect      mean         IDete… avail… TRUE      NA             FALSE       
+#> 12 idetect      mean, slope  IDete… avail… TRUE      NA             FALSE       
 #> 13 tguh         mean         break… avail… TRUE      NA             FALSE       
 #> 14 smuce        mean (with … stepR  avail… TRUE      NA             FALSE       
 #> 15 hsmuce       mean (heter… stepR  avail… TRUE      NA             FALSE       
@@ -334,11 +348,11 @@ print(cpt_methods(), n = Inf)
 #> 49 taylor       mean (Taylo… Chang… avail… TRUE      NA             FALSE       
 #> 50 binsegrcpp   mean, meanv… binse… avail… TRUE      NA             FALSE       
 #> 51 capa         mean, meanv… anoma… avail… TRUE      NA             TRUE        
-#> 52 gfpop        mean (graph… gfpop  avail… TRUE      NA             FALSE       
+#> 52 gfpop        mean, var (… gfpop  avail… TRUE      NA             FALSE       
 #> 53 ga           mean (AR er… chang… avail… TRUE      NA             FALSE       
-#> 54 robust       mean (robus… robseg plann… NA        when on CRAN   NA          
-#> 55 focus        mean (onlin… FOCuS  plann… NA        when on CRAN   NA          
-#> 56 sbs          mean (high-… hdbin… plann… NA        0.9.0          NA          
+#> 54 wcm          mean (AR no… break… avail… TRUE      NA             FALSE       
+#> 55 kernel       distributio… ggcha… avail… TRUE      NA             TRUE        
+#> 56 sbs          mean, covar… hdbin… avail… TRUE      NA             TRUE        
 #> 57 changeforest distributio… chang… plann… NA        when on CRAN   NA          
 #> # ℹ 22 more variables: univariate <lgl>, online <lgl>, ci <lgl>, fitted <lgl>,
 #> #   posterior <lgl>, statistic <lgl>, path <lgl>, scale_space <lgl>,
@@ -793,7 +807,7 @@ tidy(segmented_wrapper(y_slope, npsi = 1, seed = 1))
 [`fastcpd_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/fastcpd_wrapper.md)
 exposes the *fastcpd* engine, whose `family` argument covers changes in
 the mean, the variance, or both, as well as changes in a fitted
-AR/ARMA/GARCH model (Li and Zhang 2024):
+AR/ARMA/GARCH model (Li and Zhang 2026):
 
 ``` r
 
@@ -876,14 +890,14 @@ changepoints](ggchangepoint_files/figure-html/crops-seg-1.png)
 
 [`autoplot()`](https://ggplot2.tidyverse.org/reference/autoplot.html)
 renders any `ggcpt`. Options: `show_segments` (fitted segment means),
-`show_fit` (the engine’s own fitted signal, where provided; the nine
-engines
+`show_fit` (the engine’s own fitted signal, where provided: the methods
 [`cpt_methods()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_methods.md)
-marks in its `fitted` column: SMUCE, HSMUCE, CPOP, bcp, BEAST, DeCAFS,
-segmented, mcp, bfast), `show_ci` (changepoint-location confidence
-intervals, where provided; the seven marked in its `ci` column: SMUCE,
-HSMUCE, strucchange, segmented, mcp, bfast, taylor; `nsp` is marked
-there too but reports a region, drawn by `show_regions`),
+marks in its `fitted` column, which are `smuce`, `hsmuce`, `cpop`,
+`bcp`, `bocpd`, `beast`, `decafs`, `segmented`, `envcpt`, `mcp`,
+`bfast`, `gfpop`), `show_ci` (changepoint-location confidence intervals,
+where provided: those marked in its `ci` column, which are `smuce`,
+`hsmuce`, `strucchange`, `segmented`, `nsp`, `mcp`, `bfast`, `taylor`;
+`nsp` reports a region, drawn by `show_regions`),
 `show_points`/`show_line`, an `index` for a date axis, and the
 `cptline_*` styling arguments (`cptline_color`, `cptline_alpha`,
 `cptline_type`, `cptline_linewidth`). Asking for an overlay the result
@@ -1049,7 +1063,7 @@ runs several detectors on the same series and renders them faceted
 (default) or overlaid, honouring
 [`future::plan()`](https://future.futureverse.org/reference/plan.html)
 for parallel execution;
-[`ggcpt_compare_table()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/ggcpt_compare_table.md)
+[`ggcpt_compare_table()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/ggcpt_compare.md)
 returns the tidy union of the same runs. A method that finds nothing
 keeps its panel and contributes an `NA` row: “no changepoints” is a
 result, not a missing one.
@@ -1074,12 +1088,12 @@ method](ggchangepoint_files/figure-html/compare-overlay-1.png)
 ``` r
 
 ggcpt_compare_table(x, methods = c("pelt", "binseg", "amoc"))
-#> # A tibble: 3 × 3
-#>   method    cp cp_value
-#>   <chr>  <int>    <dbl>
-#> 1 pelt     100    0.369
-#> 2 binseg   100    0.369
-#> 3 amoc     100    0.369
+#> # A tibble: 3 × 5
+#>   method    cp cp_value status message
+#>   <chr>  <int>    <dbl> <chr>  <chr>  
+#> 1 pelt     100    0.369 found  NA     
+#> 2 binseg   100    0.369 found  NA     
+#> 3 amoc     100    0.369 found  NA
 ```
 
 ## Batch detection and stability
@@ -1308,7 +1322,7 @@ returns significance regions, read with
 and drawn by
 [`geom_cpt_region()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/geom_cpt_region.md).
 [`cpt_confint()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_confint.md)
-unifies four interval routes;
+unifies five interval routes;
 [`cpt_test()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_test.md)
 attaches a test and flags whether it is selection-adjusted.
 
@@ -1417,25 +1431,28 @@ fits a penalty from several labelled series; see
 cpt_recommend(noise = "heavy")
 #> Recommended methods for: univariate series, change in mean, heavy noise
 #> 
-#> 1. cpt_detect(x, method = "binseg")
-#>    measured: 2 of 2 changes found, 0 spurious per series
+#> 1. cpt_detect(x, method = "not")
+#>    measured: 1.98 of 2 changes found and 0.17 false per series (n = 300)
 #>    why: handles change_in = "mean"; measured under heavy noise
 #> 2. cpt_detect(x, method = "mosum")
-#>    measured: 2 of 2 changes found, 0 spurious per series
+#>    measured: 1.93 of 2 changes found and 0.12 false per series (n = 300)
 #>    why: handles change_in = "mean"; measured under heavy noise
-#> 3. cpt_detect(x, method = "not")
-#>    measured: 2 of 2 changes found, 0 spurious per series
+#> 3. cpt_detect(x, method = "binseg")
+#>    measured: 2 of 2 changes found and 0.2 false per series (n = 300)
 #>    why: handles change_in = "mean"; measured under heavy noise
-#> 4. cpt_detect(x, method = "bfast")
-#>    measured: 2 of 2 changes found, 0 spurious per series
+#> 4. cpt_detect(x, method = "kcp")
+#>    measured: 1.98 of 2 changes found and 0.04 false per series (n = 300)
 #>    why: handles change_in = "mean"; measured under heavy noise
-#> 5. cpt_detect(x, method = "capa")
-#>    measured: 2 of 2 changes found, 0 spurious per series
-#>    why: handles change_in = "mean"; measured under heavy noise
+#> 5. cpt_detect(x, method = "gfpop", robust_k = 3)
+#>    measured: 1.98 of 2 changes found and 0.05 false per series (n = 300)
+#>    why: handles change_in = "mean"; its best setting under heavy noise is robust_k = 3; measured under heavy noise
 #> 
-#> 3 candidates tie for first on the information supplied: binseg, mosum, not. What would separate them: `n_expected`, `n`, `data_type`, `need_uncertainty`, or a `fit` to read the residuals of.
+#> 11 candidates tie for first on the information supplied: not, mosum, binseg, kcp, gfpop, strucchange, sn, hsmuce, .... What would separate them: `n_expected`, `n`, `data_type`, `need_uncertainty`, or a `fit` to read the residuals of.
 #> 
 #> (34 further candidate(s); the full table is the return value.)
+#> 
+#> Methods with a penalty (pelt, fpop, np, ...) are scored at their default one, which
+#> assumes independent Gaussian noise. cpt_calibrate(x) sets it to the noise in your series.
 #> 
 #> Cite the method you use with cpt_cite(). Cross-check the choice with
 #> cpt_robustness() and cpt_assumptions().
@@ -1513,9 +1530,6 @@ ggplot(aug, aes(index, .fitted, colour = factor(seg_id),
 fill band and a redundant linetype per
 segment](ggchangepoint_files/figure-html/accessibility-tour-1.png)
 
-[`theme_ggcpt()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/theme_ggcpt.md)
-is unchanged.
-
 ### Benchmarking
 
 ``` r
@@ -1550,25 +1564,24 @@ because it needs a network connection.
 set.seed(5104)
 mon <- cpt_replay(c(rnorm(200), rnorm(200, 3)), method = "edetector")
 alarms(mon)
-#> # A tibble: 3 × 3
-#>    time statistic threshold
-#>   <int>     <dbl>     <dbl>
-#> 1    65      223.       100
-#> 2   102     3027.       100
-#> 3   272      196.       100
+#> # A tibble: 2 × 4
+#>    time statistic threshold    cp
+#>   <int>     <dbl>     <dbl> <int>
+#> 1    65      223.       100    60
+#> 2   124      134.       100   116
 cpt_delay(mon, truth = 200)
 #> ggcpt_delay
 #>   True changes:       1
 #>   Detected:           1
-#>   Mean delay:         2
-#>   Median delay:       2
-#>   False alarms:       2
-#>   Average run length: 150
+#>   Mean delay:         24
+#>   Median delay:       24
+#>   False alarms:       1
+#>   Average run length: 300
 #> 
 #> # A tibble: 1 × 4
 #>   truth alarm delay detected
 #>   <int> <int> <dbl> <lgl>   
-#> 1   200   202     2 TRUE
+#> 1   200   224    24 TRUE
 ```
 
 [`cpt_monitor()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_monitor.md)
@@ -1735,7 +1748,7 @@ y_reg <- c(rnorm(80), rnorm(60, 3), rnorm(80), rnorm(60, 3), rnorm(80))
 reg <- cpt_regimes(cpt_detect(y_reg, method = "pelt"))
 reg
 #> ggcpt_regimes (2 regimes over 5 segments)
-#>   Source:             estimated from the segments' mean, chosen by BIC
+#>   Source:             estimated from the segments' mean, their number chosen by BIC
 #>   Recurring:          regime 1, 2
 #> 
 #> # A tibble: 2 × 6
@@ -1814,11 +1827,167 @@ nrow(ga_wrapper(ar_noise, seed = 1)$changepoints)
 #> [1] 0
 ```
 
+## The 0.9.0 surface
+
+### A penalty calibrated to this series
+
+The usual penalties assume independent noise of known variance. On the
+series below neither holds: neighbouring observations are correlated, so
+the noise alone drifts far enough to look like changes.
+[`cpt_calibrate()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_calibrate.md)
+simulates series with this noise and no change, and returns the smallest
+penalty at which the method stays silent on all but 5% of them:
+
+``` r
+
+set.seed(40)
+wander <- as.numeric(arima.sim(list(ar = 0.6), n = 200)) +
+  rep(c(0, 4), each = 100)
+cpt_detect(wander, method = "pelt")$changepoints$cp
+#> [1] 100 114 135
+cal <- cpt_calibrate(wander, method = "pelt", B = 99, seed = 1)
+cal
+#> ggcpt_calibration (method: pelt, change in mean, n = 200)
+#>   Penalty:       57.79
+#>   Target:        a changepoint in 5% of series like this one without a change
+#>   Realised:      2% of 99 fresh ones (95% interval 0.2% to 7.1%)
+#>   Default:       75% at the method's own penalty
+#>   Drawn from:    AR(1) noise, lag-one correlation 0.5, taken as 0.57, sd 1.19 around 2 levels
+cpt_detect(wander, method = "pelt", penalty = cal)$changepoints$cp
+#> [1] 100
+```
+
+`wcm` (Cho and Fryzlewicz 2024) compares each set of changepoints with
+an autoregression that has none, so it needs no calibration:
+
+``` r
+
+wcm_wrapper(wander)$changepoints
+#> # A tibble: 1 × 2
+#>      cp cp_value
+#>   <int>    <dbl>
+#> 1   100   -0.344
+```
+
+### How many changes are certain
+
+[`cpt_count_bound()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_count_bound.md)
+gives a lower confidence bound on the number of changes, valid for
+observations of any distribution as long as they are independent (Hore
+and Ramdas 2026). Beside a fit it says how many of the reported changes
+the data insist on:
+
+``` r
+
+cpt_count_bound(cpt_detect(x3, method = "pelt"))
+#> ggcpt_count_bound (n = 300)
+#> At least 2 changes in level (95% confidence).
+#> `pelt` reports 2: none beyond what is certain.
+```
+
+### Anything with a distance
+
+A text or a network has no mean, but two of them can be compared.
+`kernel` takes the distances (Arlot et al. 2019; Garreau and Arlot
+2018), here between the letter counts of sixty short strings:
+
+``` r
+
+set.seed(2026)
+word <- function(p) sample(letters[1:4], 30, replace = TRUE, prob = p)
+words <- c(replicate(30, word(c(1, 1, 1, 1)), simplify = FALSE),
+           replicate(30, word(c(6, 2, 1, 1)), simplify = FALSE))
+counts <- t(sapply(words, function(w) table(factor(w, letters[1:4]))))
+texts <- cpt_detect(dist(counts, "manhattan"), method = "kernel", seed = 1)
+texts$changepoints
+#> # A tibble: 1 × 3
+#>      cp cp_value strength
+#>   <int>    <dbl>    <dbl>
+#> 1    31    -4.63     220.
+autoplot(texts, type = "distance")
+```
+
+![Matrix of distances between sixty strings, with two pale blocks on the
+diagonal and the changepoint ruled between
+them](ggchangepoint_files/figure-html/kernel-tour-1.png)
+
+### A monitor that starts without a baseline
+
+A control chart compares the stream with a baseline, and a short one
+gives early false alarms. With `self_start = TRUE` each observation is
+compared with the ones before it (Hawkins 1987), and
+[`cpt_confint()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_confint.md)
+on the monitor says when the change behind each alarm began (Saha and
+Ramdas 2026):
+
+``` r
+
+set.seed(5105)
+stream <- c(rnorm(150, 20, 4), rnorm(50, 26, 4))
+live <- cpt_update(cpt_monitor("cusum", self_start = TRUE), stream)
+alarms(live)
+#> # A tibble: 1 × 4
+#>    time statistic threshold    cp
+#>   <int>     <dbl>     <dbl> <int>
+#> 1   155      5.53      5.07   152
+cpt_confint(live)
+#> # A tibble: 1 × 8
+#>   alarm    cp ci_lower ci_upper level source     set_size n_after
+#>   <int> <int>    <int>    <int> <dbl> <chr>         <int>   <int>
+#> 1   155   152      145      154  0.95 sequential       10      45
+```
+
+### Many series that change together
+
+`sbs` adds up the evidence of the series that show a change and ignores
+the rest (Cho and Fryzlewicz 2015):
+
+``` r
+
+set.seed(2026)
+many <- matrix(rnorm(120 * 10), nrow = 120)
+many[61:120, 1:3] <- many[61:120, 1:3] + 2
+sbs_wrapper(many, B = 200, seed = 1)$changepoints
+#> # A tibble: 1 × 4
+#>      cp cp_value statistic depth
+#>   <int>    <dbl>     <dbl> <int>
+#> 1    60   -0.999      29.4     1
+```
+
+## The rest
+
+What the sections above did not run, by the question it answers:
+
+| Question | Functions |
+|:---|:---|
+| How big was each change? | [`cpt_effect()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_effect.md), [`cpt_segment_models()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_segment_models.md) |
+| Did anything change on a date I had in mind, or at all? | [`cpt_test_at()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_test_at.md), [`cpt_test_null()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_test_null.md), [`cpt_null_power()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_null_power.md) |
+| Was the change the event I know about? | [`cpt_attribute_event()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_attribute_event.md) |
+| Do the assumptions hold, and does the answer survive without them? | [`cpt_assumptions()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_assumptions.md), [`cpt_gof()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_gof.md), [`cpt_robustness()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_robustness.md) |
+| What did the detector compute? | [`ggcpt_statistic()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_statistic.md), [`ggcpt_solution_path()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_solution_path.md), [`ggcpt_scale_space()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_scale_space.md) |
+| Which families of distribution can a method take? | [`cpt_families()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_families.md) |
+| Can this result be saved, sent and reproduced? | [`as_json()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/as_json.md), [`cpt_export()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_export.md), [`cpt_import()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_export.md), [`cpt_verify()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_verify.md) |
+| How do I label changes in my own plot? | [`geom_cpt_label()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/geom_cpt_label.md), [`stat_cpt_region()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/stat_cpt_region.md), [`scale_color_cpt()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/scale_colour_cpt.md) |
+
+And the wrappers of engines from the 0.5.0 wave, each also reachable as
+`cpt_detect(method = )`:
+
+| Data or change | Wrappers |
+|:---|:---|
+| Means of many coordinates | [`esac_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/esac_wrapper.md), [`pilliat_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/pilliat_wrapper.md) |
+| Covariances and networks | [`hdcov_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/hdcov_wrapper.md), [`network_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/network_wrapper.md), [`fabisearch_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/fabisearch_wrapper.md) |
+| Coefficients of a regression or a vector autoregression | [`mcp_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/mcp_wrapper.md), [`hdreg_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/hdreg_wrapper.md), [`var_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/var_wrapper.md) |
+| Trend and season together | [`bfast_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/bfast_wrapper.md) |
+| Curves | [`fmean_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/fmean_wrapper.md), [`fcov_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/fcov_wrapper.md), [`kwc_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/kwc_wrapper.md) |
+| One change, by the classical tests | [`trend_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/trend_wrapper.md) (Pettitt, Buishand, SNHT) |
+| Quality-control charts read backwards | [`taylor_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/taylor_wrapper.md) |
+| Spread and autocorrelation | [`wbsts_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/wbsts_wrapper.md) |
+| Long series, or a loss other than squared error | [`binsegrcpp_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/binsegrcpp_wrapper.md) |
+
 ## Closing note
 
-This tour visited every exported function in the package. For the
-framework’s design, the mathematics of the wrapped methods, and worked
-analyses, see
+For the framework’s design, the mathematics of the wrapped methods, and
+worked analyses, see
 [`vignette("introduction", package = "ggchangepoint")`](https://pursuitofdatascience.github.io/ggchangepoint/articles/introduction.md);
 for method comparison and accuracy evaluation in depth, see
 [`vignette("comparison", package = "ggchangepoint")`](https://pursuitofdatascience.github.io/ggchangepoint/articles/comparison.md);
@@ -1832,10 +2001,11 @@ and
 ## References
 
 Adams, Ryan Prescott, and David JC MacKay. 2007. “Bayesian Online
-Changepoint Detection.” *arXiv Preprint arXiv:0710.3742*.
+Changepoint Detection.” *arXiv Preprint arXiv:0710.3742*, ahead of
+print. <https://doi.org/10.48550/arXiv.0710.3742>.
 
 Anastasiou, Andreas, and Piotr Fryzlewicz. 2022. “Detecting Multiple
-Generalized Change-Points by Isolating Single Ones.” *Metrika* 85:
+Generalized Change-Points by Isolating Single Ones.” *Metrika* 85 (2):
 141–74. <https://doi.org/10.1007/s00184-021-00821-6>.
 
 Arlot, Sylvain, Alain Celisse, and Zaid Harchaoui. 2019. “A Kernel
@@ -1844,10 +2014,11 @@ Machine Learning Research* 20 (162): 1–56.
 
 Bai, Jushan, and Pierre Perron. 1998. “Estimating and Testing Linear
 Models with Multiple Structural Changes.” *Econometrica* 66 (1): 47–78.
+<https://doi.org/10.2307/2998540>.
 
 Bai, Jushan, and Pierre Perron. 2003. “Computation and Analysis of
 Multiple Structural Change Models.” *Journal of Applied Econometrics* 18
-(1): 1–22.
+(1): 1–22. <https://doi.org/10.1002/jae.659>.
 
 Baranowski, Rafał, Yining Chen, and Piotr Fryzlewicz. 2019.
 “Narrowest-over-Threshold Detection of Multiple Change Points and
@@ -1857,19 +2028,32 @@ Series B* 81 (3): 649–72. <https://doi.org/10.1111/rssb.12322>.
 Barry, Daniel, and John A Hartigan. 1993. “A Bayesian Analysis for
 Change Point Problems.” *Journal of the American Statistical
 Association* 88 (421): 309–19.
+<https://doi.org/10.1080/01621459.1993.10594323>.
 
 Beaulieu, Claudie, and Rebecca Killick. 2018. “Distinguishing Trends and
 Shifts from Memory in Climate Data.” *Journal of Climate* 31 (23):
-9519–43.
+9519–43. <https://doi.org/10.1175/jcli-d-17-0863.1>.
 
 Cabrieto, Jedelyn, Janne Adolf, Francis Tuerlinckx, Peter Kuppens, and
 Eva Ceulemans. 2018. “Detecting Long-Lived Autodependency Changes in a
 Multivariate System via Change Point Detection and Regime Switching
 Models.” *Scientific Reports* 8: 15637.
+<https://doi.org/10.1038/s41598-018-33819-8>.
 
 Chen, Yudong, Tengyao Wang, and Richard J Samworth. 2022.
 “High-Dimensional, Multiscale Online Changepoint Detection.” *Journal of
 the Royal Statistical Society: Series B* 84 (1): 234–66.
+<https://doi.org/10.1111/rssb.12447>.
+
+Cho, Haeran, and Piotr Fryzlewicz. 2015. “Multiple-Change-Point
+Detection for High Dimensional Time Series via Sparsified Binary
+Segmentation.” *Journal of the Royal Statistical Society: Series B* 77
+(2): 475–507. <https://doi.org/10.1111/rssb.12079>.
+
+Cho, Haeran, and Piotr Fryzlewicz. 2024. “Multiple Change Point
+Detection Under Serial Dependence: Wild Contrast Maximisation and Gappy
+Schwarz Algorithm.” *Journal of Time Series Analysis* 45 (3): 479–94.
+<https://doi.org/10.1111/jtsa.12722>.
 
 Donoho, David L, and John M Johnstone. 1994. “Ideal Spatial Adaptation
 by Wavelet Shrinkage.” *Biometrika* 81 (3): 425–55.
@@ -1882,18 +2066,20 @@ Estimation of Multiple Random Change Points.” *Bernoulli* 24 (1):
 Erdman, Chandra, and John W Emerson. 2007. “Bcp: An r Package for
 Performing a Bayesian Analysis of Change Point Problems.” *Journal of
 Statistical Software* 23 (3): 1–13.
+<https://doi.org/10.18637/jss.v023.i03>.
 
 Fearnhead, Paul, and Daniel Grose. 2024. “Cpop: Detecting Changes in
 Piecewise-Linear Signals.” *Journal of Statistical Software* 109 (7):
-1–30.
+1–30. <https://doi.org/10.18637/jss.v109.i07>.
 
 Fearnhead, Paul, Robert Maidstone, and Adam Letchford. 2019. “Detecting
 Changes in Slope with an L0 Penalty.” *Journal of Computational and
 Graphical Statistics* 28 (2): 265–75.
+<https://doi.org/10.1080/10618600.2018.1512868>.
 
 Frick, Klaus, Axel Munk, and Hannes Sieling. 2014. “Multiscale Change
 Point Inference.” *Journal of the Royal Statistical Society: Series B*
-76 (3): 495–580.
+76 (3): 495–580. <https://doi.org/10.1111/rssb.12047>.
 
 Fryzlewicz, Piotr. 2014. “Wild Binary Segmentation for Multiple
 Change-Point Detection.” *The Annals of Statistics* 42 (6): 2243–81.
@@ -1901,20 +2087,34 @@ Change-Point Detection.” *The Annals of Statistics* 42 (6): 2243–81.
 
 Fryzlewicz, Piotr. 2018. “Tail-Greedy Bottom-up Data Decompositions and
 Fast Multiple Change-Point Detection.” *The Annals of Statistics* 46
-(6B): 3390–421.
+(6B): 3390–421. <https://doi.org/10.1214/17-aos1662>.
 
-Fryzlewicz, Piotr. 2020. “Detecting Multiple Change-Point Features via
-Narrowest-over-Threshold.” *Journal of the Royal Statistical Society
-Series B* 82 (5): 1377–418.
+Fryzlewicz, Piotr. 2020. “Detecting Possibly Frequent Change-Points:
+Wild Binary Segmentation 2 and Steepest-Drop Model Selection.” *Journal
+of the Korean Statistical Society* 49 (4): 1027–70.
+<https://doi.org/10.1007/s42952-020-00060-x>.
+
+Garreau, Damien, and Sylvain Arlot. 2018. “Consistent Change-Point
+Detection with Kernels.” *Electronic Journal of Statistics* 12 (2):
+4440–86. <https://doi.org/10.1214/18-EJS1513>.
 
 Grundy, Thomas, Rebecca Killick, and Gueorgui Mihaylov. 2020.
 “High-Dimensional Changepoint Detection via a Geometrically Inspired
-Mapping.” *Statistics and Computing* 30: 1155–66.
+Mapping.” *Statistics and Computing* 30 (4): 1155–66.
+<https://doi.org/10.1007/s11222-020-09940-y>.
+
+Hawkins, Douglas M. 1987. “Self-Starting Cusum Charts for Location and
+Scale.” *The Statistician* 36 (4): 299–316.
+<https://doi.org/10.2307/2348827>.
 
 Haynes, Kaylea, Paul Fearnhead, and Idris A Eckley. 2017. “A
 Computationally Efficient Nonparametric Approach for Changepoint
-Detection.” *Statistics and Computing* 27 (5): 1313–29.
+Detection.” *Statistics and Computing* 27 (5): 1293–305.
 <https://doi.org/10.1007/s11222-016-9687-5>.
+
+Hore, Rohan, and Aaditya Ramdas. 2026. “Distribution-Free Inference on
+the Number of Changepoints.” *arXiv Preprint arXiv:2609.08234*, ahead of
+print. <https://doi.org/10.48550/arXiv.2609.08234>.
 
 James, Nicholas A, and David S Matteson. 2014. “Ecp: An R Package for
 Nonparametric Multiple Change Point Analysis of Multivariate Data.”
@@ -1930,8 +2130,9 @@ Detection of Changepoints with a Linear Computational Cost.” *Journal of
 the American Statistical Association* 107 (500): 1590–98.
 <https://doi.org/10.1080/01621459.2012.737745>.
 
-Li, Xingchi, and Xianyang Zhang. 2024. “Fastcpd: Fast Change Point
-Detection in r.” *arXiv Preprint arXiv:2404.05933*.
+Li, Xingchi, and Xianyang Zhang. 2026. “Fastcpd: Fast Change Point
+Detection in R.” *Journal of Statistical Software* 116 (6).
+<https://doi.org/10.18637/jss.v116.i06>.
 
 Maidstone, Robert, Toby Hocking, Guillem Rigaill, and Paul Fearnhead.
 2017. “On Optimal Multiple Changepoint Algorithms for Large Data.”
@@ -1941,33 +2142,43 @@ Maidstone, Robert, Toby Hocking, Guillem Rigaill, and Paul Fearnhead.
 Matteson, David S, and Nicholas A James. 2014. “A Nonparametric Approach
 for Multiple Change Point Analysis of Multivariate Data.” *Journal of
 the American Statistical Association* 109 (505): 334–45.
+<https://doi.org/10.1080/01621459.2013.849605>.
 
 McGonigle, Euan T, and Haeran Cho. 2025. “Nonparametric Data
 Segmentation in Multivariate Time Series via Joint Characteristic
 Functions.” *Biometrika* 112 (2): asaf024.
+<https://doi.org/10.1093/biomet/asaf024>.
 
 Muggeo, Vito MR. 2003. “Estimating Regression Models with Unknown
 Break-Points.” *Statistics in Medicine* 22 (19): 3055–71.
+<https://doi.org/10.1002/sim.1545>.
 
 Muggeo, Vito MR. 2008. “Segmented: An r Package to Fit Regression Models
 with Broken-Line Relationships.” *R News* 8 (1): 20–25.
 
 Pein, Florian, Hannes Sieling, and Axel Munk. 2017. “Heterogeneous
 Change Point Inference.” *Journal of the Royal Statistical Society:
-Series B* 79 (4): 1207–27.
+Series B* 79 (4): 1207–27. <https://doi.org/10.1111/rssb.12202>.
 
-Robinson, David. 2017. “Broom: An R Package for Converting Statistical
-Analysis Objects into Tidy Data Frames.” *Journal of Open Source
-Software* 2 (19): 401. <https://doi.org/10.21105/joss.00401>.
+Robinson, David. 2014. “Broom: An R Package for Converting Statistical
+Analysis Objects into Tidy Data Frames.” *arXiv Preprint
+arXiv:1412.3565*, ahead of print.
+<https://doi.org/10.48550/arXiv.1412.3565>.
 
 Romano, Gaetano, Guillem Rigaill, Vincent Runge, and Paul Fearnhead.
 2022. “Detecting Abrupt Changes in the Presence of Local Fluctuations
 and Autocorrelated Noise.” *Journal of the American Statistical
 Association* 117 (540): 2147–62.
+<https://doi.org/10.1080/01621459.2021.1909598>.
 
 Ross, Gordon J. 2015. “Parametric and Nonparametric Sequential Change
 Detection in r: The Cpm Package.” *Journal of Statistical Software* 66
-(3): 1–20.
+(3): 1–20. <https://doi.org/10.18637/jss.v066.i03>.
+
+Saha, Aytijhya, and Aaditya Ramdas. 2026. “Distribution-Free Changepoint
+Localization After Sequential Change Detection.” *arXiv Preprint
+arXiv:2606.01256*, ahead of print.
+<https://doi.org/10.48550/arXiv.2606.01256>.
 
 van den Burg, Gerrit J J, and Christopher K I Williams. 2020. “An
 Evaluation of Change Point Detection Algorithms.” *arXiv Preprint
@@ -1977,6 +2188,7 @@ arXiv:2003.06222*, ahead of print.
 Wang, Tengyao, and Richard J Samworth. 2018. “High Dimensional Change
 Point Estimation via Sparse Projection.” *Journal of the Royal
 Statistical Society: Series B* 80 (1): 57–83.
+<https://doi.org/10.1111/rssb.12243>.
 
 Wickham, Hadley. 2016. *Ggplot2: Elegant Graphics for Data Analysis*.
 Springer. <https://doi.org/10.1007/978-3-319-24277-4>.
@@ -1984,13 +2196,15 @@ Springer. <https://doi.org/10.1007/978-3-319-24277-4>.
 Zeileis, Achim, Friedrich Leisch, Kurt Hornik, and Christian Kleiber.
 2002. “Strucchange: An r Package for Testing for Structural Change in
 Linear Regression Models.” *Journal of Statistical Software* 7 (2):
-1–38.
+1–38. <https://doi.org/10.18637/jss.v007.i02>.
 
 Zhao, Kaiguang, Michael A Wulder, Tongxi Hu, et al. 2019. “Detecting
 Change-Point, Trend, and Seasonality in Satellite Time Series Data to
 Track Abrupt Changes and Nonlinear Dynamics: A Bayesian Ensemble
 Algorithm.” *Remote Sensing of Environment* 232: 111181.
+<https://doi.org/10.1016/j.rse.2019.04.034>.
 
 Zhao, Zifeng, Feiyu Jiang, and Xiaofeng Shao. 2022. “Segmenting Time
 Series via Self-Normalisation.” *Journal of the Royal Statistical
 Society: Series B* 84 (5): 1699–725.
+<https://doi.org/10.1111/rssb.12552>.

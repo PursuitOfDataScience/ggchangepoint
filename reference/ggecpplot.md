@@ -39,7 +39,10 @@ ggecpplot(
 - min_size:
 
   Minimum number of observations between change points. By default is 2.
-  This argument is only applied when `algorithm = "divisive"`.
+  Only `algorithm = "divisive"` has one, so naming it (or `min_segment`
+  in
+  [`cpt_detect()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_detect.md))
+  together with `"agglo"` is an error.
 
 - ...:
 
@@ -88,7 +91,7 @@ changepoints.
 ## See also
 
 Other plotting:
-[`ggcpt_compare_table()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/ggcpt_compare_table.md),
+[`ggcpt_compare()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/ggcpt_compare.md),
 [`ggcpt_eval()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/ggcpt_eval.md),
 [`ggcpt_interactive()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/ggcpt_interactive.md),
 [`ggcptplot()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/ggcptplot.md)

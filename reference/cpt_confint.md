@@ -4,7 +4,7 @@ Answers "where could this changepoint be?" for any result, and says
 which of five routes it used. `show_ci = TRUE` in
 [`autoplot()`](https://ggplot2.tidyverse.org/reference/autoplot.html)
 works only for the handful of engines that ship intervals of their own;
-this generic covers the rest, and (because the four routes mean
+this generic covers the rest, and (because the five routes mean
 genuinely different things) reports the provenance in a `source` column
 rather than presenting them as interchangeable.
 
@@ -17,6 +17,7 @@ cpt_confint(
   method = c("auto", "native", "nsp", "bootstrap", "posterior", "conformal"),
   B = 200,
   seed = NULL,
+  score = "auto",
   ...
 )
 ```
@@ -25,19 +26,21 @@ cpt_confint(
 
 - object:
 
-  A `ggcpt` object.
+  A `ggcpt` object, or a
+  [`cpt_monitor()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_monitor.md)
+  that has raised alarms (see the section on alarms).
 
 - level:
 
   Confidence/credible level. Defaults to `0.95`. Honoured by the routes
-  that compute an interval (`"bootstrap"`, `"posterior"` and `"nsp"`)
-  and **ignored by** `"native"`, which reports the interval the engine
-  already computed at whatever level it was asked for. Note that
-  `method = "auto"` resolves to `"native"` whenever the engine supplied
-  one, so an explicit `level` can go unused there too: it is reported in
-  the `level` column either way, and supplying a level the answer does
-  not carry now warns rather than passing silently. To choose the level
-  yourself, name a computing route.
+  that compute an interval (`"conformal"`, `"bootstrap"`, `"posterior"`
+  and `"nsp"`) and **ignored by** `"native"`, which reports the interval
+  the engine already computed. The `level` column says at which level
+  that was: `1 - alpha` for SMUCE and HSMUCE, so 0.5 at their default,
+  and 0.95 for the others unless the fit was asked for another
+  (`conf_level`). `method = "auto"` takes the native interval whenever
+  there is one, and warns when you asked for a level it does not have.
+  To choose the level yourself, name a computing route.
 
 - method:
 
@@ -76,7 +79,8 @@ cpt_confint(
 
   :   within-segment residual resampling (the
       [`cpt_stability()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_stability.md)
-      scheme), re-running the detector and taking quantiles of the
+      scheme; counts, waiting times and 0/1 outcomes are resampled as
+      observed), re-running the detector and taking quantiles of the
       re-detected location. Model-agnostic and available for every
       engine; it measures the sampling variability of the *procedure*,
       conditional on the fitted segmentation, and it is not exact.
@@ -100,7 +104,8 @@ cpt_confint(
       `"profile"` attribute. The score matches what changed: a mean
       shift, a variance change, both, or a rank statistic for a change
       in distribution; summed over coordinates for a multivariate
-      result. `B` sets the number of permutations per candidate.
+      result. `score` replaces it. `B` sets the number of permutations
+      per candidate.
 
   `"posterior"`
 
@@ -136,12 +141,30 @@ cpt_confint(
   to this call: `.Random.seed` is saved and restored, so a seeded call
   inside a simulation loop does not pin the loop's own stream.
 
+- score:
+
+  What the conformal set measures a change by. Any choice covers; a good
+  one is shorter. `"auto"` (default) takes what the result says changed.
+  `"rank"` compares ranks (Peng, Wu, Yan, Shen and Zhang, 2026), which
+  outliers and transformations of the data do not move: on t noise with
+  two degrees of freedom and a change of two units its sets held 9
+  positions on average against 55 for `"mean"`, and on Gaussian noise
+  both held 3. `"mean"`, `"var"` and `"meanvar"` are the Gaussian ones.
+  Or a function of your own: given the observations of a window in order
+  (a vector, or a matrix with one row each), it returns one number per
+  split, the evidence for a change after the first, second, ... and last
+  but one of them.
+
 - ...:
 
   Passed to
   [`cpt_detect()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_detect.md)
   on the bootstrap replicates, or to
   [`nsp_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/nsp_wrapper.md).
+  For a monitor, `after` (how many observations after each alarm to use,
+  default `50`) and `alarm` (which rows of
+  [`alarms`](https://pursuitofdatascience.github.io/ggchangepoint/reference/alarms.md)`(object)`,
+  default all).
 
 ## Value
 
@@ -156,36 +179,94 @@ exchangeable segments fits that window). `method = "nsp"` returns `NA`
 bounds for a changepoint that falls in no region, which is a finding
 rather than a failure.
 
+For a monitor, one row per alarm on the monitor's own clock: `alarm`,
+`cp` (the best estimate of the last observation before the change, with
+the data after the alarm included), `ci_lower`, `ci_upper`, `level`,
+`source` (`"sequential"`), `set_size` and `n_after` (how many
+observations after the alarm were used). A `0` means a change as old as
+the monitoring.
+
 ## How well these cover
 
-Measured over 120 replicates on a 200-point series with one changepoint
-at 100 and a jump of three standard deviations, at a nominal level of
-0.95: `"bootstrap"` on `pelt` covered 0.992 of the time with a mean
-width of 2.2; strucchange's native intervals covered 1.000 at width 4.4;
-stepR's (`smuce`) covered 0.992 at width 4.6; and `"posterior"` on bcp
-covered 1.000 at width 157. Every route is *conservative* (none
-under-covers), and the width is what separates them. The two native
-routes and the bootstrap are the ones to quote; see the note on
-`"posterior"` above for why its interval is so much wider.
-
-The conformal route was measured with
+Measured with
 [`cpt_confint_coverage()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_confint_coverage.md)
-on the same design (300 replicates per cell, `pelt`, level 0.95). For a
-jump of three standard deviations it covered 0.960 at a mean width of
-0.5 (the bootstrap: 0.973 at 2.0); for a jump of one standard deviation
-0.970 at 18.6, where the bootstrap fell short of the level at 0.926
-(width 25.8); under \\t_3\\ noise with a jump of two, 0.963 at 3.5
-(bootstrap 0.943 at 4.4). Its guarantee assumes exchangeable
-observations within each segment, and under AR(1) noise with \\\rho =
-0.3\\ it covered 0.920 (bootstrap 0.887): dependent noise shortens every
-interval here, and
+at a level of 0.95, on 1,024 series of 200 observations with one change
+after the hundredth, located by `pelt` unless another method is named.
+In brackets the mean width, in observations.
+
+- A shift of three noise standard deviations: conformal 0.954 (0.5),
+  bootstrap 0.977 (2.3), NSP 0.999 (15.6), strucchange's own interval
+  0.994 (3.7), SMUCE's 0.996 (3.2, although its level is 0.5), and the
+  posterior of bcp 1.000 (157), for the reason given above.
+
+- A shift of one: conformal 0.951 (16.9), bootstrap 0.947 (26.6).
+
+- A shift of two in \\t_3\\ noise: conformal 0.945 (3.0), bootstrap
+  0.951 (4.9).
+
+- A shift of two in noise with an autocorrelation of 0.3: conformal
+  0.924 (3.1), bootstrap 0.895 (5.8).
+
+- Counts with a mean of 3, then 6: conformal 0.959 (7.2), bootstrap
+  0.959 (11.9).
+
+- Waiting times with a mean of 1, then 3: conformal 0.969 (36.9),
+  bootstrap 0.922 (21.8).
+
+- 0/1 outcomes with a probability of 0.2, then 0.7, located by
+  `fastcpd`: conformal 0.974 (14.6), bootstrap 0.810 (27.9).
+
+With independent observations the conformal set keeps its level
+throughout, and what separates the routes is the width. The bootstrap
+keeps it, or comes close, where the method is centred on the change: a
+method that puts it late, as `fastcpd` does for outcomes, puts it later
+again in every replicate. Both routes that resample single observations
+fall short under autocorrelation, which
 [`cpt_assumptions()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_assumptions.md)
-checks for it.
+checks for.
+
+## When did the change behind an alarm start?
+
+For a monitor, each alarm gets a confidence set for the start of its
+change. An interval computed as if the alarm had been a fixed end of the
+sample does not cover, because the alarm chose when to stop looking. The
+set of Saha and Ramdas (2026) used here does, whatever the distribution
+of the data, when the observations before the change are exchangeable
+and so are those after it. A start is kept unless one of two tests
+rejects it: that the observations after it are exchangeable, and that
+those before it are (the baseline included). Each test bets on the ranks
+of the observations as they are met going away from the start, and never
+accumulates 1 / a times its stake with a probability of more than a, at
+any time (Ville's inequality). `alpha` is split between the two and
+reduced by the chance that a false alarm would have come first, about
+\\(1 - 1/b)^t\\ for a run length of \\b\\ after \\t\\ observations.
+Nothing is random. Tied values share their mid-rank.
+
+At the alarm itself the data after the change are few and the set is
+wide. It narrows as they arrive, so the `after` observations that
+followed the alarm are used too, up to the next alarm's change. Measured
+on a shift of one standard deviation after 150 observations, with a
+CUSUM: median widths of 89, 30 and 25 at 25, 50 and 100 observations
+after the alarm for normal data, 28, 21 and 20 for \\t_3\\ data; for two
+standard deviations 12, 10 and 9. It contained the true start in 98% or
+more of the series in every case, at a level of 95%.
 
 ## References
 
-Hore R, Ramdas A (2026). “Conformal changepoint localization.” *arXiv
-preprint arXiv:2602.06267*.
+Hore R, Ramdas A (2026). “Conformal changepoint localization.”
+*Biometrika*, asag074.
+[doi:10.1093/biomet/asag074](https://doi.org/10.1093/biomet/asag074) .
+
+Peng C, Wu M, Yan Q, Shen Z, Zhang J (2026). “ARC: Augmented-Rank
+Conformalization for changepoint localization: finite-sample validity
+and distribution-robust efficiency.” *arXiv preprint arXiv:2608.08424*.
+[doi:10.48550/arXiv.2608.08424](https://doi.org/10.48550/arXiv.2608.08424)
+.
+
+Saha A, Ramdas A (2026). “Distribution-free changepoint localization
+after sequential change detection.” *arXiv preprint arXiv:2606.01256*.
+[doi:10.48550/arXiv.2606.01256](https://doi.org/10.48550/arXiv.2606.01256)
+.
 
 ## See also
 
@@ -206,9 +287,38 @@ cpt_confint(fit, method = "conformal", B = 50, seed = 1)
 #>      cp ci_lower ci_upper level source    set_size
 #>   <int>    <int>    <int> <dbl> <chr>        <int>
 #> 1    80       80       80  0.95 conformal        1
+cpt_confint(fit, method = "conformal", score = "rank", B = 50, seed = 1)
+#> # A tibble: 1 × 6
+#>      cp ci_lower ci_upper level source    set_size
+#>   <int>    <int>    <int> <dbl> <chr>        <int>
+#> 1    80       80       80  0.95 conformal        1
+# a score of your own: the difference of the medians on the two sides
+medians <- function(x) {
+  vapply(seq_len(length(x) - 1), function(k) {
+    abs(median(x[1:k]) - median(x[(k + 1):length(x)])) *
+      sqrt(k * (length(x) - k))
+  }, numeric(1))
+}
+short <- cpt_detect(x[66:95], method = "pelt")
+cpt_confint(short, method = "conformal", score = medians, B = 20, seed = 1)
+#> # A tibble: 1 × 6
+#>      cp ci_lower ci_upper level source    set_size
+#>   <int>    <int>    <int> <dbl> <chr>        <int>
+#> 1    15       11       22  0.95 conformal       11
 cpt_confint(fit, method = "bootstrap", B = 25, seed = 1)
 #> # A tibble: 1 × 6
 #>      cp ci_lower ci_upper level source    n_replicates
 #>   <int>    <int>    <int> <dbl> <chr>            <int>
 #> 1    80       80       80  0.95 bootstrap           25
+
+# when did the change behind an alarm start?
+mon <- cpt_monitor("cusum", baseline = rnorm(100))
+mon <- cpt_update(mon, c(rnorm(80), rnorm(80, 2)))
+cpt_confint(mon)
+#> Warning: No start of the change behind the alarm(s) at 58 is consistent with one change between two exchangeable stretches at level 0.95, so the set is empty and the bounds are NA. That is evidence of a second change nearby, a trend, or dependent noise, not a precise start.
+#> # A tibble: 2 × 8
+#>   alarm    cp ci_lower ci_upper level source     set_size n_after
+#>   <int> <int>    <int>    <int> <dbl> <chr>         <int>   <int>
+#> 1    58    NA       NA       NA  0.95 sequential        0      50
+#> 2   157   108      108      116  0.95 sequential        8       3
 ```

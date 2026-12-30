@@ -5,7 +5,7 @@ Wraps the `IDetect` package. Requires the `IDetect` package.
 ## Usage
 
 ``` r
-idetect_wrapper(x, seed = NULL, ...)
+idetect_wrapper(x, seed = NULL, contrast = c("mean", "slope"), ...)
 ```
 
 ## Arguments
@@ -19,6 +19,12 @@ idetect_wrapper(x, seed = NULL, ...)
   Optional seed for reproducibility. The seed is scoped to this call:
   `.Random.seed` is saved and restored, so a seeded call inside a
   simulation loop does not pin the loop's own stream.
+
+- contrast:
+
+  What changes: `"mean"` (the default) for a piecewise constant level,
+  `"slope"` for a continuous, piecewise linear one, where a changepoint
+  is the observation at the kink.
 
 - ...:
 
@@ -47,7 +53,7 @@ but genuine variation still reaches the engine.
 ## References
 
 Anastasiou A, Fryzlewicz P (2022). “Detecting Multiple Generalized
-Change-Points by Isolating Single Ones.” *Metrika*, **85**, 141–174.
+Change-Points by Isolating Single Ones.” *Metrika*, **85**(2), 141–174.
 [doi:10.1007/s00184-021-00821-6](https://doi.org/10.1007/s00184-021-00821-6)
 .
 
@@ -79,6 +85,7 @@ Other changepoint engines:
 [`hdreg_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/hdreg_wrapper.md),
 [`inspect_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/inspect_wrapper.md),
 [`kcp_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/kcp_wrapper.md),
+[`kernel_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/kernel_wrapper.md),
 [`kwc_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/kwc_wrapper.md),
 [`mcp_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/mcp_wrapper.md),
 [`mosum_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/mosum_wrapper.md),
@@ -88,6 +95,7 @@ Other changepoint engines:
 [`nsp_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/nsp_wrapper.md),
 [`ocd_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/ocd_wrapper.md),
 [`pilliat_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/pilliat_wrapper.md),
+[`sbs_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/sbs_wrapper.md),
 [`segmented_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/segmented_wrapper.md),
 [`smuce_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/smuce_wrapper.md),
 [`sn_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/sn_wrapper.md),
@@ -98,7 +106,8 @@ Other changepoint engines:
 [`var_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/var_wrapper.md),
 [`wbs2_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/wbs2_wrapper.md),
 [`wbs_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/wbs_wrapper.md),
-[`wbsts_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/wbsts_wrapper.md)
+[`wbsts_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/wbsts_wrapper.md),
+[`wcm_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/wcm_wrapper.md)
 
 ## Examples
 

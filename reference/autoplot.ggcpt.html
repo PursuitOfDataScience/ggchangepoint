@@ -4,12 +4,14 @@ as a line (with optional points), changepoints are shown as vertical lines,
 and (optionally) fitted segment levels, the engine's fitted signal, and
 changepoint-location confidence intervals are overlaid. Multivariate
 results (from ecp, inspect, geomcp, ...) are drawn as
-faceted small-multiples with shared changepoint rules."><meta property="og:description" content="Renders a changepoint detection result as a ggplot. The raw series is drawn
+faceted small-multiples with shared changepoint rules, or as a heatmap
+when there are more than 24 coordinates."><meta property="og:description" content="Renders a changepoint detection result as a ggplot. The raw series is drawn
 as a line (with optional points), changepoints are shown as vertical lines,
 and (optionally) fitted segment levels, the engine's fitted signal, and
 changepoint-location confidence intervals are overlaid. Multivariate
 results (from ecp, inspect, geomcp, ...) are drawn as
-faceted small-multiples with shared changepoint rules."><meta property="og:image" content="https://pursuitofdatascience.github.io/ggchangepoint/logo.png"></head><body>
+faceted small-multiples with shared changepoint rules, or as a heatmap
+when there are more than 24 coordinates."><meta property="og:image" content="https://pursuitofdatascience.github.io/ggchangepoint/logo.png"></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -17,7 +19,7 @@ faceted small-multiples with shared changepoint rules."><meta property="og:image
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -68,7 +70,8 @@ as a line (with optional points), changepoints are shown as vertical lines,
 and (optionally) fitted segment levels, the engine's fitted signal, and
 changepoint-location confidence intervals are overlaid. Multivariate
 results (from <code>ecp</code>, <code>inspect</code>, <code>geomcp</code>, ...) are drawn as
-faceted small-multiples with shared changepoint rules.</p>
+faceted small-multiples with shared changepoint rules, or as a heatmap
+when there are more than 24 coordinates.</p>
     </div>
 
     <div class="section level2">
@@ -89,7 +92,7 @@ faceted small-multiples with shared changepoint rules.</p>
 <span>  index <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  labels <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  type <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"series"</span>, <span class="st">"statistic"</span>, <span class="st">"path"</span>, <span class="st">"scale_space"</span>, <span class="st">"diagnostics"</span>, <span class="st">"counterfactual"</span>,</span>
-<span>    <span class="st">"attribution"</span><span class="op">)</span>,</span>
+<span>    <span class="st">"attribution"</span>, <span class="st">"distance"</span>, <span class="st">"heatmap"</span><span class="op">)</span>,</span>
 <span>  <span class="va">...</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
@@ -136,8 +139,9 @@ the significance regions of <code><a href="nsp_wrapper.html">nsp_wrapper()</a></
 contains at least one changepoint at the stated global level; it is
 not a confidence interval around a point estimate) or the anomalies of
 <code><a href="capa_wrapper.html">capa_wrapper()</a></code> (collective anomalies shaded, point
-anomalies ringed). Defaults to <code>TRUE</code> when the result carries
-regions, and is ignored otherwise.</p></dd>
+anomalies ringed; for a multivariate result, on the coordinates they
+affect). Defaults to <code>TRUE</code> when the result carries regions, and
+is ignored otherwise.</p></dd>
 
 
 <dt id="arg-cptline-alpha">cptline_alpha<a class="anchor" aria-label="anchor" href="#arg-cptline-alpha"></a></dt>
@@ -157,7 +161,9 @@ regions, and is ignored otherwise.</p></dd>
 
 
 <dt id="arg-show-points">show_points<a class="anchor" aria-label="anchor" href="#arg-show-points"></a></dt>
-<dd><p>Logical. Whether to draw data points. Auto-off above 500 obs.</p></dd>
+<dd><p>Logical. Whether to draw data points. Defaults to
+<code>TRUE</code> for a single series of up to 500 observations, and to
+<code>FALSE</code> for a longer or a multivariate one.</p></dd>
 
 
 <dt id="arg-show-line">show_line<a class="anchor" aria-label="anchor" href="#arg-show-line"></a></dt>
@@ -182,7 +188,11 @@ multivariate result, which warns instead.</p></dd>
 
 <dt id="arg-type">type<a class="anchor" aria-label="anchor" href="#arg-type"></a></dt>
 <dd><p>Which view to draw. <code>"series"</code> (default) is the series
-with its changepoints; <code>"statistic"</code> and <code>"path"</code> delegate
+with its changepoints; <code>"heatmap"</code> is a multivariate result with
+one row per coordinate, each in its own noise standard deviations from
+its median, and is what a result of more than 24 coordinates draws
+unless <code>type = "series"</code> is asked for; <code>"statistic"</code> and
+<code>"path"</code> delegate
 to <code><a href="cpt_statistic.html">ggcpt_statistic()</a></code> and
 <code><a href="cpt_solution_path.html">ggcpt_solution_path()</a></code>, which error with the list of
 supporting engines when this one does not expose the internals.
@@ -194,10 +204,17 @@ segment boundaries (structure left behind), their autocorrelation per
 segment (the independence most engines assume), a normal Q-Q plot per
 segment (the Gaussian cost) and the spread of each segment (a constant
 variance); <code><a href="cpt_gof.html">cpt_gof()</a></code> gives the same checks as numbers.
+For a multivariate result it draws one coordinate, the first unless
+<code>coordinate</code> names another.
 <code>"counterfactual"</code> draws the series against the segment before
-each change carried forward (<code><a href="cpt_counterfactual.html">cpt_counterfactual()</a></code>), and
+each change carried forward (<code><a href="cpt_counterfactual.html">cpt_counterfactual()</a></code>),
 <code>"attribution"</code> the coordinates certified to have changed at each
-changepoint of a multivariate result (<code><a href="cpt_attribute.html">cpt_attribute()</a></code>).</p></dd>
+changepoint of a multivariate result (<code><a href="cpt_attribute.html">cpt_attribute()</a></code>),
+and <code>"distance"</code> the matrix of distances between observations with
+the segments outlined: the distances a <code><a href="kernel_wrapper.html">kernel_wrapper()</a></code>
+fit was given, and Euclidean ones for any other result. A segment that
+holds together is a pale square on the diagonal, and a pale rectangle
+off it joins two segments that are alike.</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>

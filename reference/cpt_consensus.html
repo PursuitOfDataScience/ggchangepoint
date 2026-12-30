@@ -25,7 +25,7 @@ a chain of near-neighbours merging into one arbitrarily wide cluster."><meta pro
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -112,10 +112,11 @@ a chain of near-neighbours merging into one arbitrarily wide cluster.</p>
 
 
 <dt id="arg-methods">methods<a class="anchor" aria-label="anchor" href="#arg-methods"></a></dt>
-<dd><p>Character vector of method names. A method that fails on
-this series (its engine errors or is not installed, or it does not
-offer <code>change_in</code>) is left out of the vote with a warning; invalid
-data or arguments stop the call.</p></dd>
+<dd><p>Character vector of method names, or a list that mixes
+names and finished fits. A method that fails on this series (its engine
+errors or is not installed, or it does not offer <code>change_in</code>) is
+left out of the vote with a warning; invalid data or arguments stop the
+call.</p></dd>
 
 
 <dt id="arg-tolerance">tolerance<a class="anchor" aria-label="anchor" href="#arg-tolerance"></a></dt>

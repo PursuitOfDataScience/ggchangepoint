@@ -15,7 +15,7 @@ the segmentation is spent only where there is something to segment."><meta prope
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -76,6 +76,7 @@ the segmentation is spent only where there is something to segment.</p>
 <span>  alpha <span class="op">=</span> <span class="fl">0.05</span>,</span>
 <span>  control <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"fdr"</span>, <span class="st">"fdr_dependent"</span>, <span class="st">"fwer"</span>, <span class="st">"none"</span><span class="op">)</span>,</span>
 <span>  method <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  variance <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"longrun"</span>, <span class="st">"segment"</span>, <span class="st">"selfnorm"</span><span class="op">)</span>,</span>
 <span>  <span class="va">...</span></span>
 <span><span class="op">)</span></span>
 <span></span>
@@ -98,23 +99,22 @@ the segmentation is spent only where there is something to segment.</p>
 
 <dl><dt id="arg-x">x<a class="anchor" aria-label="anchor" href="#arg-x"></a></dt>
 <dd><p>A list of numeric vectors, or a matrix or data frame with one
-column per series, as for <code><a href="cpt_batch.html">cpt_batch()</a></code>. For
-<code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code>, <code><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">tidy()</a></code> and <code><a href="https://generics.r-lib.org/reference/glance.html" class="external-link">glance()</a></code>, a
-<code>ggcpt_screen</code> object.</p></dd>
+column per series, as for <code><a href="cpt_batch.html">cpt_batch()</a></code>. A series with
+missing values is tested on the values it has. For <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code>,
+<code><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">tidy()</a></code> and <code><a href="https://generics.r-lib.org/reference/glance.html" class="external-link">glance()</a></code>, a <code>ggcpt_screen</code> object.</p></dd>
 
 
 <dt id="arg-test">test<a class="anchor" aria-label="anchor" href="#arg-test"></a></dt>
 <dd><p>Which test gives each series its p-value:
 <code>"pettitt"</code> (default), <code>"cusum"</code> or <code>"supF"</code>; see
-<code><a href="cpt_test_null.html">cpt_test_null()</a></code>. Pettitt's rank test is the default
-because a panel adjustment works in the far tail of each test's null
-distribution, and there its p-value errs on the safe side while the
-CUSUM's Kolmogorov limit does not at moderate lengths: measured on
-panels of 100 series of 120 observations, ten of them with a shift of
-one standard deviation, the false discovery rate at <code>alpha =
-0.05</code> was 0.030 with Pettitt and 0.065 with the CUSUM, for the same
-power (0.97 and 0.98; 300 panels). At 500 observations both held (0.039
-and 0.052).</p></dd>
+<code><a href="cpt_test_null.html">cpt_test_null()</a></code>. Pettitt's rank test is the default: it
+needs no estimate of the noise, and an outlier does not move it. On
+independent observations the CUSUM does as well: in panels of 100
+series of 120 observations, ten of them with a shift of one standard
+deviation, the false discovery rate at <code>alpha = 0.05</code> was 0.023
+with Pettitt and 0.031 with the CUSUM, and the share of shifts found
+0.98 and 0.97 (600 panels). At 500 observations the rates were 0.034
+and 0.032.</p></dd>
 
 
 <dt id="arg-alpha">alpha<a class="anchor" aria-label="anchor" href="#arg-alpha"></a></dt>
@@ -136,9 +136,15 @@ series is segmented with <code><a href="cpt_detect.html">cpt_detect()</a></code>
 in a <code>result</code> column. Defaults to <code>NULL</code> (screen only).</p></dd>
 
 
+<dt id="arg-variance">variance<a class="anchor" aria-label="anchor" href="#arg-variance"></a></dt>
+<dd><p>The noise scale of <code>test = "cusum"</code>, as in
+<code><a href="cpt_test_null.html">cpt_test_null()</a></code>. Defaults to <code>"longrun"</code>.</p></dd>
+
+
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
 <dd><p>Passed to <code><a href="cpt_detect.html">cpt_detect()</a></code> when <code>method</code> is
-given.</p></dd>
+given. A flagged series with missing values is segmented with
+<code>na_action = "omit"</code> unless this says otherwise.</p></dd>
 
 
 <dt id="arg-object">object<a class="anchor" aria-label="anchor" href="#arg-object"></a></dt>
@@ -148,10 +154,14 @@ given.</p></dd>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A <code>ggcpt_screen</code> tibble with one row per series, ordered by
-  p-value: <code>series</code>, <code>rank</code>, <code>n</code>, <code>statistic</code>,
-  <code>p_value</code>, <code>p_adjusted</code>, <code>flagged</code> and <code>location</code>
-  (where the test statistic peaks), plus <code>n_changepoints</code> and
-  <code>result</code> (a list-column of <code>ggcpt</code> fits, <code>NULL</code> for
+  p-value: <code>series</code>, <code>rank</code>, <code>n</code> (observations tested,
+  missing values not counted), <code>statistic</code>, <code>p_value</code>,
+  <code>p_adjusted</code>, <code>flagged</code>, <code>location</code> (where the test
+  statistic peaks, as a position in the series given) and <code>message</code>
+  (<code>NA</code> unless the series could not be tested or segmented), plus
+  <code>location_index</code> after <code>location</code> when every series brings
+  time stamps of its own (a <code>ts</code>, say), and <code>n_changepoints</code>
+  and <code>result</code> (a list-column of <code>ggcpt</code> fits, <code>NULL</code> for
   series not flagged) when <code>method</code> is given. <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code>,
   <code><a href="https://ggplot2.tidyverse.org/reference/autoplot.html" class="external-link">autoplot()</a></code> (the sorted p-values against the rejection line),
   <code><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">tidy()</a></code> and <code><a href="https://generics.r-lib.org/reference/glance.html" class="external-link">glance()</a></code> work on it.</p>
@@ -165,10 +175,31 @@ given.</p></dd>
 \(m \alpha\) of them, and nothing in a per-series answer says so. The
 adjustment is over the series, so its guarantee is about the panel:
 under <code>"fdr"</code>, of the series flagged, the expected share that did
-not change is at most <code>alpha</code>. The tests assume independent
-observations within a series, and autocorrelation makes every one of
-them reject too often; <code><a href="cpt_assumptions.html">cpt_assumptions()</a></code> checks a single
-fit for it.</p>
+not change is at most <code>alpha</code>.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="series-correlated-in-time">Series correlated in time<a class="anchor" aria-label="anchor" href="#series-correlated-in-time"></a></h2>
+
+
+<p>Pettitt's test and sup-F assume independent observations within a
+series, and autocorrelation makes both reject too often. For such panels
+use <code>test = "cusum"</code>, whose noise scale allows for it, and
+<code>variance = "selfnorm"</code> when the series are short. In the panels
+above with autocorrelated noise (lag-one correlation 0.4) the false
+discovery rate at 500 observations was 0.62 with Pettitt, 0.055 with the
+CUSUM and 0.049 with the self-normalised one (shifts found: 1.00, 1.00
+and 0.96). At 120 observations it was 0.53, 0.19 and 0.08 (0.95, 0.61 and
+0.33): little can be said there. <code><a href="cpt_assumptions.html">cpt_assumptions()</a></code> checks a
+single fit.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="series-that-cannot-be-tested">Series that cannot be tested<a class="anchor" aria-label="anchor" href="#series-that-cannot-be-tested"></a></h2>
+
+
+<p>One bad series does not cost the panel its answer. A series too short for
+the test, or with infinite values, keeps its row, with <code>NA</code> for the
+p-value and the reason in <code>message</code>. It is left out of the
+adjustment, which is over the series tested.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
@@ -180,6 +211,7 @@ fit for it.</p>
 <code><a href="cpt_attribute.html">cpt_attribute()</a></code>,
 <code><a href="cpt_attribute_event.html">cpt_attribute_event()</a></code>,
 <code><a href="cpt_confint_coverage.html">cpt_confint_coverage()</a></code>,
+<code><a href="cpt_count_bound.html">cpt_count_bound()</a></code>,
 <code><a href="cpt_effect.html">cpt_effect()</a></code>,
 <code><a href="cpt_gof.html">cpt_gof()</a></code>,
 <code><a href="cpt_k_weights.html">cpt_k_weights()</a></code>,

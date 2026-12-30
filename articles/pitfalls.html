@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -104,12 +104,16 @@ excursion as a new level.</p>
 <span><span class="co">#&gt; ggcpt_assumptions (method: pelt)</span></span>
 <span><span class="co">#&gt;  ! residual_dependence       Ljung-Box at lag 10; lag-1 autocorrelation 0.54</span></span>
 <span><span class="co">#&gt;       The residuals are autocorrelated, the commonest cause of spurious</span></span>
-<span><span class="co">#&gt;       changepoints. cpt_detect(x, method = "kcp") (0.3 spurious, 1.9 of 2</span></span>
-<span><span class="co">#&gt;       real changes found); cpt_detect(x, method = "bfast") (1.0 spurious,</span></span>
-<span><span class="co">#&gt;       1.6 of 2 real changes found); cpt_detect(x, method = "ga") (0.3</span></span>
-<span><span class="co">#&gt;       spurious, 1.2 of 2 real changes found)</span></span>
+<span><span class="co">#&gt;       changepoints. cpt_calibrate() finds a penalty that allows for it.</span></span>
+<span><span class="co">#&gt;       cpt_detect(x, method = "kcp") (0.20 false per series, 1.75 of 2 real</span></span>
+<span><span class="co">#&gt;       changes found); cpt_detect(x, method = "wcm") (0.55 false per series,</span></span>
+<span><span class="co">#&gt;       1.70 of 2 real changes found); cpt_detect(x, method = "sn") (0.98</span></span>
+<span><span class="co">#&gt;       false per series, 1.57 of 2 real changes found)</span></span>
 <span><span class="co">#&gt;    scale_sensitivity         noise sd 0.696; this engine's cost assumes unit noise</span></span>
-<span><span class="co">#&gt;    expected_false_positives  measured on pure noise at n = 1,000 (50 replicates)</span></span>
+<span><span class="co">#&gt;  ! expected_false_positives  2 per series of autocorrelated noise (lag-1 correlation 0.7) at n = 300, at the method's default penalty</span></span>
+<span><span class="co">#&gt;       This method reports changepoints on pure noise of this length.</span></span>
+<span><span class="co">#&gt;       cpt_calibrate() finds a penalty that does not; cpt_recommend(fit = )</span></span>
+<span><span class="co">#&gt;       names methods that need no such correction.</span></span>
 <span><span class="co">#&gt;  ! count_plausibility        7 changepoints in 300 observations (2.33 per hundred)</span></span>
 <span><span class="co">#&gt;       More than one changepoint per hundred observations is more often a</span></span>
 <span><span class="co">#&gt;       penalty on the wrong scale or dependent noise than a finding; check</span></span>
@@ -121,6 +125,13 @@ measured alternatives; engines that model the dependence answer
 differently:</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="fu">quiet</span><span class="op">(</span><span class="fu"><a href="../reference/cpt_detect.html">cpt_detect</a></span><span class="op">(</span><span class="va">ar</span>, method <span class="op">=</span> <span class="st">"decafs"</span><span class="op">)</span><span class="op">)</span><span class="op">$</span><span class="va">changepoints</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] 0</span></span></code></pre></div>
+<p>Or keep the method and give it a penalty that allows for the
+dependence, found by simulating series with this noise and no
+change:</p>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">cal</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cpt_calibrate.html">cpt_calibrate</a></span><span class="op">(</span><span class="va">ar</span>, method <span class="op">=</span> <span class="st">"pelt"</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="fu">quiet</span><span class="op">(</span><span class="fu"><a href="../reference/cpt_detect.html">cpt_detect</a></span><span class="op">(</span><span class="va">ar</span>, method <span class="op">=</span> <span class="st">"pelt"</span>, penalty <span class="op">=</span> <span class="va">cal</span><span class="op">)</span><span class="op">)</span><span class="op">$</span><span class="va">changepoints</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] 0</span></span></code></pre></div>
 <p><code>cpt_robustness(fit)</code> re-runs the detector under its other
 noise models and reports which changepoints survive, which is the check
@@ -135,7 +146,7 @@ the noise path.</p>
 <code>fpop</code> compare the penalty with a raw segment cost that
 assumes the noise has standard deviation 1. Annual Nile flows have a
 standard deviation near 170.</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="fu">quiet</span><span class="op">(</span><span class="fu"><a href="../reference/cpt_detect.html">cpt_detect</a></span><span class="op">(</span><span class="va">Nile</span>, method <span class="op">=</span> <span class="st">"pelt"</span><span class="op">)</span><span class="op">)</span><span class="op">$</span><span class="va">changepoints</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] 42</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="fu"><a href="../reference/cpt_detect.html">cpt_detect</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">as.numeric</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/scale.html" class="external-link">scale</a></span><span class="op">(</span><span class="va">Nile</span><span class="op">)</span><span class="op">)</span>, method <span class="op">=</span> <span class="st">"pelt"</span><span class="op">)</span><span class="op">$</span><span class="va">changepoints</span><span class="op">)</span></span>
@@ -152,7 +163,7 @@ lists the ones measured).</p>
 <p>A binary series has two values, and a Gaussian cost that estimates
 the noise from the data sees a perfect fit in every run of equal
 values.</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">3</span><span class="op">)</span></span>
 <span><span class="va">b</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Binomial.html" class="external-link">rbinom</a></span><span class="op">(</span><span class="fl">150</span>, <span class="fl">1</span>, <span class="fl">0.2</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/stats/Binomial.html" class="external-link">rbinom</a></span><span class="op">(</span><span class="fl">150</span>, <span class="fl">1</span>, <span class="fl">0.6</span><span class="op">)</span><span class="op">)</span>   <span class="co"># one change, at 150</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="fu">quiet</span><span class="op">(</span><span class="fu"><a href="../reference/cpt_detect.html">cpt_detect</a></span><span class="op">(</span><span class="va">b</span>, method <span class="op">=</span> <span class="st">"smuce"</span><span class="op">)</span><span class="op">)</span><span class="op">$</span><span class="va">changepoints</span><span class="op">)</span></span>
@@ -162,7 +173,7 @@ values.</p>
 <span><span class="co">#&gt;      cp cp_value ci_lower ci_upper</span></span>
 <span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;int&gt;</span></span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>   151        0      137      162</span></span></code></pre></div>
-<p>Measured across the engines, Gaussian costs raise about 156 times as
+<p>Measured across the engines, Gaussian costs raise about 124 times as
 many false positives on Bernoulli data as on Gaussian data
 (<code>cpt_data_types</code>).</p>
 <p><strong>Avoid it:</strong> say what the data are.
@@ -177,14 +188,14 @@ chosen.</p>
 </h2>
 <p>A detector of level shifts, given a trend, approximates it with a
 staircase.</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">4</span><span class="op">)</span></span>
 <span><span class="va">trend</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">6</span>, length.out <span class="op">=</span> <span class="fl">300</span><span class="op">)</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">300</span><span class="op">)</span>   <span class="co"># a line, no change</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="fu"><a href="../reference/cpt_detect.html">cpt_detect</a></span><span class="op">(</span><span class="va">trend</span>, method <span class="op">=</span> <span class="st">"pelt"</span><span class="op">)</span><span class="op">$</span><span class="va">changepoints</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] 3</span></span></code></pre></div>
 <p><strong>Avoid it:</strong> ask for the change you mean. A change in
 slope is <code>change_in = "slope"</code>:</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="fu">quiet</span><span class="op">(</span><span class="fu"><a href="../reference/cpt_detect.html">cpt_detect</a></span><span class="op">(</span><span class="va">trend</span>, method <span class="op">=</span> <span class="st">"cpop"</span>, change_in <span class="op">=</span> <span class="st">"slope"</span><span class="op">)</span><span class="op">)</span><span class="op">$</span><span class="va">changepoints</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] 0</span></span></code></pre></div>
 </div>
@@ -195,7 +206,7 @@ slope is <code>change_in = "slope"</code>:</p>
 survival object’s two columns all convert to numbers without complaint,
 and each then has a “mean shift” that means nothing. The package refuses
 them:</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">stamps</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/as.POSIXlt.html" class="external-link">as.POSIXct</a></span><span class="op">(</span><span class="st">"2026-01-01"</span>, tz <span class="op">=</span> <span class="st">"UTC"</span><span class="op">)</span> <span class="op">+</span> <span class="fl">3600</span> <span class="op">*</span> <span class="op">(</span><span class="fl">0</span><span class="op">:</span><span class="fl">99</span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span><span class="fu"><a href="../reference/cpt_detect.html">cpt_detect</a></span><span class="op">(</span><span class="va">stamps</span><span class="op">)</span>, error <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">conditionMessage</a></span><span class="op">(</span><span class="va">e</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] "`x` holds dates or timestamps, which convert to an increasing count of days or seconds: every detector would report the calendar. If these are the times of events, count them per period and detect on the counts (with `family = \"poisson\"`); if they label observations, pass them as `index`."</span></span></code></pre></div>
@@ -208,7 +219,7 @@ the time as <code>index</code>.</p>
 <p>A test at a detected changepoint reuses the data that put the
 changepoint there, so the difference it tests is the largest the noise
 allowed. On pure noise, forced to report one changepoint:</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">6</span><span class="op">)</span></span>
 <span><span class="va">p</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="fl">1</span><span class="op">:</span><span class="fl">200</span>, <span class="kw">function</span><span class="op">(</span><span class="va">i</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">f</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cpt_detect.html">cpt_detect</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">200</span><span class="op">)</span>, method <span class="op">=</span> <span class="st">"amoc"</span>, penalty <span class="op">=</span> <span class="st">"None"</span><span class="op">)</span></span>
@@ -226,7 +237,7 @@ measured size of each.</p>
 <div class="section level2">
 <h2 id="the-method-chosen-after-seeing-the-answer">7. The method chosen after seeing the answer<a class="anchor" aria-label="anchor" href="#the-method-chosen-after-seeing-the-answer"></a>
 </h2>
-<p>With 53 methods behind one call it is easy to run ten and report the
+<p>With 56 methods behind one call it is easy to run ten and report the
 one that found a change. A method chosen for its answer carries no valid
 p-value, and agreement between methods is not a correction: they share
 engines, costs and assumptions.</p>
@@ -234,22 +245,22 @@ engines, costs and assumptions.</p>
 <code><a href="../reference/cpt_recommend.html">cpt_recommend()</a></code> answers from what you know about the
 problem (dimension, noise, data type, expected number of changes), not
 from the series, and returns the call to run:</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="fu"><a href="../reference/cpt_recommend.html">cpt_recommend</a></span><span class="op">(</span>noise <span class="op">=</span> <span class="st">"autocorrelated"</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"method"</span>, <span class="st">"call"</span>, <span class="st">"hits"</span>,</span>
 <span>                                                 <span class="st">"false_positives"</span><span class="op">)</span><span class="op">]</span>, <span class="fl">3</span><span class="op">)</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 3 × 4</span></span></span>
-<span><span class="co">#&gt;   method call                                  hits false_positives</span></span>
-<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>  <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>                                <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>           <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> kcp    <span style="color: #949494;">"</span>cpt_detect(x, method = \"kcp\")<span style="color: #949494;">"</span>      1.9             0.3</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> ga     <span style="color: #949494;">"</span>cpt_detect(x, method = \"ga\")<span style="color: #949494;">"</span>       1.2             0.3</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> binseg <span style="color: #949494;">"</span>cpt_detect(x, method = \"binseg\")<span style="color: #949494;">"</span>   1.7             1.3</span></span></code></pre></div>
+<span><span class="co">#&gt;   method call                               hits false_positives</span></span>
+<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>  <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>                             <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>           <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> kcp    <span style="color: #949494;">"</span>cpt_detect(x, method = \"kcp\")<span style="color: #949494;">"</span>  1.75            0.2 </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> wcm    <span style="color: #949494;">"</span>cpt_detect(x, method = \"wcm\")<span style="color: #949494;">"</span>  1.7             0.55</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> ga     <span style="color: #949494;">"</span>cpt_detect(x, method = \"ga\")<span style="color: #949494;">"</span>   1.23            0.22</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="the-effect-size-read-off-where-the-change-was-found">8. The effect size read off where the change was found<a class="anchor" aria-label="anchor" href="#the-effect-size-read-off-where-the-change-was-found"></a>
 </h2>
 <p>The same selection, applied to the size of a change: the detector put
 the boundary where the two sides differ most.</p>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">8</span><span class="op">)</span></span>
 <span><span class="va">sizes</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/t.html" class="external-link">t</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="fl">1</span><span class="op">:</span><span class="fl">100</span>, <span class="kw">function</span><span class="op">(</span><span class="va">i</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">x</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">150</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">150</span>, <span class="fl">0.5</span><span class="op">)</span><span class="op">)</span>                <span class="co"># the true shift is 0.5</span></span>
@@ -273,7 +284,7 @@ labelled <code>selection_adjusted = FALSE</code>.</p>
 <p>An empty answer means the series is stable, or the change was too
 small to see at this length and noise level. Those call for opposite
 conclusions.</p>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">9</span><span class="op">)</span></span>
 <span><span class="va">x</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">100</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">100</span>, <span class="fl">0.3</span><span class="op">)</span><span class="op">)</span>   <span class="co"># a real, small shift</span></span>
 <span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cpt_detect.html">cpt_detect</a></span><span class="op">(</span><span class="va">x</span>, method <span class="op">=</span> <span class="st">"pelt"</span><span class="op">)</span></span>
@@ -293,15 +304,16 @@ from silence.</p>
 </h2>
 <p>A single wild observation is a segment of length one to a mean-change
 detector, so it arrives as a pair of changepoints.</p>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">10</span><span class="op">)</span></span>
 <span><span class="va">o</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">200</span><span class="op">)</span></span>
 <span><span class="va">o</span><span class="op">[</span><span class="fl">140</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="op">-</span><span class="fl">9</span></span>
 <span><span class="fu"><a href="../reference/cpt_detect.html">cpt_detect</a></span><span class="op">(</span><span class="va">o</span>, method <span class="op">=</span> <span class="st">"pelt"</span><span class="op">)</span><span class="op">$</span><span class="va">changepoints</span><span class="op">$</span><span class="va">cp</span></span>
 <span><span class="co">#&gt; [1] 139 141</span></span></code></pre></div>
-<p><strong>Avoid it:</strong> a robust cost changes in the median, not
-the mean:</p>
-<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<p><strong>Avoid it:</strong> a cost based on the median is not pulled
+by one value (<code>method = "gfpop"</code> with a <code>robust_k</code>
+is another):</p>
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/cpt_detect.html">cpt_detect</a></span><span class="op">(</span><span class="va">o</span>, method <span class="op">=</span> <span class="st">"binsegrcpp"</span>, family <span class="op">=</span> <span class="st">"l1"</span><span class="op">)</span><span class="op">$</span><span class="va">changepoints</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 0 × 2</span></span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># ℹ 2 variables: cp &lt;int&gt;, cp_value &lt;dbl&gt;</span></span></span></code></pre></div>
@@ -314,7 +326,7 @@ observation without a word and report positions in the shortened series.
 <code><a href="../reference/cpt_detect.html">cpt_detect()</a></code> refuses them by default;
 <code>na_action = "omit"</code> detects on what was observed and reports
 every location in the original positions:</p>
-<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">11</span><span class="op">)</span></span>
 <span><span class="va">y</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">50</span><span class="op">)</span>, <span class="cn">NA</span>, <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">50</span>, <span class="fl">3</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/cpt_detect.html">cpt_detect</a></span><span class="op">(</span><span class="va">y</span>, method <span class="op">=</span> <span class="st">"pelt"</span>, na_action <span class="op">=</span> <span class="st">"omit"</span><span class="op">)</span><span class="op">$</span><span class="va">changepoints</span></span>
@@ -327,7 +339,7 @@ changed.</strong> An online detector learns “in control” from the
 baseline it is given; a change inside it teaches the wrong normal.
 <code><a href="../reference/cpt_monitor.html">cpt_monitor()</a></code> checks the baseline, for dependence and (for
 <code>cpm</code>) for changes inside it, and says so:</p>
-<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">12</span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span><span class="fu"><a href="../reference/cpt_monitor.html">cpt_monitor</a></span><span class="op">(</span><span class="st">"cpm"</span>, baseline <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">100</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">100</span>, <span class="fl">2</span><span class="op">)</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>         ggchangepoint_assumption <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">w</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">conditionMessage</a></span><span class="op">(</span><span class="va">w</span><span class="op">)</span><span class="op">)</span></span>

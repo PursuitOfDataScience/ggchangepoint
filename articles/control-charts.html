@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -180,12 +180,12 @@ history for changes before trusting it:</p>
 <span><span class="co">#&gt;   Baseline observations: 400</span></span>
 <span><span class="co">#&gt;   Monitored observations: 350</span></span>
 <span><span class="co">#&gt;   Alarms: 1</span></span>
-<span><span class="co">#&gt;   Restart after alarm: TRUE (re-learning 20 observations)</span></span>
+<span><span class="co">#&gt;   Restart after alarm: TRUE (re-learning 50 observations)</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 1 × 3</span></span></span>
-<span><span class="co">#&gt;    time statistic threshold</span></span>
-<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>   206      5.55      5.07</span></span></code></pre></div>
+<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 1 × 4</span></span></span>
+<span><span class="co">#&gt;    time statistic threshold    cp</span></span>
+<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;int&gt;</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>   206      5.55      5.07   200</span></span></code></pre></div>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/autoplot.html" class="external-link">autoplot</a></span><span class="op">(</span><span class="va">cusum</span>, plot_type <span class="op">=</span> <span class="st">"control_chart"</span><span class="op">)</span></span></code></pre></div>
 <p><img src="control-charts_files/figure-html/charts-1.png" class="r-plt" alt="CUSUM control chart: upper and lower sums against the decision interval, alarms marked" width="576"></p>
@@ -218,7 +218,8 @@ tables: a CUSUM with <code>k = 0.5</code> runs 168 in control at
 itself, against the target:</p>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">cal</span> <span class="op">&lt;-</span> <span class="va">cpt_calibration</span></span>
-<span><span class="va">cal</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"cusum|ewma"</span>, <span class="va">cal</span><span class="op">$</span><span class="va">call</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"call"</span>, <span class="st">"nominal"</span>, <span class="st">"realised"</span>, <span class="st">"mcse"</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="va">cal</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"cusum|ewma"</span>, <span class="va">cal</span><span class="op">$</span><span class="va">call</span><span class="op">)</span> <span class="op">&amp;</span> <span class="va">cal</span><span class="op">$</span><span class="va">kind</span> <span class="op">==</span> <span class="st">"run_length"</span>,</span>
+<span>    <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"call"</span>, <span class="st">"nominal"</span>, <span class="st">"realised"</span>, <span class="st">"mcse"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 2 × 4</span></span></span>
 <span><span class="co">#&gt;   call                                 nominal realised  mcse</span></span>
 <span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>                                  <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
@@ -226,7 +227,44 @@ itself, against the target:</p>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> <span style="color: #949494;">"</span>cpt_monitor(\"ewma\", arl0 = 500)<span style="color: #949494;">"</span>      500      531    28</span></span></code></pre></div>
 <p>The calibration treats the baseline’s mean and standard deviation as
 exact, so a longer baseline keeps the run length on target: a few
-hundred observations is a good minimum.</p>
+hundred observations is a good minimum. The average alone hides what a
+short one does, which is to alarm early. Share of in-control streams
+with an alarm within the first 50 observations, for a chart set to one
+per 500, by the length of its baseline:</p>
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">early</span> <span class="op">&lt;-</span> <span class="va">cal</span><span class="op">[</span><span class="va">cal</span><span class="op">$</span><span class="va">kind</span> <span class="op">==</span> <span class="st">"early_alarm"</span> <span class="op">&amp;</span> <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"baseline = b"</span>, <span class="va">cal</span><span class="op">$</span><span class="va">call</span><span class="op">)</span>, <span class="op">]</span></span>
+<span><span class="va">early</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"setting"</span>, <span class="st">"realised"</span>, <span class="st">"mcse"</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 2 × 3</span></span></span>
+<span><span class="co">#&gt;   setting                                       realised   mcse</span></span>
+<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>                                            <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>  <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> a baseline of 20, in-control N(0, 1), n = 50     0.292 0.01  </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> a baseline of 100, in-control N(0, 1), n = 50    0.138 0.007<span style="text-decoration: underline;">7</span></span></span></code></pre></div>
+</div>
+<div class="section level2">
+<h2 id="phase-i-without-a-history">Phase I without a history<a class="anchor" aria-label="anchor" href="#phase-i-without-a-history"></a>
+</h2>
+<p>A new process has no history to learn from.
+<code>self_start = TRUE</code> compares every observation with the ones
+before it, on a scale where in-control normal data are exactly standard
+normal however few came before (Hawkins 1987), so the limits hold from
+the start:</p>
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">newborn</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cpt_monitor.html">cpt_monitor</a></span><span class="op">(</span><span class="st">"cusum"</span>, self_start <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/alarms.html">alarms</a></span><span class="op">(</span><span class="fu"><a href="../reference/cpt_update.html">cpt_update</a></span><span class="op">(</span><span class="va">newborn</span>, <span class="va">stream</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 1 × 4</span></span></span>
+<span><span class="co">#&gt;    time statistic threshold    cp</span></span>
+<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;int&gt;</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>   204      5.40      5.07   200</span></span>
+<span><span class="va">cal</span><span class="op">[</span><span class="va">cal</span><span class="op">$</span><span class="va">kind</span> <span class="op">==</span> <span class="st">"early_alarm"</span> <span class="op">&amp;</span> <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"cusum.*self_start"</span>, <span class="va">cal</span><span class="op">$</span><span class="va">call</span><span class="op">)</span>,</span>
+<span>    <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"setting"</span>, <span class="st">"nominal"</span>, <span class="st">"realised"</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 3 × 3</span></span></span>
+<span><span class="co">#&gt;   setting                                  nominal realised</span></span>
+<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>                                      <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> no baseline, in-control N(0, 1), n = 50      0.1   0.063<span style="text-decoration: underline;">5</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> no baseline, in-control N(0, 1), n = 200     0.4   0.344 </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> no baseline, in-control N(0, 1), n = 250     0.5   0.374</span></span></code></pre></div>
+<p><code>nominal</code> is the most that a chart with an average of one
+false alarm per 500 observations may raise by then (Ramdas 2026).</p>
 </div>
 <div class="section level2">
 <h2 id="choosing-the-chart">Choosing the chart<a class="anchor" aria-label="anchor" href="#choosing-the-chart"></a>
@@ -252,16 +290,22 @@ hundred observations is a good minimum.</p>
 <tr class="odd">
 <td align="left">A shift of unknown size</td>
 <td align="left">
-<code>cpt_monitor("edetector")</code>, which mixes over
-sizes with a run-length guarantee</td>
+<code>cpt_monitor("focus")</code>, or
+<code>"edetector"</code> for a guaranteed run length</td>
 </tr>
 <tr class="even">
 <td align="left">A change in distribution, not just the mean</td>
 <td align="left"><code>cpt_monitor("cpm")</code></td>
 </tr>
 <tr class="odd">
-<td align="left">Many streams at once</td>
+<td align="left">One system measured in many coordinates</td>
 <td align="left"><code>cpt_monitor("ocd")</code></td>
+</tr>
+<tr class="even">
+<td align="left">Many separate streams</td>
+<td align="left">A chart each, with <code>arl0</code> multiplied by
+their number, so that the plant as a whole raises one false alarm per
+500 observations</td>
 </tr>
 </tbody>
 </table>
@@ -277,11 +321,15 @@ accounting and the plots.</p>
 <p>Brook, D. and Evans, D. A. (1972). An approach to the probability
 distribution of CUSUM run length. <em>Biometrika</em>, 59(3),
 539-549.</p>
+<p>Hawkins, D. M. (1987). Self-starting cusum charts for location and
+scale. <em>The Statistician</em>, 36(4), 299-316.</p>
 <p>Lucas, J. M. and Saccucci, M. S. (1990). Exponentially weighted
 moving average control schemes: properties and enhancements.
 <em>Technometrics</em>, 32(1), 1-12.</p>
 <p>Page, E. S. (1954). Continuous inspection schemes.
 <em>Biometrika</em>, 41(1/2), 100-115.</p>
+<p>Ramdas, A. (2026). Why ARL control (alone) can be meaningless in
+sequential change detection, and a fix. arXiv:2612.19498.</p>
 <p>Roberts, S. W. (1959). Control chart tests based on geometric moving
 averages. <em>Technometrics</em>, 1(3), 239-250.</p>
 </div>

@@ -42,6 +42,12 @@ cpt_detect(
   [`autoplot()`](https://ggplot2.tidyverse.org/reference/autoplot.html);
   so is a data frame together with `y` (and optionally `index`).
 
+  Also a [`dist`](https://rdrr.io/r/stats/dist.html) object, for
+  observations that are not numbers but can be compared: texts,
+  networks, images. It is segmented by
+  [`kernel_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/kernel_wrapper.md),
+  the default (and only) method for one.
+
   Also a **formula** with `data`: `y ~ x1 + x2` fits breakpoints in a
   regression (methods `"strucchange"`, `"segmented"` and `"fastcpd"`;
   see
@@ -97,16 +103,19 @@ cpt_detect(
   `"SIC"`, `"AIC"`, `"Hannan-Quinn"`, `"None"`) or a numeric penalty
   value. Defaults to `"MBIC"`. See the penalty-semantics section of
   [`cpt_penalty`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_penalty.md)
-  for how each engine interprets it; methods that use thresholds,
-  significance levels, or posteriors instead of penalties ignore this
-  argument, and `"segneigh"` falls back to `"SIC"` because changepoint
-  does not implement MBIC for Segment Neighbourhood. Note also that the
-  default `"MBIC"` is resolved to a *numeric* value for the
-  numeric-penalty engines (`"fpop"`, `"cpop"`, `"decafs"`), and that
-  value is stronger than those wrappers' own `2 * log(n)` default (19.9
-  against 11.8 at \\n = 360\\), so `cpt_detect(x, method = "decafs")`
-  can report fewer changepoints than `decafs_wrapper(x)` on the same
-  series. Pass `penalty` explicitly to make the two entry points agree.
+  for how each engine interprets it. Methods that use thresholds,
+  significance levels, or posteriors instead of penalties have no use
+  for it: giving them one warns (class `ggchangepoint_penalty_ignored`)
+  and names the argument that does the job. For `"kernel"` the default
+  is a penalty calibrated by permutation, and only a number replaces it.
+  `"segneigh"` falls back to `"SIC"` because changepoint does not
+  implement MBIC for Segment Neighbourhood. Note also that the default
+  `"MBIC"` is resolved to a *numeric* value for the numeric-penalty
+  engines (`"fpop"`, `"cpop"`, `"decafs"`), and that value is stronger
+  than those wrappers' own `2 * log(n)` default (19.9 against 11.8 at
+  \\n = 360\\), so `cpt_detect(x, method = "decafs")` can report fewer
+  changepoints than `decafs_wrapper(x)` on the same series. Pass
+  `penalty` explicitly to make the two entry points agree.
 
 - index:
 

@@ -147,6 +147,8 @@ The type label is descriptive and carries no error control of its own:
 Peng C, Wu M, Yan Q, Chen D, Shen Z (2026). “ARM: Detector-Agnostic
 Changepoint Attribution with Finite-Sample Error Control.” *arXiv
 preprint arXiv:2608.01691*.
+[doi:10.48550/arXiv.2608.01691](https://doi.org/10.48550/arXiv.2608.01691)
+.
 
 ## See also
 
@@ -160,6 +162,7 @@ Other inference:
 [`cpt_assumptions()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_assumptions.md),
 [`cpt_attribute_event()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_attribute_event.md),
 [`cpt_confint_coverage()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_confint_coverage.md),
+[`cpt_count_bound()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_count_bound.md),
 [`cpt_effect()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_effect.md),
 [`cpt_gof()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_gof.md),
 [`cpt_k_weights()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_k_weights.md),

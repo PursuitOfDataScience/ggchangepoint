@@ -19,7 +19,7 @@ model's states and nothing is estimated."><meta property="og:image" content="htt
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -182,14 +182,18 @@ their own means; <code>"meanvar"</code> pools both. For a univariate fit with
 regimes is found exactly (by dynamic programming over the segments
 sorted by the parameter, where the optimal groups are contiguous);
 otherwise by agglomerative merging, each step joining the two regimes
-whose union costs least. The criterion is \(n \log(\mathrm{RSS}/n) +
-\kappa k d\) for a regime parameter of dimension \(d\), with
-\(\kappa = \log n\) (BIC) or 2 (AIC).</p>
-<p>Measured on 400 series of 500 observations alternating between two
+whose union costs least. For <code>"mean"</code> the criterion is \(n d
+\log(\mathrm{RSS}/(n d)) + \kappa k d\) with \(d\) coordinates, each
+first divided by its own noise standard deviation (the pooled one within
+segments), and \(\kappa = \log n\) (BIC) or 2 (AIC); for the others it
+is the cost above plus \(\kappa\) times the number of parameters. Up
+to 0.8.0 a multivariate fit was scored without the \(d\) in the first
+term and without the scaling, which chose too few regimes.</p>
+<p>Measured on 2,000 series of 500 observations alternating between two
 levels over five segments of 100, segmented by <code>"pelt"</code>: two
 regimes were chosen in 90% of series for levels one noise standard
-deviation apart (95% of those where the five segments were found), in
-95% at 1.5 and in 96% at 2; the misses chose three.</p>
+deviation apart (94% of those where the five segments were found), and
+in 94% at 1.5 and at 2. Most of the others chose three.</p>
     </div>
     <div class="section level2">
     <h2 id="when-the-segments-are-not-the-right-object">When the segments are not the right object<a class="anchor" aria-label="anchor" href="#when-the-segments-are-not-the-right-object"></a></h2>
@@ -222,7 +226,7 @@ which of its segments are the same.</p>
 <span class="r-in"><span><span class="va">reg</span> <span class="op">&lt;-</span> <span class="fu">cpt_regimes</span><span class="op">(</span><span class="va">fit</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">reg</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> ggcpt_regimes (2 regimes over 5 segments)</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   Source:             estimated from the segments' mean, chosen by BIC</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   Source:             estimated from the segments' mean, their number chosen by BIC</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   Recurring:          regime 1, 2</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># A tibble: 2 × 6</span></span>

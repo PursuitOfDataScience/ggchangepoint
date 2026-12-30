@@ -19,7 +19,7 @@ still ranked."><meta property="og:image" content="https://pursuitofdatascience.g
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -97,7 +97,8 @@ still ranked.</p>
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A tibble ordered most influential first, with columns
   <code>index</code>, <code>delta_n_cp</code>, <code>max_shift</code>,
-  <code>param_shift</code> and <code>leverage</code>.</p>
+  <code>param_shift</code> and <code>leverage</code>, and <code>index_value</code> after
+  <code>index</code> when the fit carries a time index.</p>
 <p><strong>Rows with <code>leverage = NA</code> come first, and they are the
   most influential of all.</strong> <code>max_shift</code> and <code>param_shift</code>
   are undefined for a perturbation that left the engine with no

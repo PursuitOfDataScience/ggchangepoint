@@ -19,7 +19,7 @@ posterior, a detector statistic, a solution path, a bandwidth to sweep)."><meta 
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -97,7 +97,8 @@ posterior, a detector statistic, a solution path, a bandwidth to sweep).</p>
 <dd><p>What types of change the method can detect.</p></dd>
 
   <dt>engine</dt>
-<dd><p>The upstream R package that implements the method.</p></dd>
+<dd><p>The R package that implements the method:
+        <code>"ggchangepoint"</code> itself for <code>kernel</code>.</p></dd>
 
   <dt>status</dt>
 <dd><p><code>"available"</code> (wired in this release),
@@ -143,13 +144,13 @@ posterior, a detector statistic, a solution path, a bandwidth to sweep).</p>
         whole series through <code><a href="cpt_detect.html">cpt_detect()</a></code> it reports
         roughly \(n / \mathrm{arl0}\) changepoints by construction.
         It does <strong>not</strong> mean the method can be passed to
-        <code><a href="cpt_monitor.html">cpt_monitor()</a></code>, which takes its own five:
+        <code><a href="cpt_monitor.html">cpt_monitor()</a></code>, which takes its own six:
         <code>"edetector"</code>, <code>"cpm"</code>, <code>"ocd"</code>,
-        <code>"cusum"</code> and <code>"ewma"</code>. The two sets overlap without
-        coinciding: <code>bocpd</code> is an online algorithm this table marks
-        but the monitor does not offer, and <code>edetector</code>,
-        <code>cusum</code> and <code>ewma</code> are native to this package rather
-        than wrapped engines, so they have no row here at all.</p></dd>
+        <code>"cusum"</code>, <code>"ewma"</code> and <code>"focus"</code>. The two sets
+        overlap without coinciding: <code>bocpd</code> is an online algorithm
+        this table marks but the monitor does not offer, and
+        <code>edetector</code>, <code>cusum</code>, <code>ewma</code> and <code>focus</code>
+        are native to the monitor and have no row here at all.</p></dd>
 
   <dt>families, choices, formula, min_segment, na_handling,
         cp_convention_upstream</dt>

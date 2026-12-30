@@ -92,7 +92,6 @@ set.seed(2026)
 x <- c(rnorm(60), rnorm(60, 4))
 labs <- as_cpt_labels(60, n = 120)
 curve <- cpt_label_error_curve(x, labs, penalties = c(2, 8, 32, 128))
-#> Warning: `pelt` reported 13 changepoints in 120 observations: segments of 8.6 observations on average. That is more often the signature of a penalty on the wrong scale or of autocorrelated noise than of a series that changes this often; see cpt_assumptions() for this fit.
 curve
 #> ggcpt_label_curve (method: pelt, 4 penalties)
 #>   Minimum label errors: 0

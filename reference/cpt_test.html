@@ -13,7 +13,7 @@ where it does not."><meta property="og:image" content="https://pursuitofdatascie
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -71,7 +71,8 @@ where it does not.</p>
 <span>  <span class="va">object</span>,</span>
 <span>  type <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"jump"</span>, <span class="st">"segment"</span><span class="op">)</span>,</span>
 <span>  correction <span class="op">=</span> <span class="st">"none"</span>,</span>
-<span>  relevance <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  relevance <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  variance <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"segment"</span>, <span class="st">"longrun"</span>, <span class="st">"selfnorm"</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -104,6 +105,15 @@ statistically detectable but practically negligible shift is not
 significant. Applies to the Welch route (the changepoints of a series
 fit); the <code>p_value</code> column is then the relevance test's, and a
 <code>relevance</code> column records the threshold in the data's units.</p></dd>
+
+
+<dt id="arg-variance">variance<a class="anchor" aria-label="anchor" href="#arg-variance"></a></dt>
+<dd><p>How the noise around the segment means is measured.
+<code>"segment"</code> (the default) is for independent observations.
+<code>"longrun"</code> corrects the Welch test for autocorrelation around
+the fit's segments, and <code>"selfnorm"</code> divides by the variability of
+the cumulative sums instead, as in <code><a href="cpt_test_at.html">cpt_test_at()</a></code>. Either
+replaces an engine's own test, which assumes independence.</p></dd>
 
 </dl></div>
     <div class="section level2">

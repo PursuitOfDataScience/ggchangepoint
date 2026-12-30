@@ -86,10 +86,10 @@ genuine replicate, pass it as `copy2` and none of this applies.
 
 ## References
 
-Yu Y, Padilla OHM, Wang D, Rinaldo A (2021). “Optimal network online
-change point localisation.” *arXiv preprint arXiv:2101.05477*.
-[doi:10.48550/arXiv.2101.05477](https://doi.org/10.48550/arXiv.2101.05477)
-.
+Wang D, Yu Y, Rinaldo A (2021). “Optimal change point detection and
+localization in sparse dynamic networks.” *The Annals of Statistics*,
+**49**(1), 203–232.
+[doi:10.1214/20-AOS1953](https://doi.org/10.1214/20-AOS1953) .
 
 ## See also
 
@@ -120,6 +120,7 @@ Other changepoint engines:
 [`idetect_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/idetect_wrapper.md),
 [`inspect_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/inspect_wrapper.md),
 [`kcp_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/kcp_wrapper.md),
+[`kernel_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/kernel_wrapper.md),
 [`kwc_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/kwc_wrapper.md),
 [`mcp_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/mcp_wrapper.md),
 [`mosum_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/mosum_wrapper.md),
@@ -128,6 +129,7 @@ Other changepoint engines:
 [`nsp_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/nsp_wrapper.md),
 [`ocd_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/ocd_wrapper.md),
 [`pilliat_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/pilliat_wrapper.md),
+[`sbs_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/sbs_wrapper.md),
 [`segmented_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/segmented_wrapper.md),
 [`smuce_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/smuce_wrapper.md),
 [`sn_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/sn_wrapper.md),
@@ -138,7 +140,8 @@ Other changepoint engines:
 [`var_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/var_wrapper.md),
 [`wbs2_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/wbs2_wrapper.md),
 [`wbs_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/wbs_wrapper.md),
-[`wbsts_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/wbsts_wrapper.md)
+[`wbsts_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/wbsts_wrapper.md),
+[`wcm_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/wcm_wrapper.md)
 
 ## Examples
 
@@ -150,7 +153,7 @@ mk <- function(n, prob) {
 }
 X <- rbind(mk(40, 0.2), mk(40, 0.6))
 network_wrapper(X, n_intervals = 20, n_perm = 20, seed = 1)
-#> No independent second observation supplied: splitting each edge at random to build one. See the "When you have only one copy" section of ?network_wrapper.
+#> No independent second observation supplied, so one is made from `x`: every edge count is split at random between two copies (binomial thinning). See the "When you have only one copy" section of ?network_wrapper.
 #> ggcpt (changepoint detection result)
 #>   Method:             network
 #>   Change in:          network

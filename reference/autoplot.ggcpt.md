@@ -5,7 +5,8 @@ drawn as a line (with optional points), changepoints are shown as
 vertical lines, and (optionally) fitted segment levels, the engine's
 fitted signal, and changepoint-location confidence intervals are
 overlaid. Multivariate results (from `ecp`, `inspect`, `geomcp`, ...)
-are drawn as faceted small-multiples with shared changepoint rules.
+are drawn as faceted small-multiples with shared changepoint rules, or
+as a heatmap when there are more than 24 coordinates.
 
 ## Usage
 
@@ -26,7 +27,7 @@ autoplot(
   index = NULL,
   labels = NULL,
   type = c("series", "statistic", "path", "scale_space", "diagnostics", "counterfactual",
-    "attribution"),
+    "attribution", "distance", "heatmap"),
   ...
 )
 ```
@@ -75,7 +76,8 @@ autoplot(
   level; it is not a confidence interval around a point estimate) or the
   anomalies of
   [`capa_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/capa_wrapper.md)
-  (collective anomalies shaded, point anomalies ringed). Defaults to
+  (collective anomalies shaded, point anomalies ringed; for a
+  multivariate result, on the coordinates they affect). Defaults to
   `TRUE` when the result carries regions, and is ignored otherwise.
 
 - cptline_alpha:
@@ -96,7 +98,9 @@ autoplot(
 
 - show_points:
 
-  Logical. Whether to draw data points. Auto-off above 500 obs.
+  Logical. Whether to draw data points. Defaults to `TRUE` for a single
+  series of up to 500 observations, and to `FALSE` for a longer or a
+  multivariate one.
 
 - show_line:
 
@@ -124,7 +128,10 @@ autoplot(
 - type:
 
   Which view to draw. `"series"` (default) is the series with its
-  changepoints; `"statistic"` and `"path"` delegate to
+  changepoints; `"heatmap"` is a multivariate result with one row per
+  coordinate, each in its own noise standard deviations from its median,
+  and is what a result of more than 24 coordinates draws unless
+  `type = "series"` is asked for; `"statistic"` and `"path"` delegate to
   [`ggcpt_statistic()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_statistic.md)
   and
   [`ggcpt_solution_path()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_solution_path.md),
@@ -139,12 +146,20 @@ autoplot(
   segment (the Gaussian cost) and the spread of each segment (a constant
   variance);
   [`cpt_gof()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_gof.md)
-  gives the same checks as numbers. `"counterfactual"` draws the series
-  against the segment before each change carried forward
+  gives the same checks as numbers. For a multivariate result it draws
+  one coordinate, the first unless `coordinate` names another.
+  `"counterfactual"` draws the series against the segment before each
+  change carried forward
   ([`cpt_counterfactual()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_counterfactual.md)),
-  and `"attribution"` the coordinates certified to have changed at each
+  `"attribution"` the coordinates certified to have changed at each
   changepoint of a multivariate result
-  ([`cpt_attribute()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_attribute.md)).
+  ([`cpt_attribute()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_attribute.md)),
+  and `"distance"` the matrix of distances between observations with the
+  segments outlined: the distances a
+  [`kernel_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/kernel_wrapper.md)
+  fit was given, and Euclidean ones for any other result. A segment that
+  holds together is a pale square on the diagonal, and a pale rectangle
+  off it joins two segments that are alike.
 
 - ...:
 

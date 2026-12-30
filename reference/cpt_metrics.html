@@ -13,7 +13,7 @@ of matched locations."><meta property="og:image" content="https://pursuitofdatas
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -173,9 +173,10 @@ a monitor.</p></dd>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>Precision/recall use a one-to-one matching: each truth may be
-claimed by at most one prediction (predictions are scanned in order and
-take the earliest unmatched truth within <code>margin</code>, which yields a
-maximum matching for interval-structured problems). The covering metric
+claimed by at most one prediction. As many pairs as possible within
+<code>margin</code> are matched, and among the matchings of that size the one
+with the smallest total distance is used, so a prediction that is exactly
+right is never passed over for one that is merely close. The covering metric
 follows van den Burg and Williams (2020): the prediction-side partition is
 always well defined, so an empty <code>pred</code> scores the covering of the
 trivial single-segment partition rather than 0.</p>

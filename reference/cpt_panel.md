@@ -26,7 +26,8 @@ cpt_panel(
   group = NULL,
   seed = NULL,
   keep_fit = FALSE,
-  ...
+  ...,
+  n_shift = 999
 )
 
 # S3 method for class 'ggcpt_panel'
@@ -89,8 +90,10 @@ autoplot(object, type = c("raster", "support", "series"), ...)
   :   every series on its own, as
       [`cpt_batch()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_batch.md)
       does; changepoints of different series within `tolerance` of each
-      other are then reported together as aligned events. Nothing is
-      pooled and nothing is tested, and series may differ in length.
+      other are then reported together as aligned events, each with the
+      probability that chance alone lines up as many (see the section on
+      aligned events). Nothing is pooled, and series may differ in
+      length.
 
 - alpha:
 
@@ -128,9 +131,8 @@ autoplot(object, type = c("raster", "support", "series"), ...)
   event. Under pooling `"partial"` and `"common"`, a series whose
   support test cannot be located by the other series is located within
   this distance of the common changepoint (see the section on support);
-  under `"none"`, changepoints of different series this close are one
-  aligned event (a chain of them, each within `tolerance` of the next,
-  is one event). Defaults to 5, the margin
+  under `"none"`, it is the widest an aligned event can be. Defaults to
+  5, the margin
   [`cpt_metrics()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_metrics.md)
   and
   [`cpt_consensus()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_consensus.md)
@@ -146,8 +148,9 @@ autoplot(object, type = c("raster", "support", "series"), ...)
 
 - seed:
 
-  Optional seed, scoped to the call, for the series' own fits (passed to
-  future.apply as `future.seed` under a parallel
+  Optional seed, scoped to the call, for the series' own fits and for
+  the random shifts (passed to future.apply as `future.seed` under a
+  parallel
   [`future::plan()`](https://future.futureverse.org/reference/plan.html),
   as in
   [`cpt_batch()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_batch.md)).
@@ -163,6 +166,12 @@ autoplot(object, type = c("raster", "support", "series"), ...)
   Passed to every series' own
   [`cpt_detect()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_detect.md)
   call (`penalty`, `family`, ...).
+
+- n_shift:
+
+  Under pooling `"none"`, how many times the series' changepoints are
+  shifted at random for the p-values of the aligned events. Defaults to
+  999.
 
 - object:
 
@@ -189,7 +198,8 @@ A `ggcpt_panel` object, a list with:
   index), `n_support`, `share` (of the series), `support` (a list-column
   of the supporting series' names), `statistic` (the pooled gain of the
   split, on the score scale) and `source` (`"pooled"`, or `"aligned"`
-  under pooling `"none"`, where `statistic` is `NA`).
+  under pooling `"none"`, where `statistic` is `NA` and `p_value` says
+  how likely chance is to line up as many series).
 
 - `support`:
 
@@ -282,6 +292,25 @@ discovery rate of the support calls was 0.025 at `alpha = 0.05`, with
 A common changepoint no series supports on its own is not a
 contradiction: it is the case pooling exists for, a shift the panel
 shows and no single member can certify.
+
+## Aligned events
+
+With enough series, some of their changepoints fall close together
+whether or not anything happened to all of them: of 40 series with one
+changepoint each, at a place of its own among 200, two or more usually
+lie within five observations of each other. So under pooling `"none"`
+every event carries a `p_value`: the probability that any stretch of
+`tolerance` observations would hold the changepoints of as many series
+if each series had changed at times unrelated to the others'. It is
+found by shifting every series' changepoints around the series by a
+random amount of its own, which keeps their number and spacing, and
+recording the most series any one stretch then holds. Because that
+maximum is over the whole panel, the p-values need no further adjustment
+for the number of events.
+
+Series that bring time stamps of their own are compared by date: an
+event's `cp` is then a position among all the time stamps in the panel,
+sorted, and `cp_index` is its date.
 
 ## Assumptions
 

@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -171,13 +171,34 @@ bootstrap:</p>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">cal</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"location"</span>, <span class="va">cal</span><span class="op">$</span><span class="va">guarantee</span><span class="op">)</span> <span class="op">&amp;</span> <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"conformal|bootstrap"</span>, <span class="va">cal</span><span class="op">$</span><span class="va">call</span><span class="op">)</span>,</span>
 <span>    <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"call"</span>, <span class="st">"nominal"</span>, <span class="st">"realised"</span>, <span class="st">"mcse"</span><span class="op">)</span><span class="op">]</span></span>
-<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 2 × 4</span></span></span>
-<span><span class="co">#&gt;   call                                                 nominal realised   mcse</span></span>
-<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>                                                  <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>  <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> <span style="color: #949494;">"</span>cpt_confint(cpt_detect(x), method = \"bootstrap\")<span style="color: #949494;">"</span>    0.95    0.968 0.005<span style="text-decoration: underline;">6</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> <span style="color: #949494;">"</span>cpt_confint(cpt_detect(x), method = \"conformal\")<span style="color: #949494;">"</span>    0.95    0.97  0.005<span style="text-decoration: underline;">4</span></span></span></code></pre></div>
+<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 3 × 4</span></span></span>
+<span><span class="co">#&gt;   call                                                   nominal realised   mcse</span></span>
+<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>                                                    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>  <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> <span style="color: #949494;">"</span>cpt_confint(cpt_detect(x), method = \"bootstrap\")<span style="color: #949494;">"</span>      0.95    0.968 0.005<span style="text-decoration: underline;">6</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> <span style="color: #949494;">"</span>cpt_confint(cpt_detect(x), method = \"conformal\")<span style="color: #949494;">"</span>      0.95    0.97  0.005<span style="text-decoration: underline;">4</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> <span style="color: #949494;">"</span>cpt_confint(fit, method = \"conformal\", score = \"r…    0.95    0.956 0.006<span style="text-decoration: underline;">5</span></span></span></code></pre></div>
 <p><code><a href="../reference/cpt_confint_coverage.html">cpt_confint_coverage()</a></code> runs the same study for your own
-length, jump and noise.</p>
+length, jump and noise. When a few extreme values dominate the noise,
+<code>score = "rank"</code> compares ranks instead of values and gives a
+shorter set with the same guarantee (Peng, Wu, Yan, Shen and Zhang
+2026). It is the default for a detector that looks for any change in
+distribution, such as <code>np</code>:</p>
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">28</span><span class="op">)</span></span>
+<span><span class="va">wild</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/TDist.html" class="external-link">rt</a></span><span class="op">(</span><span class="fl">100</span>, df <span class="op">=</span> <span class="fl">2</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/stats/TDist.html" class="external-link">rt</a></span><span class="op">(</span><span class="fl">100</span>, df <span class="op">=</span> <span class="fl">2</span><span class="op">)</span> <span class="op">+</span> <span class="fl">2</span><span class="op">)</span></span>
+<span><span class="va">at</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cpt_detect.html">cpt_detect</a></span><span class="op">(</span><span class="va">wild</span>, method <span class="op">=</span> <span class="st">"np"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">sapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"mean"</span>, <span class="st">"rank"</span><span class="op">)</span>, <span class="kw">function</span><span class="op">(</span><span class="va">s</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="fu"><a href="../reference/cpt_confint.html">cpt_confint</a></span><span class="op">(</span><span class="va">at</span>, method <span class="op">=</span> <span class="st">"conformal"</span>, score <span class="op">=</span> <span class="va">s</span>, B <span class="op">=</span> <span class="fl">199</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span><span class="op">$</span><span class="va">set_size</span></span>
+<span><span class="op">}</span><span class="op">)</span></span>
+<span><span class="co">#&gt; mean rank </span></span>
+<span><span class="co">#&gt;   46    7</span></span></code></pre></div>
+<p>And when the question is only how many changes are beyond doubt,
+<code><a href="../reference/cpt_count_bound.html">cpt_count_bound()</a></code> answers with a number that is too large
+in at most 5% of series, whatever the noise:</p>
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/cpt_count_bound.html">cpt_count_bound</a></span><span class="op">(</span><span class="va">wild</span><span class="op">)</span></span>
+<span><span class="co">#&gt; ggcpt_count_bound (n = 200)</span></span>
+<span><span class="co">#&gt; At least 1 change in level (95% confidence).</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="what-would-have-happened">What would have happened<a class="anchor" aria-label="anchor" href="#what-would-have-happened"></a>
@@ -186,7 +207,7 @@ length, jump and noise.</p>
 change forward with its own model, with a prediction band, and the gap
 is the effect in the data’s units: the figure interrupted-time-series
 studies report.</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">nile</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cpt_detect.html">cpt_detect</a></span><span class="op">(</span><span class="va">Nile</span>, method <span class="op">=</span> <span class="st">"amoc"</span>, change_in <span class="op">=</span> <span class="st">"meanvar"</span><span class="op">)</span></span>
 <span><span class="va">cf</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cpt_counterfactual.html">cpt_counterfactual</a></span><span class="op">(</span><span class="va">nile</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://generics.r-lib.org/reference/glance.html" class="external-link">glance</a></span><span class="op">(</span><span class="va">cf</span><span class="op">)</span></span>
@@ -204,7 +225,7 @@ studies report.</p>
 thirty observations it reports one confidently placed changepoint in the
 middle. <code><a href="../reference/cpt_abruptness.html">cpt_abruptness()</a></code> fits a step and a ramp at each
 changepoint and reports the transition width with an interval:</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">sim</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cpt_simulate.html">cpt_simulate</a></span><span class="op">(</span><span class="fl">300</span>, changepoints <span class="op">=</span> <span class="fl">150</span>, params <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">3</span><span class="op">)</span>,</span>
 <span>                    transition <span class="op">=</span> <span class="fl">40</span>, seed <span class="op">=</span> <span class="fl">3</span><span class="op">)</span></span>
 <span><span class="va">ab</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cpt_abruptness.html">cpt_abruptness</a></span><span class="op">(</span><span class="fu"><a href="../reference/cpt_detect.html">cpt_detect</a></span><span class="op">(</span><span class="va">sim</span><span class="op">$</span><span class="va">value</span>, method <span class="op">=</span> <span class="st">"pelt"</span><span class="op">)</span><span class="op">)</span></span>
@@ -226,7 +247,7 @@ changepoint and reports the transition width with an interval:</p>
 <p>An outbreak that subsides or a fault that is repaired is a stretch
 away from a baseline, not a new regime. CAPA models exactly that, and
 reports the stretches and the single outliers:</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">4</span><span class="op">)</span></span>
 <span><span class="va">z</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">150</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">40</span>, <span class="fl">2.5</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">150</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">z</span><span class="op">[</span><span class="fl">60</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="fl">7</span></span>
@@ -241,61 +262,95 @@ reports the stretches and the single outliers:</p>
 <p><img src="beyond-detection_files/figure-html/capa-1.png" class="r-plt" alt="Series with an anomalous stretch shaded and a point anomaly ringed" width="576"></p>
 </div>
 <div class="section level2">
+<h2 id="when-an-observation-is-not-a-number">When an observation is not a number<a class="anchor" aria-label="anchor" href="#when-an-observation-is-not-a-number"></a>
+</h2>
+<p>A document, a network or an image has no mean to shift, but two of
+them have a distance. <code>method = "kernel"</code> takes the distances
+and finds where the objects start to differ, with a permutation test so
+that the level holds for any kind of object (Arlot et al. 2019; Garreau
+and Arlot 2018). Here 80 short texts whose words change after the
+fiftieth:</p>
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">8</span><span class="op">)</span></span>
+<span><span class="va">before</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"the river was calm and low"</span>, <span class="st">"a calm morning by the river"</span>,</span>
+<span>            <span class="st">"low water and calm wind"</span>, <span class="st">"the river ran low all day"</span><span class="op">)</span></span>
+<span><span class="va">after</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"the storm broke the dam at night"</span>, <span class="st">"flood water took the bridge"</span>,</span>
+<span>           <span class="st">"a storm and then the flood"</span>, <span class="st">"the dam and the bridge are gone"</span><span class="op">)</span></span>
+<span><span class="va">texts</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/sample.html" class="external-link">sample</a></span><span class="op">(</span><span class="va">before</span>, <span class="fl">50</span>, replace <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span>,</span>
+<span>           <span class="fu"><a href="https://rdrr.io/r/base/sample.html" class="external-link">sample</a></span><span class="op">(</span><span class="va">after</span>, <span class="fl">30</span>, replace <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">d</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/dist.html" class="external-link">as.dist</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/utils/adist.html" class="external-link">adist</a></span><span class="op">(</span><span class="va">texts</span><span class="op">)</span><span class="op">)</span>             <span class="co"># edit distance between the texts</span></span>
+<span><span class="va">fit_text</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cpt_detect.html">cpt_detect</a></span><span class="op">(</span><span class="va">d</span>, method <span class="op">=</span> <span class="st">"kernel"</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
+<span><span class="va">fit_text</span><span class="op">$</span><span class="va">changepoints</span></span>
+<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 1 × 3</span></span></span>
+<span><span class="co">#&gt;      cp cp_value strength</span></span>
+<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>    50     13.5     121.</span></span>
+<span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/autoplot.html" class="external-link">autoplot</a></span><span class="op">(</span><span class="va">fit_text</span><span class="op">)</span></span></code></pre></div>
+<p><img src="beyond-detection_files/figure-html/kernel-1.png" class="r-plt" alt="Distances between 80 texts as a map, with the changepoint at the fiftieth" width="576"></p>
+</div>
+<div class="section level2">
 <h2 id="how-many-changes-and-which-series">How many changes, and which series<a class="anchor" aria-label="anchor" href="#how-many-changes-and-which-series"></a>
 </h2>
 <p><code><a href="../reference/cpt_k_weights.html">cpt_k_weights()</a></code> turns the criterion curve of
 <code><a href="../reference/cpt_select.html">cpt_select()</a></code> into weights over the number of changes, and
 averages the candidate segmentations into a probability at each
 location:</p>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">5</span><span class="op">)</span></span>
 <span><span class="va">w</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cpt_k_weights.html">cpt_k_weights</a></span><span class="op">(</span><span class="fu"><a href="../reference/cpt_select.html">cpt_select</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">100</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">100</span>, <span class="fl">0.8</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">100</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>                              criterion <span class="op">=</span> <span class="st">"bic"</span>, k_max <span class="op">=</span> <span class="fl">6</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">w</span></span>
 <span><span class="co">#&gt; ggcpt_k_weights (weights over the number of changepoints, from bic)</span></span>
-<span><span class="co">#&gt;   Chosen:             K = 2, weight 0.596</span></span>
-<span><span class="co">#&gt;   Largest weights:    K = 2: 0.596; K = 3: 0.370; K = 4: 0.032</span></span>
+<span><span class="co">#&gt;   Chosen:             K = 2, weight 0.616</span></span>
+<span><span class="co">#&gt;   Largest weights:    K = 2: 0.616; K = 3: 0.383; K = 6: 0.001</span></span>
 <span><span class="co">#&gt;   95% of the weight:  K in {2, 3}</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 7 × 5</span></span></span>
+<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 4 × 5</span></span></span>
 <span><span class="co">#&gt;       k value  delta     weight chosen</span></span>
 <span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;int&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>  <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>      <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;lgl&gt;</span> </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>     0  35.1 23.0   0.000<span style="text-decoration: underline;">006</span>05 FALSE </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span>     1  30.7 18.6   0.000<span style="text-decoration: underline;">053</span>9  FALSE </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span>     2  12.1  0     0.596      TRUE  </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">4</span>     3  13.1  0.952 0.370      FALSE </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">5</span>     4  17.9  5.82  0.032<span style="text-decoration: underline;">5</span>     FALSE </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">6</span>     5  25.4 13.3   0.000<span style="text-decoration: underline;">777</span>   FALSE </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">7</span>     6  33.7 21.6   0.000<span style="text-decoration: underline;">012</span>4  FALSE</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>     0  35.1 23.0   0.000<span style="text-decoration: underline;">006</span>25 FALSE </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span>     2  12.1  0     0.616      TRUE  </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span>     3  13.1  0.952 0.383      FALSE </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">4</span>     6  24.5 12.4   0.001<span style="text-decoration: underline;">28</span>    FALSE</span></span>
 <span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/autoplot.html" class="external-link">autoplot</a></span><span class="op">(</span><span class="va">w</span><span class="op">)</span></span></code></pre></div>
 <p><img src="beyond-detection_files/figure-html/k-weights-1.png" class="r-plt" alt="Weights over the number of changepoints" width="576"></p>
 <p>And for a panel, <code><a href="../reference/cpt_screen.html">cpt_screen()</a></code> tests every series for a
 change anywhere and controls the false discovery rate across them:</p>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">6</span><span class="op">)</span></span>
 <span><span class="va">panel</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="fl">1</span><span class="op">:</span><span class="fl">52</span>, <span class="kw">function</span><span class="op">(</span><span class="va">i</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">120</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>           <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="fl">1</span><span class="op">:</span><span class="fl">8</span>, <span class="kw">function</span><span class="op">(</span><span class="va">i</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">60</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">60</span>, <span class="fl">1.2</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">panel</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"store"</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">60</span><span class="op">)</span></span>
 <span><span class="va">sc</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cpt_screen.html">cpt_screen</a></span><span class="op">(</span><span class="va">panel</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://generics.r-lib.org/reference/glance.html" class="external-link">glance</a></span><span class="op">(</span><span class="va">sc</span><span class="op">)</span></span>
-<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 1 × 5</span></span></span>
-<span><span class="co">#&gt;   n_series n_flagged alpha control test   </span></span>
-<span><span class="co">#&gt;      <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;int&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>  </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>       60         9  0.05 fdr     pettitt</span></span>
+<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 1 × 6</span></span></span>
+<span><span class="co">#&gt;   n_series n_tested n_flagged alpha control test   </span></span>
+<span><span class="co">#&gt;      <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;int&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>  </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>       60       60         9  0.05 fdr     pettitt</span></span>
 <span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/autoplot.html" class="external-link">autoplot</a></span><span class="op">(</span><span class="va">sc</span><span class="op">)</span></span></code></pre></div>
 <p><img src="beyond-detection_files/figure-html/screen-1.png" class="r-plt" alt="Sorted p-values of 60 series against the Benjamini-Hochberg line" width="576"></p>
 </div>
 <div class="section level2">
 <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a>
 </h2>
+<p>Arlot, S., Celisse, A. and Harchaoui, Z. (2019). A kernel multiple
+change-point algorithm via model selection. <em>Journal of Machine
+Learning Research</em>, 20(162), 1-56.</p>
 <p>Fisch, A. T. M., Eckley, I. A. and Fearnhead, P. (2022). A linear
 time method for the detection of collective and point anomalies.
 <em>Statistical Analysis and Data Mining</em>, 15(4), 494-508.</p>
+<p>Garreau, D. and Arlot, S. (2018). Consistent change-point detection
+with kernels. <em>Electronic Journal of Statistics</em>, 12(2),
+4440-4486.</p>
 <p>Hore, R. and Ramdas, A. (2026). Conformal changepoint localization.
 arXiv:2602.06267.</p>
 <p>Peng, C., Wu, M., Yan, Q., Chen, D. and Shen, Z. (2026). ARM:
 Detector-agnostic changepoint attribution with finite-sample error
 control. arXiv:2608.01691.</p>
+<p>Peng, C., Wu, M., Yan, Q., Shen, Z. and Zhang, J. (2026). ARC:
+Augmented-Rank Conformalization for changepoint localization:
+finite-sample validity and distribution-robust efficiency.
+arXiv:2608.08424.</p>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

@@ -3,10 +3,12 @@
 When a detection comes back empty, the useful question is whether a
 change of the size you care about would have been found. This runs
 [`cpt_min_detectable()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_min_detectable.md)
-at the fit's own length, method and penalty, with the noise level
-estimated from the series, and reports the smallest shift detected with
-the requested power: changes smaller than that could well be there and
-missed.
+at the fit's own length, method, penalty, engine arguments and
+constraints, with the noise level estimated from the series, and reports
+the smallest shift detected with the requested power: changes smaller
+than that could well be there and missed. A fit made with `min_effect`
+drops small changes whatever the evidence for them, so it is asked the
+same way.
 
 ## Usage
 
@@ -61,6 +63,13 @@ has no variation, in which case nothing is simulated). With
 [`tidy()`](https://generics.r-lib.org/reference/tidy.html) methods. A
 formula fit is refused: the simulation has no covariates to draw.
 
+## Details
+
+The simulated change is half way along the series, or half way along the
+widest window of a fit made with `within`. Changepoints held `fixed` are
+not simulated. A series with gaps is simulated at its number of observed
+values.
+
 ## See also
 
 Other inference:
@@ -69,6 +78,7 @@ Other inference:
 [`cpt_attribute()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_attribute.md),
 [`cpt_attribute_event()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_attribute_event.md),
 [`cpt_confint_coverage()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_confint_coverage.md),
+[`cpt_count_bound()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_count_bound.md),
 [`cpt_effect()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_effect.md),
 [`cpt_gof()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_gof.md),
 [`cpt_k_weights()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_k_weights.md),

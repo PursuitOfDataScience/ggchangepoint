@@ -9,7 +9,7 @@ detection methods. Returns a numeric penalty value."><meta property="og:image" c
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -130,20 +130,28 @@ is ignored and the model's prediction for this series is returned.</p></dd>
     is supplied via <code><a href="cpt_detect.html">cpt_detect()</a></code>, it is resolved to a numeric value
     using <code>cpt_penalty()</code> before dispatch.</p></li>
 <li><p><strong>Search-based methods</strong> (WBS, WBS2, NOT, MOSUM, IDetect,
-    TGUH): use internal model-selection criteria (e.g., sSIC, threshold)
-    and generally <em>ignore</em> the <code>penalty</code> argument. Specify
-    thresholds via the wrapper's own arguments.</p></li>
+    TGUH): use internal model-selection criteria (e.g., sSIC, threshold),
+    which <code>penalty</code> does not reach. Specify thresholds via the
+    wrapper's own arguments. This holds for every method not named in
+    this list: <code><a href="cpt_detect.html">cpt_detect()</a></code> warns (class
+    <code>ggchangepoint_penalty_ignored</code>) when a penalty is passed to
+    one, and names the argument that does its job.</p></li>
 <li><p><strong><code>fastcpd</code></strong> takes its penalty as <code>beta</code>, on its
     own scale, and defaults to its native <code>"MBIC"</code>.
     <code><a href="cpt_detect.html">cpt_detect()</a></code> forwards a numeric <code>penalty</code> as
     <code>beta</code>, and translates the three names the two packages share
     (<code>"MBIC"</code>, <code>"BIC"</code>/<code>"SIC"</code>, <code>"MDL"</code>). Any other
-    character penalty (<code>"AIC"</code>, <code>"Hannan-Quinn"</code>,
-    <code>"sSIC"</code>, <code>"None"</code>) has no <span class="pkg">fastcpd</span> equivalent and
-    is left to the engine's default rather than being silently
-    approximated; pass <code>beta</code> yourself to pin it. Whatever is used
-    is recorded on the result, so <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> and <code><a href="https://generics.r-lib.org/reference/glance.html" class="external-link">glance()</a></code>
-    report the penalty of the fit in hand.</p></li>
+    name (<code>"AIC"</code>, <code>"Hannan-Quinn"</code>, <code>"sSIC"</code>,
+    <code>"None"</code>) has no <span class="pkg">fastcpd</span> equivalent and is refused; pass
+    a number instead. Whatever is used is recorded on the result, so
+    <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> and <code><a href="https://generics.r-lib.org/reference/glance.html" class="external-link">glance()</a></code> report the penalty of the fit in
+    hand.</p></li>
+<li><p><strong><code>kernel</code></strong> measures its cost in units of the
+    distance between observations, so no named penalty applies. Its
+    default is calibrated by permutation; a number is used as it is.</p></li>
+<li><p><strong><code>geomcp</code></strong> runs PELT on its two mapped series and
+    takes <code>"MBIC"</code>, <code>"BIC"</code>/<code>"SIC"</code>,
+    <code>"Hannan-Quinn"</code> or a number, the same number for both.</p></li>
 <li><p><strong>Inference/Bayesian methods</strong> (<code>smuce</code>, <code>bcp</code>,
     <code>bocpd</code>, <code>beast</code>, <code>cpm</code>, <code>sn</code>): are tuned by a
     significance level, posterior-probability threshold, hazard, or

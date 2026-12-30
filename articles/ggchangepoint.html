@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -88,14 +88,15 @@ Yu<br><span style="font-size:85%;">University of Chicago</span>
 </h2>
 <p><strong>ggchangepoint</strong> provides a unified, tidy,
 <code>ggplot2</code>-native interface to changepoint detection in R: one
-dispatcher (<code><a href="../reference/cpt_detect.html">cpt_detect()</a></code>) covering 53 methods across six
+dispatcher (<code><a href="../reference/cpt_detect.html">cpt_detect()</a></code>) covering 56 methods across six
 methodological families, one result class (<code>ggcpt</code>) with a
 stable tidy contract, and one visualisation entry point
 (<code><a href="https://ggplot2.tidyverse.org/reference/autoplot.html" class="external-link">autoplot()</a></code>) that draws everything a method reports,
-including confidence intervals and posterior probabilities <span class="citation">(Wickham 2016; Robinson 2017)</span>. This vignette is
-the <em>feature tour</em>: it visits <strong>every exported
-function</strong> in the package at the point where it belongs in the
-workflow, so a reader can map the full surface in one sitting.</p>
+including confidence intervals and posterior probabilities <span class="citation">(Wickham 2016; Robinson 2014)</span>. This vignette is
+the <em>feature tour</em>: it runs the functions an analysis calls, at
+the point where each belongs in the workflow, and closes with a table of
+<a href="#the-rest">the rest</a>, so a reader can map the full surface
+in one sitting.</p>
 <p>Six companion vignettes go deeper:
 <code><a href="../articles/introduction.html">vignette("introduction")</a></code> develops the methodology,
 <code><a href="../articles/comparison.html">vignette("comparison")</a></code> treats method comparison and
@@ -148,6 +149,19 @@ such as “the level only rises” and with a loss outliers cannot pull, and
 <code>ga</code> (<code><a href="../reference/ga_wrapper.html">ga_wrapper()</a></code>), a genetic search for mean
 changes under autocorrelated errors. The “Panels and regimes” article on
 the package website goes further.</p>
+</blockquote>
+<blockquote>
+<p><strong>New in 0.9.0.</strong> Error rates that belong to your series
+rather than to a textbook: a penalty calibrated to it
+(<code><a href="../reference/cpt_calibrate.html">cpt_calibrate()</a></code>), the number of changes that are certain
+(<code><a href="../reference/cpt_count_bound.html">cpt_count_bound()</a></code>), confidence sets from ranks that heavy
+tails cannot stretch, and monitors that need no baseline. Three methods:
+<code>kernel</code> (<code><a href="../reference/kernel_wrapper.html">kernel_wrapper()</a></code>) for texts, networks
+and anything else with a distance, <code>wcm</code>
+(<code><a href="../reference/wcm_wrapper.html">wcm_wrapper()</a></code>) for autocorrelated series, and
+<code>sbs</code> (<code><a href="../reference/sbs_wrapper.html">sbs_wrapper()</a></code>) for many series that
+change together. <a href="#the-0.9.0-surface">The last section</a> runs
+them.</p>
 </blockquote>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">2026</span><span class="op">)</span></span>
@@ -268,7 +282,7 @@ that delegates to <code><a href="https://ggplot2.tidyverse.org/reference/autoplo
 <code>"slope"</code>, <code>"distribution"</code>,
 <code>"covariance"</code>, <code>"network"</code>,
 <code>"regression"</code> or <code>"seasonality"</code>, the values
-<code><a href="../reference/cpt_methods.html">cpt_methods()</a></code> lists in its <code>supports</code> column),
+<code><a href="../reference/cpt_methods.html">cpt_methods()</a></code> lists in its <code>change_in</code> column),
 and optionally set a <code>penalty</code>. Incompatible
 <code>method</code>/<code>change_in</code> combinations error; they are
 never silently substituted.</p>
@@ -299,13 +313,9 @@ rather than inherited:</p>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>   100    0.369</span></span></code></pre></div>
 <p><code><a href="../reference/cpt_methods.html">cpt_methods()</a></code> is the live capability table: every method
 the package knows, its engine package, what it can detect, and whether
-the engine is installed. Four rows carry status <code>"planned"</code>
-rather than <code>"available"</code>: three of their engines
-(<code>robseg</code>, <code>FOCuS</code>, <code>changeforest</code>) are
-not on CRAN, and the fourth (<code>hdbinseg</code>, for sparsified
-binary segmentation) is, but needs a newer R than this package does, so
-it waits for 0.9.0; none of the four is wired to
-<code><a href="../reference/cpt_detect.html">cpt_detect()</a></code>.</p>
+the engine is installed. One row carries status <code>"planned"</code>:
+<code>changeforest</code>, whose engine is not on CRAN, is not wired to
+<code><a href="../reference/cpt_detect.html">cpt_detect()</a></code> yet.</p>
 <div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="fu"><a href="../reference/cpt_methods.html">cpt_methods</a></span><span class="op">(</span><span class="op">)</span>, n <span class="op">=</span> <span class="cn">Inf</span><span class="op">)</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 57 × 29</span></span></span>
@@ -322,7 +332,7 @@ it waits for 0.9.0; none of the four is wired to
 <span><span class="co">#&gt; <span style="color: #BCBCBC;"> 9</span> wbs2         mean         break… avail… TRUE      <span style="color: #BB0000;">NA</span>             FALSE       </span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">10</span> not          mean, var, … not    avail… TRUE      <span style="color: #BB0000;">NA</span>             FALSE       </span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">11</span> mosum        mean         mosum  avail… TRUE      <span style="color: #BB0000;">NA</span>             FALSE       </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">12</span> idetect      mean         IDete… avail… TRUE      <span style="color: #BB0000;">NA</span>             FALSE       </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">12</span> idetect      mean, slope  IDete… avail… TRUE      <span style="color: #BB0000;">NA</span>             FALSE       </span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">13</span> tguh         mean         break… avail… TRUE      <span style="color: #BB0000;">NA</span>             FALSE       </span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">14</span> smuce        mean (with … stepR  avail… TRUE      <span style="color: #BB0000;">NA</span>             FALSE       </span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">15</span> hsmuce       mean (heter… stepR  avail… TRUE      <span style="color: #BB0000;">NA</span>             FALSE       </span></span>
@@ -362,11 +372,11 @@ it waits for 0.9.0; none of the four is wired to
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">49</span> taylor       mean (Taylo… Chang… avail… TRUE      <span style="color: #BB0000;">NA</span>             FALSE       </span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">50</span> binsegrcpp   mean, meanv… binse… avail… TRUE      <span style="color: #BB0000;">NA</span>             FALSE       </span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">51</span> capa         mean, meanv… anoma… avail… TRUE      <span style="color: #BB0000;">NA</span>             TRUE        </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">52</span> gfpop        mean (graph… gfpop  avail… TRUE      <span style="color: #BB0000;">NA</span>             FALSE       </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">52</span> gfpop        mean, var (… gfpop  avail… TRUE      <span style="color: #BB0000;">NA</span>             FALSE       </span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">53</span> ga           mean (AR er… chang… avail… TRUE      <span style="color: #BB0000;">NA</span>             FALSE       </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">54</span> robust       mean (robus… robseg plann… <span style="color: #BB0000;">NA</span>        when on CRAN   <span style="color: #BB0000;">NA</span>          </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">55</span> focus        mean (onlin… FOCuS  plann… <span style="color: #BB0000;">NA</span>        when on CRAN   <span style="color: #BB0000;">NA</span>          </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">56</span> sbs          mean (high-… hdbin… plann… <span style="color: #BB0000;">NA</span>        0.9.0          <span style="color: #BB0000;">NA</span>          </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">54</span> wcm          mean (AR no… break… avail… TRUE      <span style="color: #BB0000;">NA</span>             FALSE       </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">55</span> kernel       distributio… ggcha… avail… TRUE      <span style="color: #BB0000;">NA</span>             TRUE        </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">56</span> sbs          mean, covar… hdbin… avail… TRUE      <span style="color: #BB0000;">NA</span>             TRUE        </span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">57</span> changeforest distributio… chang… plann… <span style="color: #BB0000;">NA</span>        when on CRAN   <span style="color: #BB0000;">NA</span>          </span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># ℹ 22 more variables: univariate &lt;lgl&gt;, online &lt;lgl&gt;, ci &lt;lgl&gt;, fitted &lt;lgl&gt;,</span></span></span>
 <span><span class="co">#&gt; <span style="color: #949494;">#   posterior &lt;lgl&gt;, statistic &lt;lgl&gt;, path &lt;lgl&gt;, scale_space &lt;lgl&gt;,</span></span></span>
@@ -724,7 +734,7 @@ rather than a jump in the level <span class="citation">(Muggeo 2003,
 <code><a href="../reference/fastcpd_wrapper.html">fastcpd_wrapper()</a></code> exposes the <em>fastcpd</em> engine,
 whose <code>family</code> argument covers changes in the mean, the
 variance, or both, as well as changes in a fitted AR/ARMA/GARCH model
-<span class="citation">(Li and Zhang 2024)</span>:</p>
+<span class="citation">(Li and Zhang 2026)</span>:</p>
 <div class="sourceCode" id="cb37"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">tidy</a></span><span class="op">(</span><span class="fu"><a href="../reference/fastcpd_wrapper.html">fastcpd_wrapper</a></span><span class="op">(</span><span class="va">x</span>, family <span class="op">=</span> <span class="st">"mean"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 1 × 2</span></span></span>
@@ -783,13 +793,18 @@ its own <code><a href="https://rdrr.io/r/base/print.html" class="external-link">
 </h2>
 <p><code><a href="https://ggplot2.tidyverse.org/reference/autoplot.html" class="external-link">autoplot()</a></code> renders any <code>ggcpt</code>. Options:
 <code>show_segments</code> (fitted segment means), <code>show_fit</code>
-(the engine’s own fitted signal, where provided; the nine engines
-<code><a href="../reference/cpt_methods.html">cpt_methods()</a></code> marks in its <code>fitted</code> column:
-SMUCE, HSMUCE, CPOP, bcp, BEAST, DeCAFS, segmented, mcp, bfast),
+(the engine’s own fitted signal, where provided: the methods
+<code><a href="../reference/cpt_methods.html">cpt_methods()</a></code> marks in its <code>fitted</code> column,
+which are <code>smuce</code>, <code>hsmuce</code>, <code>cpop</code>,
+<code>bcp</code>, <code>bocpd</code>, <code>beast</code>,
+<code>decafs</code>, <code>segmented</code>, <code>envcpt</code>,
+<code>mcp</code>, <code>bfast</code>, <code>gfpop</code>),
 <code>show_ci</code> (changepoint-location confidence intervals, where
-provided; the seven marked in its <code>ci</code> column: SMUCE, HSMUCE,
-strucchange, segmented, mcp, bfast, taylor; <code>nsp</code> is marked
-there too but reports a region, drawn by <code>show_regions</code>),
+provided: those marked in its <code>ci</code> column, which are
+<code>smuce</code>, <code>hsmuce</code>, <code>strucchange</code>,
+<code>segmented</code>, <code>nsp</code>, <code>mcp</code>,
+<code>bfast</code>, <code>taylor</code>; <code>nsp</code> reports a
+region, drawn by <code>show_regions</code>),
 <code>show_points</code>/<code>show_line</code>, an <code>index</code>
 for a date axis, and the <code>cptline_*</code> styling arguments
 (<code>cptline_color</code>, <code>cptline_alpha</code>,
@@ -878,7 +893,7 @@ hover. The widget itself is not embedded here, only its class:</p>
 <p><code><a href="../reference/ggcpt_compare.html">ggcpt_compare()</a></code> runs several detectors on the same
 series and renders them faceted (default) or overlaid, honouring
 <code><a href="https://future.futureverse.org/reference/plan.html" class="external-link">future::plan()</a></code> for parallel execution;
-<code><a href="../reference/ggcpt_compare_table.html">ggcpt_compare_table()</a></code> returns the tidy union of the same
+<code><a href="../reference/ggcpt_compare.html">ggcpt_compare_table()</a></code> returns the tidy union of the same
 runs. A method that finds nothing keeps its panel and contributes an
 <code>NA</code> row: “no changepoints” is a result, not a missing
 one.</p>
@@ -889,13 +904,13 @@ one.</p>
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/ggcpt_compare.html">ggcpt_compare</a></span><span class="op">(</span><span class="va">x</span>, methods <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"pelt"</span>, <span class="st">"binseg"</span><span class="op">)</span>, layout <span class="op">=</span> <span class="st">"overlay"</span><span class="op">)</span></span></code></pre></div>
 <p><img src="ggchangepoint_files/figure-html/compare-overlay-1.png" class="r-plt" alt="All three methods' changepoints overlaid on one copy of the series, coloured by method" width="576"></p>
 <div class="sourceCode" id="cb55"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/ggcpt_compare_table.html">ggcpt_compare_table</a></span><span class="op">(</span><span class="va">x</span>, methods <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"pelt"</span>, <span class="st">"binseg"</span>, <span class="st">"amoc"</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 3 × 3</span></span></span>
-<span><span class="co">#&gt;   method    cp cp_value</span></span>
-<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>  <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> pelt     100    0.369</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> binseg   100    0.369</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> amoc     100    0.369</span></span></code></pre></div>
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/ggcpt_compare.html">ggcpt_compare_table</a></span><span class="op">(</span><span class="va">x</span>, methods <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"pelt"</span>, <span class="st">"binseg"</span>, <span class="st">"amoc"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 3 × 5</span></span></span>
+<span><span class="co">#&gt;   method    cp cp_value status message</span></span>
+<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>  <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>  <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>  </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> pelt     100    0.369 found  <span style="color: #BB0000;">NA</span>     </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> binseg   100    0.369 found  <span style="color: #BB0000;">NA</span>     </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> amoc     100    0.369 found  <span style="color: #BB0000;">NA</span></span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="batch-detection-and-stability">Batch detection and stability<a class="anchor" aria-label="anchor" href="#batch-detection-and-stability"></a>
@@ -1074,7 +1089,7 @@ frequency instead of the wrapper’s default):</p>
 </h3>
 <p><code><a href="../reference/nsp_wrapper.html">nsp_wrapper()</a></code> returns significance regions, read with
 <code><a href="../reference/cpt_regions.html">cpt_regions()</a></code> and drawn by <code><a href="../reference/geom_cpt_region.html">geom_cpt_region()</a></code>.
-<code><a href="../reference/cpt_confint.html">cpt_confint()</a></code> unifies four interval routes;
+<code><a href="../reference/cpt_confint.html">cpt_confint()</a></code> unifies five interval routes;
 <code><a href="../reference/cpt_test.html">cpt_test()</a></code> attaches a test and flags whether it is
 selection-adjusted.</p>
 <div class="sourceCode" id="cb65"><pre class="downlit sourceCode r">
@@ -1156,25 +1171,28 @@ several labelled series; see
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/cpt_recommend.html">cpt_recommend</a></span><span class="op">(</span>noise <span class="op">=</span> <span class="st">"heavy"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Recommended methods for: univariate series, change in mean, heavy noise</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; 1. cpt_detect(x, method = "binseg")</span></span>
-<span><span class="co">#&gt;    measured: 2 of 2 changes found, 0 spurious per series</span></span>
+<span><span class="co">#&gt; 1. cpt_detect(x, method = "not")</span></span>
+<span><span class="co">#&gt;    measured: 1.98 of 2 changes found and 0.17 false per series (n = 300)</span></span>
 <span><span class="co">#&gt;    why: handles change_in = "mean"; measured under heavy noise</span></span>
 <span><span class="co">#&gt; 2. cpt_detect(x, method = "mosum")</span></span>
-<span><span class="co">#&gt;    measured: 2 of 2 changes found, 0 spurious per series</span></span>
+<span><span class="co">#&gt;    measured: 1.93 of 2 changes found and 0.12 false per series (n = 300)</span></span>
 <span><span class="co">#&gt;    why: handles change_in = "mean"; measured under heavy noise</span></span>
-<span><span class="co">#&gt; 3. cpt_detect(x, method = "not")</span></span>
-<span><span class="co">#&gt;    measured: 2 of 2 changes found, 0 spurious per series</span></span>
+<span><span class="co">#&gt; 3. cpt_detect(x, method = "binseg")</span></span>
+<span><span class="co">#&gt;    measured: 2 of 2 changes found and 0.2 false per series (n = 300)</span></span>
 <span><span class="co">#&gt;    why: handles change_in = "mean"; measured under heavy noise</span></span>
-<span><span class="co">#&gt; 4. cpt_detect(x, method = "bfast")</span></span>
-<span><span class="co">#&gt;    measured: 2 of 2 changes found, 0 spurious per series</span></span>
+<span><span class="co">#&gt; 4. cpt_detect(x, method = "kcp")</span></span>
+<span><span class="co">#&gt;    measured: 1.98 of 2 changes found and 0.04 false per series (n = 300)</span></span>
 <span><span class="co">#&gt;    why: handles change_in = "mean"; measured under heavy noise</span></span>
-<span><span class="co">#&gt; 5. cpt_detect(x, method = "capa")</span></span>
-<span><span class="co">#&gt;    measured: 2 of 2 changes found, 0 spurious per series</span></span>
-<span><span class="co">#&gt;    why: handles change_in = "mean"; measured under heavy noise</span></span>
+<span><span class="co">#&gt; 5. cpt_detect(x, method = "gfpop", robust_k = 3)</span></span>
+<span><span class="co">#&gt;    measured: 1.98 of 2 changes found and 0.05 false per series (n = 300)</span></span>
+<span><span class="co">#&gt;    why: handles change_in = "mean"; its best setting under heavy noise is robust_k = 3; measured under heavy noise</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; 3 candidates tie for first on the information supplied: binseg, mosum, not. What would separate them: `n_expected`, `n`, `data_type`, `need_uncertainty`, or a `fit` to read the residuals of.</span></span>
+<span><span class="co">#&gt; 11 candidates tie for first on the information supplied: not, mosum, binseg, kcp, gfpop, strucchange, sn, hsmuce, .... What would separate them: `n_expected`, `n`, `data_type`, `need_uncertainty`, or a `fit` to read the residuals of.</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; (34 further candidate(s); the full table is the return value.)</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; Methods with a penalty (pelt, fpop, np, ...) are scored at their default one, which</span></span>
+<span><span class="co">#&gt; assumes independent Gaussian noise. cpt_calibrate(x) sets it to the noise in your series.</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Cite the method you use with cpt_cite(). Cross-check the choice with</span></span>
 <span><span class="co">#&gt; cpt_robustness() and cpt_assumptions().</span></span>
@@ -1702,7 +1720,6 @@ fitted segmentation:</p>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Index"</span>, y <span class="op">=</span> <span class="st">"Value"</span>, colour <span class="op">=</span> <span class="st">"Segment"</span>, fill <span class="op">=</span> <span class="st">"Segment"</span>,</span>
 <span>       linetype <span class="op">=</span> <span class="st">"Segment"</span><span class="op">)</span></span></code></pre></div>
 <p><img src="ggchangepoint_files/figure-html/accessibility-tour-1.png" class="r-plt" alt="Fitted segment levels drawn with the Okabe-Ito palette, a matching fill band and a redundant linetype per segment" width="576"></p>
-<p><code><a href="../reference/theme_ggcpt.html">theme_ggcpt()</a></code> is unchanged.</p>
 </div>
 <div class="section level3">
 <h3 id="benchmarking">Benchmarking<a class="anchor" aria-label="anchor" href="#benchmarking"></a>
@@ -1731,25 +1748,24 @@ connection.</p>
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">5104</span><span class="op">)</span></span>
 <span><span class="va">mon</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cpt_replay.html">cpt_replay</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">200</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">200</span>, <span class="fl">3</span><span class="op">)</span><span class="op">)</span>, method <span class="op">=</span> <span class="st">"edetector"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/alarms.html">alarms</a></span><span class="op">(</span><span class="va">mon</span><span class="op">)</span></span>
-<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 3 × 3</span></span></span>
-<span><span class="co">#&gt;    time statistic threshold</span></span>
-<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>    65      223.       100</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span>   102     <span style="text-decoration: underline;">3</span>027.       100</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span>   272      196.       100</span></span>
+<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 2 × 4</span></span></span>
+<span><span class="co">#&gt;    time statistic threshold    cp</span></span>
+<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;int&gt;</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>    65      223.       100    60</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span>   124      134.       100   116</span></span>
 <span><span class="fu"><a href="../reference/cpt_delay.html">cpt_delay</a></span><span class="op">(</span><span class="va">mon</span>, truth <span class="op">=</span> <span class="fl">200</span><span class="op">)</span></span>
 <span><span class="co">#&gt; ggcpt_delay</span></span>
 <span><span class="co">#&gt;   True changes:       1</span></span>
 <span><span class="co">#&gt;   Detected:           1</span></span>
-<span><span class="co">#&gt;   Mean delay:         2</span></span>
-<span><span class="co">#&gt;   Median delay:       2</span></span>
-<span><span class="co">#&gt;   False alarms:       2</span></span>
-<span><span class="co">#&gt;   Average run length: 150</span></span>
+<span><span class="co">#&gt;   Mean delay:         24</span></span>
+<span><span class="co">#&gt;   Median delay:       24</span></span>
+<span><span class="co">#&gt;   False alarms:       1</span></span>
+<span><span class="co">#&gt;   Average run length: 300</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 1 × 4</span></span></span>
 <span><span class="co">#&gt;   truth alarm delay detected</span></span>
 <span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;int&gt;</span> <span style="color: #949494; font-style: italic;">&lt;int&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;lgl&gt;</span>   </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>   200   202     2 TRUE</span></span></code></pre></div>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>   200   224    24 TRUE</span></span></code></pre></div>
 <p><code><a href="../reference/cpt_monitor.html">cpt_monitor()</a></code> and <code><a href="../reference/cpt_update.html">cpt_update()</a></code> are the
 incremental form: <code>mon &lt;- cpt_update(mon, new_obs)</code> as
 data arrive.</p>
@@ -1886,7 +1902,7 @@ choosing the number of regimes by BIC:</p>
 <span><span class="va">reg</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cpt_regimes.html">cpt_regimes</a></span><span class="op">(</span><span class="fu"><a href="../reference/cpt_detect.html">cpt_detect</a></span><span class="op">(</span><span class="va">y_reg</span>, method <span class="op">=</span> <span class="st">"pelt"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">reg</span></span>
 <span><span class="co">#&gt; ggcpt_regimes (2 regimes over 5 segments)</span></span>
-<span><span class="co">#&gt;   Source:             estimated from the segments' mean, chosen by BIC</span></span>
+<span><span class="co">#&gt;   Source:             estimated from the segments' mean, their number chosen by BIC</span></span>
 <span><span class="co">#&gt;   Recurring:          regime 1, 2</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 2 × 6</span></span></span>
@@ -1952,11 +1968,258 @@ there:</p>
 </div>
 </div>
 <div class="section level2">
+<h2 id="the-0-9-0-surface">The 0.9.0 surface<a class="anchor" aria-label="anchor" href="#the-0-9-0-surface"></a>
+</h2>
+<div class="section level3">
+<h3 id="a-penalty-calibrated-to-this-series">A penalty calibrated to this series<a class="anchor" aria-label="anchor" href="#a-penalty-calibrated-to-this-series"></a>
+</h3>
+<p>The usual penalties assume independent noise of known variance. On
+the series below neither holds: neighbouring observations are
+correlated, so the noise alone drifts far enough to look like changes.
+<code><a href="../reference/cpt_calibrate.html">cpt_calibrate()</a></code> simulates series with this noise and no
+change, and returns the smallest penalty at which the method stays
+silent on all but 5% of them:</p>
+<div class="sourceCode" id="cb90"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">40</span><span class="op">)</span></span>
+<span><span class="va">wander</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">as.numeric</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/arima.sim.html" class="external-link">arima.sim</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>ar <span class="op">=</span> <span class="fl">0.6</span><span class="op">)</span>, n <span class="op">=</span> <span class="fl">200</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">4</span><span class="op">)</span>, each <span class="op">=</span> <span class="fl">100</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/cpt_detect.html">cpt_detect</a></span><span class="op">(</span><span class="va">wander</span>, method <span class="op">=</span> <span class="st">"pelt"</span><span class="op">)</span><span class="op">$</span><span class="va">changepoints</span><span class="op">$</span><span class="va">cp</span></span>
+<span><span class="co">#&gt; [1] 100 114 135</span></span>
+<span><span class="va">cal</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cpt_calibrate.html">cpt_calibrate</a></span><span class="op">(</span><span class="va">wander</span>, method <span class="op">=</span> <span class="st">"pelt"</span>, B <span class="op">=</span> <span class="fl">99</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
+<span><span class="va">cal</span></span>
+<span><span class="co">#&gt; ggcpt_calibration (method: pelt, change in mean, n = 200)</span></span>
+<span><span class="co">#&gt;   Penalty:       57.79</span></span>
+<span><span class="co">#&gt;   Target:        a changepoint in 5% of series like this one without a change</span></span>
+<span><span class="co">#&gt;   Realised:      2% of 99 fresh ones (95% interval 0.2% to 7.1%)</span></span>
+<span><span class="co">#&gt;   Default:       75% at the method's own penalty</span></span>
+<span><span class="co">#&gt;   Drawn from:    AR(1) noise, lag-one correlation 0.5, taken as 0.57, sd 1.19 around 2 levels</span></span>
+<span><span class="fu"><a href="../reference/cpt_detect.html">cpt_detect</a></span><span class="op">(</span><span class="va">wander</span>, method <span class="op">=</span> <span class="st">"pelt"</span>, penalty <span class="op">=</span> <span class="va">cal</span><span class="op">)</span><span class="op">$</span><span class="va">changepoints</span><span class="op">$</span><span class="va">cp</span></span>
+<span><span class="co">#&gt; [1] 100</span></span></code></pre></div>
+<p><code>wcm</code> <span class="citation">(Cho and Fryzlewicz
+2024)</span> compares each set of changepoints with an autoregression
+that has none, so it needs no calibration:</p>
+<div class="sourceCode" id="cb91"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/wcm_wrapper.html">wcm_wrapper</a></span><span class="op">(</span><span class="va">wander</span><span class="op">)</span><span class="op">$</span><span class="va">changepoints</span></span>
+<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 1 × 2</span></span></span>
+<span><span class="co">#&gt;      cp cp_value</span></span>
+<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>   100   -<span style="color: #BB0000;">0.344</span></span></span></code></pre></div>
+</div>
+<div class="section level3">
+<h3 id="how-many-changes-are-certain">How many changes are certain<a class="anchor" aria-label="anchor" href="#how-many-changes-are-certain"></a>
+</h3>
+<p><code><a href="../reference/cpt_count_bound.html">cpt_count_bound()</a></code> gives a lower confidence bound on the
+number of changes, valid for observations of any distribution as long as
+they are independent <span class="citation">(Hore and Ramdas
+2026)</span>. Beside a fit it says how many of the reported changes the
+data insist on:</p>
+<div class="sourceCode" id="cb92"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/cpt_count_bound.html">cpt_count_bound</a></span><span class="op">(</span><span class="fu"><a href="../reference/cpt_detect.html">cpt_detect</a></span><span class="op">(</span><span class="va">x3</span>, method <span class="op">=</span> <span class="st">"pelt"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt; ggcpt_count_bound (n = 300)</span></span>
+<span><span class="co">#&gt; At least 2 changes in level (95% confidence).</span></span>
+<span><span class="co">#&gt; `pelt` reports 2: none beyond what is certain.</span></span></code></pre></div>
+</div>
+<div class="section level3">
+<h3 id="anything-with-a-distance">Anything with a distance<a class="anchor" aria-label="anchor" href="#anything-with-a-distance"></a>
+</h3>
+<p>A text or a network has no mean, but two of them can be compared.
+<code>kernel</code> takes the distances <span class="citation">(Arlot et
+al. 2019; Garreau and Arlot 2018)</span>, here between the letter counts
+of sixty short strings:</p>
+<div class="sourceCode" id="cb93"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">2026</span><span class="op">)</span></span>
+<span><span class="va">word</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">p</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/sample.html" class="external-link">sample</a></span><span class="op">(</span><span class="va">letters</span><span class="op">[</span><span class="fl">1</span><span class="op">:</span><span class="fl">4</span><span class="op">]</span>, <span class="fl">30</span>, replace <span class="op">=</span> <span class="cn">TRUE</span>, prob <span class="op">=</span> <span class="va">p</span><span class="op">)</span></span>
+<span><span class="va">words</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">replicate</a></span><span class="op">(</span><span class="fl">30</span>, <span class="fu">word</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">1</span>, <span class="fl">1</span>, <span class="fl">1</span><span class="op">)</span><span class="op">)</span>, simplify <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span>,</span>
+<span>           <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">replicate</a></span><span class="op">(</span><span class="fl">30</span>, <span class="fu">word</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">6</span>, <span class="fl">2</span>, <span class="fl">1</span>, <span class="fl">1</span><span class="op">)</span><span class="op">)</span>, simplify <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">counts</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/t.html" class="external-link">t</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">sapply</a></span><span class="op">(</span><span class="va">words</span>, <span class="kw">function</span><span class="op">(</span><span class="va">w</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span><span class="va">w</span>, <span class="va">letters</span><span class="op">[</span><span class="fl">1</span><span class="op">:</span><span class="fl">4</span><span class="op">]</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">texts</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cpt_detect.html">cpt_detect</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/dist.html" class="external-link">dist</a></span><span class="op">(</span><span class="va">counts</span>, <span class="st">"manhattan"</span><span class="op">)</span>, method <span class="op">=</span> <span class="st">"kernel"</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
+<span><span class="va">texts</span><span class="op">$</span><span class="va">changepoints</span></span>
+<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 1 × 3</span></span></span>
+<span><span class="co">#&gt;      cp cp_value strength</span></span>
+<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>    31    -<span style="color: #BB0000;">4.63</span>     220.</span></span>
+<span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/autoplot.html" class="external-link">autoplot</a></span><span class="op">(</span><span class="va">texts</span>, type <span class="op">=</span> <span class="st">"distance"</span><span class="op">)</span></span></code></pre></div>
+<p><img src="ggchangepoint_files/figure-html/kernel-tour-1.png" class="r-plt" alt="Matrix of distances between sixty strings, with two pale blocks on the diagonal and the changepoint ruled between them" width="576"></p>
+</div>
+<div class="section level3">
+<h3 id="a-monitor-that-starts-without-a-baseline">A monitor that starts without a baseline<a class="anchor" aria-label="anchor" href="#a-monitor-that-starts-without-a-baseline"></a>
+</h3>
+<p>A control chart compares the stream with a baseline, and a short one
+gives early false alarms. With <code>self_start = TRUE</code> each
+observation is compared with the ones before it <span class="citation">(Hawkins 1987)</span>, and <code><a href="../reference/cpt_confint.html">cpt_confint()</a></code>
+on the monitor says when the change behind each alarm began <span class="citation">(Saha and Ramdas 2026)</span>:</p>
+<div class="sourceCode" id="cb94"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">5105</span><span class="op">)</span></span>
+<span><span class="va">stream</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">150</span>, <span class="fl">20</span>, <span class="fl">4</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">50</span>, <span class="fl">26</span>, <span class="fl">4</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">live</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cpt_update.html">cpt_update</a></span><span class="op">(</span><span class="fu"><a href="../reference/cpt_monitor.html">cpt_monitor</a></span><span class="op">(</span><span class="st">"cusum"</span>, self_start <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span>, <span class="va">stream</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/alarms.html">alarms</a></span><span class="op">(</span><span class="va">live</span><span class="op">)</span></span>
+<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 1 × 4</span></span></span>
+<span><span class="co">#&gt;    time statistic threshold    cp</span></span>
+<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;int&gt;</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>   155      5.53      5.07   152</span></span>
+<span><span class="fu"><a href="../reference/cpt_confint.html">cpt_confint</a></span><span class="op">(</span><span class="va">live</span><span class="op">)</span></span>
+<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 1 × 8</span></span></span>
+<span><span class="co">#&gt;   alarm    cp ci_lower ci_upper level source     set_size n_after</span></span>
+<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;int&gt;</span> <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;int&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>         <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;int&gt;</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>   155   152      145      154  0.95 sequential       10      45</span></span></code></pre></div>
+</div>
+<div class="section level3">
+<h3 id="many-series-that-change-together">Many series that change together<a class="anchor" aria-label="anchor" href="#many-series-that-change-together"></a>
+</h3>
+<p><code>sbs</code> adds up the evidence of the series that show a
+change and ignores the rest <span class="citation">(Cho and Fryzlewicz
+2015)</span>:</p>
+<div class="sourceCode" id="cb95"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">2026</span><span class="op">)</span></span>
+<span><span class="va">many</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">120</span> <span class="op">*</span> <span class="fl">10</span><span class="op">)</span>, nrow <span class="op">=</span> <span class="fl">120</span><span class="op">)</span></span>
+<span><span class="va">many</span><span class="op">[</span><span class="fl">61</span><span class="op">:</span><span class="fl">120</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">3</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="va">many</span><span class="op">[</span><span class="fl">61</span><span class="op">:</span><span class="fl">120</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">3</span><span class="op">]</span> <span class="op">+</span> <span class="fl">2</span></span>
+<span><span class="fu"><a href="../reference/sbs_wrapper.html">sbs_wrapper</a></span><span class="op">(</span><span class="va">many</span>, B <span class="op">=</span> <span class="fl">200</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span><span class="op">$</span><span class="va">changepoints</span></span>
+<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 1 × 4</span></span></span>
+<span><span class="co">#&gt;      cp cp_value statistic depth</span></span>
+<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;int&gt;</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>    60   -<span style="color: #BB0000;">0.999</span>      29.4     1</span></span></code></pre></div>
+</div>
+</div>
+<div class="section level2">
+<h2 id="the-rest">The rest<a class="anchor" aria-label="anchor" href="#the-rest"></a>
+</h2>
+<p>What the sections above did not run, by the question it answers:</p>
+<table class="table">
+<colgroup>
+<col width="50%">
+<col width="50%">
+</colgroup>
+<thead><tr class="header">
+<th align="left">Question</th>
+<th align="left">Functions</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td align="left">How big was each change?</td>
+<td align="left">
+<code><a href="../reference/cpt_effect.html">cpt_effect()</a></code>,
+<code><a href="../reference/cpt_segment_models.html">cpt_segment_models()</a></code>
+</td>
+</tr>
+<tr class="even">
+<td align="left">Did anything change on a date I had in mind, or at
+all?</td>
+<td align="left">
+<code><a href="../reference/cpt_test_at.html">cpt_test_at()</a></code>,
+<code><a href="../reference/cpt_test_null.html">cpt_test_null()</a></code>, <code><a href="../reference/cpt_null_power.html">cpt_null_power()</a></code>
+</td>
+</tr>
+<tr class="odd">
+<td align="left">Was the change the event I know about?</td>
+<td align="left"><code><a href="../reference/cpt_attribute_event.html">cpt_attribute_event()</a></code></td>
+</tr>
+<tr class="even">
+<td align="left">Do the assumptions hold, and does the answer survive
+without them?</td>
+<td align="left">
+<code><a href="../reference/cpt_assumptions.html">cpt_assumptions()</a></code>, <code><a href="../reference/cpt_gof.html">cpt_gof()</a></code>,
+<code><a href="../reference/cpt_robustness.html">cpt_robustness()</a></code>
+</td>
+</tr>
+<tr class="odd">
+<td align="left">What did the detector compute?</td>
+<td align="left">
+<code><a href="../reference/cpt_statistic.html">ggcpt_statistic()</a></code>,
+<code><a href="../reference/cpt_solution_path.html">ggcpt_solution_path()</a></code>,
+<code><a href="../reference/cpt_scale_space.html">ggcpt_scale_space()</a></code>
+</td>
+</tr>
+<tr class="even">
+<td align="left">Which families of distribution can a method take?</td>
+<td align="left"><code><a href="../reference/cpt_families.html">cpt_families()</a></code></td>
+</tr>
+<tr class="odd">
+<td align="left">Can this result be saved, sent and reproduced?</td>
+<td align="left">
+<code><a href="../reference/as_json.html">as_json()</a></code>, <code><a href="../reference/cpt_export.html">cpt_export()</a></code>,
+<code><a href="../reference/cpt_export.html">cpt_import()</a></code>, <code><a href="../reference/cpt_verify.html">cpt_verify()</a></code>
+</td>
+</tr>
+<tr class="even">
+<td align="left">How do I label changes in my own plot?</td>
+<td align="left">
+<code><a href="../reference/geom_cpt_label.html">geom_cpt_label()</a></code>,
+<code><a href="../reference/stat_cpt_region.html">stat_cpt_region()</a></code>, <code><a href="../reference/scale_colour_cpt.html">scale_color_cpt()</a></code>
+</td>
+</tr>
+</tbody>
+</table>
+<p>And the wrappers of engines from the 0.5.0 wave, each also reachable
+as <code>cpt_detect(method = )</code>:</p>
+<table class="table">
+<colgroup>
+<col width="50%">
+<col width="50%">
+</colgroup>
+<thead><tr class="header">
+<th align="left">Data or change</th>
+<th align="left">Wrappers</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td align="left">Means of many coordinates</td>
+<td align="left">
+<code><a href="../reference/esac_wrapper.html">esac_wrapper()</a></code>,
+<code><a href="../reference/pilliat_wrapper.html">pilliat_wrapper()</a></code>
+</td>
+</tr>
+<tr class="even">
+<td align="left">Covariances and networks</td>
+<td align="left">
+<code><a href="../reference/hdcov_wrapper.html">hdcov_wrapper()</a></code>,
+<code><a href="../reference/network_wrapper.html">network_wrapper()</a></code>, <code><a href="../reference/fabisearch_wrapper.html">fabisearch_wrapper()</a></code>
+</td>
+</tr>
+<tr class="odd">
+<td align="left">Coefficients of a regression or a vector
+autoregression</td>
+<td align="left">
+<code><a href="../reference/mcp_wrapper.html">mcp_wrapper()</a></code>,
+<code><a href="../reference/hdreg_wrapper.html">hdreg_wrapper()</a></code>, <code><a href="../reference/var_wrapper.html">var_wrapper()</a></code>
+</td>
+</tr>
+<tr class="even">
+<td align="left">Trend and season together</td>
+<td align="left"><code><a href="../reference/bfast_wrapper.html">bfast_wrapper()</a></code></td>
+</tr>
+<tr class="odd">
+<td align="left">Curves</td>
+<td align="left">
+<code><a href="../reference/fmean_wrapper.html">fmean_wrapper()</a></code>,
+<code><a href="../reference/fcov_wrapper.html">fcov_wrapper()</a></code>, <code><a href="../reference/kwc_wrapper.html">kwc_wrapper()</a></code>
+</td>
+</tr>
+<tr class="even">
+<td align="left">One change, by the classical tests</td>
+<td align="left">
+<code><a href="../reference/trend_wrapper.html">trend_wrapper()</a></code> (Pettitt, Buishand,
+SNHT)</td>
+</tr>
+<tr class="odd">
+<td align="left">Quality-control charts read backwards</td>
+<td align="left"><code><a href="../reference/taylor_wrapper.html">taylor_wrapper()</a></code></td>
+</tr>
+<tr class="even">
+<td align="left">Spread and autocorrelation</td>
+<td align="left"><code><a href="../reference/wbsts_wrapper.html">wbsts_wrapper()</a></code></td>
+</tr>
+<tr class="odd">
+<td align="left">Long series, or a loss other than squared error</td>
+<td align="left"><code><a href="../reference/binsegrcpp_wrapper.html">binsegrcpp_wrapper()</a></code></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="section level2">
 <h2 id="closing-note">Closing note<a class="anchor" aria-label="anchor" href="#closing-note"></a>
 </h2>
-<p>This tour visited every exported function in the package. For the
-framework’s design, the mathematics of the wrapped methods, and worked
-analyses, see
+<p>For the framework’s design, the mathematics of the wrapped methods,
+and worked analyses, see
 <code><a href="../articles/introduction.html">vignette("introduction", package = "ggchangepoint")</a></code>; for
 method comparison and accuracy evaluation in depth, see
 <code><a href="../articles/comparison.html">vignette("comparison", package = "ggchangepoint")</a></code>; and for
@@ -1970,12 +2233,13 @@ and <code><a href="../articles/monitoring.html">vignette("monitoring")</a></code
 <div id="refs" class="references csl-bib-body hanging-indent">
 <div id="ref-adams2007bocpd" class="csl-entry">
 Adams, Ryan Prescott, and David JC MacKay. 2007. <span>“Bayesian Online
-Changepoint Detection.”</span> <em>arXiv Preprint arXiv:0710.3742</em>.
+Changepoint Detection.”</span> <em>arXiv Preprint arXiv:0710.3742</em>,
+ahead of print. <a href="https://doi.org/10.48550/arXiv.0710.3742" class="external-link">https://doi.org/10.48550/arXiv.0710.3742</a>.
 </div>
 <div id="ref-anastasiou2022idetect" class="csl-entry">
 Anastasiou, Andreas, and Piotr Fryzlewicz. 2022. <span>“Detecting
 Multiple Generalized Change-Points by Isolating Single Ones.”</span>
-<em>Metrika</em> 85: 141–74. <a href="https://doi.org/10.1007/s00184-021-00821-6" class="external-link">https://doi.org/10.1007/s00184-021-00821-6</a>.
+<em>Metrika</em> 85 (2): 141–74. <a href="https://doi.org/10.1007/s00184-021-00821-6" class="external-link">https://doi.org/10.1007/s00184-021-00821-6</a>.
 </div>
 <div id="ref-arlot2019kernel" class="csl-entry">
 Arlot, Sylvain, Alain Celisse, and Zaid Harchaoui. 2019. <span>“A Kernel
@@ -1985,12 +2249,12 @@ of Machine Learning Research</em> 20 (162): 1–56.
 <div id="ref-bai1998estimating" class="csl-entry">
 Bai, Jushan, and Pierre Perron. 1998. <span>“Estimating and Testing
 Linear Models with Multiple Structural Changes.”</span>
-<em>Econometrica</em> 66 (1): 47–78.
+<em>Econometrica</em> 66 (1): 47–78. <a href="https://doi.org/10.2307/2998540" class="external-link">https://doi.org/10.2307/2998540</a>.
 </div>
 <div id="ref-bai2003computation" class="csl-entry">
 Bai, Jushan, and Pierre Perron. 2003. <span>“Computation and Analysis of
 Multiple Structural Change Models.”</span> <em>Journal of Applied
-Econometrics</em> 18 (1): 1–22.
+Econometrics</em> 18 (1): 1–22. <a href="https://doi.org/10.1002/jae.659" class="external-link">https://doi.org/10.1002/jae.659</a>.
 </div>
 <div id="ref-baranowski2019narrowest" class="csl-entry">
 Baranowski, Rafał, Yining Chen, and Piotr Fryzlewicz. 2019.
@@ -2001,24 +2265,36 @@ Society Series B</em> 81 (3): 649–72. <a href="https://doi.org/10.1111/rssb.12
 <div id="ref-barry1993bayesian" class="csl-entry">
 Barry, Daniel, and John A Hartigan. 1993. <span>“A Bayesian Analysis for
 Change Point Problems.”</span> <em>Journal of the American Statistical
-Association</em> 88 (421): 309–19.
+Association</em> 88 (421): 309–19. <a href="https://doi.org/10.1080/01621459.1993.10594323" class="external-link">https://doi.org/10.1080/01621459.1993.10594323</a>.
 </div>
 <div id="ref-beaulieu2018envcpt" class="csl-entry">
 Beaulieu, Claudie, and Rebecca Killick. 2018. <span>“Distinguishing
 Trends and Shifts from Memory in Climate Data.”</span> <em>Journal of
-Climate</em> 31 (23): 9519–43.
+Climate</em> 31 (23): 9519–43. <a href="https://doi.org/10.1175/jcli-d-17-0863.1" class="external-link">https://doi.org/10.1175/jcli-d-17-0863.1</a>.
 </div>
 <div id="ref-cabrieto2018kcprs" class="csl-entry">
 Cabrieto, Jedelyn, Janne Adolf, Francis Tuerlinckx, Peter Kuppens, and
 Eva Ceulemans. 2018. <span>“Detecting Long-Lived Autodependency Changes
 in a Multivariate System via Change Point Detection and Regime Switching
-Models.”</span> <em>Scientific Reports</em> 8: 15637.
+Models.”</span> <em>Scientific Reports</em> 8: 15637. <a href="https://doi.org/10.1038/s41598-018-33819-8" class="external-link">https://doi.org/10.1038/s41598-018-33819-8</a>.
 </div>
 <div id="ref-chen2022ocd" class="csl-entry">
 Chen, Yudong, Tengyao Wang, and Richard J Samworth. 2022.
 <span>“High-Dimensional, Multiscale Online Changepoint
 Detection.”</span> <em>Journal of the Royal Statistical Society: Series
-B</em> 84 (1): 234–66.
+B</em> 84 (1): 234–66. <a href="https://doi.org/10.1111/rssb.12447" class="external-link">https://doi.org/10.1111/rssb.12447</a>.
+</div>
+<div id="ref-cho2015sbs" class="csl-entry">
+Cho, Haeran, and Piotr Fryzlewicz. 2015. <span>“Multiple-Change-Point
+Detection for High Dimensional Time Series via Sparsified Binary
+Segmentation.”</span> <em>Journal of the Royal Statistical Society:
+Series B</em> 77 (2): 475–507. <a href="https://doi.org/10.1111/rssb.12079" class="external-link">https://doi.org/10.1111/rssb.12079</a>.
+</div>
+<div id="ref-cho2024wcm" class="csl-entry">
+Cho, Haeran, and Piotr Fryzlewicz. 2024. <span>“Multiple Change Point
+Detection Under Serial Dependence: Wild Contrast Maximisation and Gappy
+<span>Schwarz</span> Algorithm.”</span> <em>Journal of Time Series
+Analysis</em> 45 (3): 479–94. <a href="https://doi.org/10.1111/jtsa.12722" class="external-link">https://doi.org/10.1111/jtsa.12722</a>.
 </div>
 <div id="ref-donoho1994ideal" class="csl-entry">
 Donoho, David L, and John M Johnstone. 1994. <span>“Ideal Spatial
@@ -2033,23 +2309,23 @@ Procedure for the Estimation of Multiple Random Change Points.”</span>
 <div id="ref-erdman2007bcp" class="csl-entry">
 Erdman, Chandra, and John W Emerson. 2007. <span>“Bcp: An r Package for
 Performing a Bayesian Analysis of Change Point Problems.”</span>
-<em>Journal of Statistical Software</em> 23 (3): 1–13.
+<em>Journal of Statistical Software</em> 23 (3): 1–13. <a href="https://doi.org/10.18637/jss.v023.i03" class="external-link">https://doi.org/10.18637/jss.v023.i03</a>.
 </div>
 <div id="ref-fearnhead2024cpop" class="csl-entry">
 Fearnhead, Paul, and Daniel Grose. 2024. <span>“Cpop: Detecting Changes
 in Piecewise-Linear Signals.”</span> <em>Journal of Statistical
-Software</em> 109 (7): 1–30.
+Software</em> 109 (7): 1–30. <a href="https://doi.org/10.18637/jss.v109.i07" class="external-link">https://doi.org/10.18637/jss.v109.i07</a>.
 </div>
 <div id="ref-fearnhead2019cpop" class="csl-entry">
 Fearnhead, Paul, Robert Maidstone, and Adam Letchford. 2019.
 <span>“Detecting Changes in Slope with an L0 Penalty.”</span>
 <em>Journal of Computational and Graphical Statistics</em> 28 (2):
-265–75.
+265–75. <a href="https://doi.org/10.1080/10618600.2018.1512868" class="external-link">https://doi.org/10.1080/10618600.2018.1512868</a>.
 </div>
 <div id="ref-frick2014smuce" class="csl-entry">
 Frick, Klaus, Axel Munk, and Hannes Sieling. 2014. <span>“Multiscale
 Change Point Inference.”</span> <em>Journal of the Royal Statistical
-Society: Series B</em> 76 (3): 495–580.
+Society: Series B</em> 76 (3): 495–580. <a href="https://doi.org/10.1111/rssb.12047" class="external-link">https://doi.org/10.1111/rssb.12047</a>.
 </div>
 <div id="ref-fryzlewicz2014wild" class="csl-entry">
 Fryzlewicz, Piotr. 2014. <span>“Wild Binary Segmentation for Multiple
@@ -2059,22 +2335,39 @@ Change-Point Detection.”</span> <em>The Annals of Statistics</em> 42
 <div id="ref-fryzlewicz2018tail" class="csl-entry">
 Fryzlewicz, Piotr. 2018. <span>“Tail-Greedy Bottom-up Data
 Decompositions and Fast Multiple Change-Point Detection.”</span> <em>The
-Annals of Statistics</em> 46 (6B): 3390–421.
+Annals of Statistics</em> 46 (6B): 3390–421. <a href="https://doi.org/10.1214/17-aos1662" class="external-link">https://doi.org/10.1214/17-aos1662</a>.
 </div>
 <div id="ref-fryzlewicz2020detecting" class="csl-entry">
-Fryzlewicz, Piotr. 2020. <span>“Detecting Multiple Change-Point Features
-via Narrowest-over-Threshold.”</span> <em>Journal of the Royal
-Statistical Society Series B</em> 82 (5): 1377–418.
+Fryzlewicz, Piotr. 2020. <span>“Detecting Possibly Frequent
+Change-Points: Wild Binary Segmentation 2 and Steepest-Drop Model
+Selection.”</span> <em>Journal of the Korean Statistical Society</em> 49
+(4): 1027–70. <a href="https://doi.org/10.1007/s42952-020-00060-x" class="external-link">https://doi.org/10.1007/s42952-020-00060-x</a>.
+</div>
+<div id="ref-garreau2018kernel" class="csl-entry">
+Garreau, Damien, and Sylvain Arlot. 2018. <span>“Consistent Change-Point
+Detection with Kernels.”</span> <em>Electronic Journal of
+Statistics</em> 12 (2): 4440–86. <a href="https://doi.org/10.1214/18-EJS1513" class="external-link">https://doi.org/10.1214/18-EJS1513</a>.
 </div>
 <div id="ref-grundy2020geomcp" class="csl-entry">
 Grundy, Thomas, Rebecca Killick, and Gueorgui Mihaylov. 2020.
 <span>“High-Dimensional Changepoint Detection via a Geometrically
-Inspired Mapping.”</span> <em>Statistics and Computing</em> 30: 1155–66.
+Inspired Mapping.”</span> <em>Statistics and Computing</em> 30 (4):
+1155–66. <a href="https://doi.org/10.1007/s11222-020-09940-y" class="external-link">https://doi.org/10.1007/s11222-020-09940-y</a>.
+</div>
+<div id="ref-hawkins1987selfstarting" class="csl-entry">
+Hawkins, Douglas M. 1987. <span>“Self-Starting Cusum Charts for Location
+and Scale.”</span> <em>The Statistician</em> 36 (4): 299–316. <a href="https://doi.org/10.2307/2348827" class="external-link">https://doi.org/10.2307/2348827</a>.
 </div>
 <div id="ref-haynes2017computationally" class="csl-entry">
 Haynes, Kaylea, Paul Fearnhead, and Idris A Eckley. 2017. <span>“A
 Computationally Efficient Nonparametric Approach for Changepoint
-Detection.”</span> <em>Statistics and Computing</em> 27 (5): 1313–29. <a href="https://doi.org/10.1007/s11222-016-9687-5" class="external-link">https://doi.org/10.1007/s11222-016-9687-5</a>.
+Detection.”</span> <em>Statistics and Computing</em> 27 (5): 1293–305.
+<a href="https://doi.org/10.1007/s11222-016-9687-5" class="external-link">https://doi.org/10.1007/s11222-016-9687-5</a>.
+</div>
+<div id="ref-hore2026count" class="csl-entry">
+Hore, Rohan, and Aaditya Ramdas. 2026. <span>“Distribution-Free
+Inference on the Number of Changepoints.”</span> <em>arXiv Preprint
+arXiv:2609.08234</em>, ahead of print. <a href="https://doi.org/10.48550/arXiv.2609.08234" class="external-link">https://doi.org/10.48550/arXiv.2609.08234</a>.
 </div>
 <div id="ref-james2014ecp" class="csl-entry">
 James, Nicholas A, and David S Matteson. 2014. <span>“Ecp: An
@@ -2094,8 +2387,9 @@ Cost.”</span> <em>Journal of the American Statistical Association</em>
 107 (500): 1590–98. <a href="https://doi.org/10.1080/01621459.2012.737745" class="external-link">https://doi.org/10.1080/01621459.2012.737745</a>.
 </div>
 <div id="ref-li2024fastcpd" class="csl-entry">
-Li, Xingchi, and Xianyang Zhang. 2024. <span>“Fastcpd: Fast Change Point
-Detection in r.”</span> <em>arXiv Preprint arXiv:2404.05933</em>.
+Li, Xingchi, and Xianyang Zhang. 2026. <span>“Fastcpd: Fast Change Point
+Detection in <span>R</span>.”</span> <em>Journal of Statistical
+Software</em> 116 (6). <a href="https://doi.org/10.18637/jss.v116.i06" class="external-link">https://doi.org/10.18637/jss.v116.i06</a>.
 </div>
 <div id="ref-maidstone2017optimal" class="csl-entry">
 Maidstone, Robert, Toby Hocking, Guillem Rigaill, and Paul Fearnhead.
@@ -2106,16 +2400,17 @@ Data.”</span> <em>Statistics and Computing</em> 27 (2): 519–33. <a href="htt
 Matteson, David S, and Nicholas A James. 2014. <span>“A Nonparametric
 Approach for Multiple Change Point Analysis of Multivariate
 Data.”</span> <em>Journal of the American Statistical Association</em>
-109 (505): 334–45.
+109 (505): 334–45. <a href="https://doi.org/10.1080/01621459.2013.849605" class="external-link">https://doi.org/10.1080/01621459.2013.849605</a>.
 </div>
 <div id="ref-mcgonigle2023npmojo" class="csl-entry">
 McGonigle, Euan T, and Haeran Cho. 2025. <span>“Nonparametric Data
 Segmentation in Multivariate Time Series via Joint Characteristic
-Functions.”</span> <em>Biometrika</em> 112 (2): asaf024.
+Functions.”</span> <em>Biometrika</em> 112 (2): asaf024. <a href="https://doi.org/10.1093/biomet/asaf024" class="external-link">https://doi.org/10.1093/biomet/asaf024</a>.
 </div>
 <div id="ref-muggeo2003segmented" class="csl-entry">
 Muggeo, Vito MR. 2003. <span>“Estimating Regression Models with Unknown
 Break-Points.”</span> <em>Statistics in Medicine</em> 22 (19): 3055–71.
+<a href="https://doi.org/10.1002/sim.1545" class="external-link">https://doi.org/10.1002/sim.1545</a>.
 </div>
 <div id="ref-muggeo2008segmented" class="csl-entry">
 Muggeo, Vito MR. 2008. <span>“Segmented: An r Package to Fit Regression
@@ -2125,23 +2420,28 @@ Models with Broken-Line Relationships.”</span> <em>R News</em> 8 (1):
 <div id="ref-pein2017hsmuce" class="csl-entry">
 Pein, Florian, Hannes Sieling, and Axel Munk. 2017. <span>“Heterogeneous
 Change Point Inference.”</span> <em>Journal of the Royal Statistical
-Society: Series B</em> 79 (4): 1207–27.
+Society: Series B</em> 79 (4): 1207–27. <a href="https://doi.org/10.1111/rssb.12202" class="external-link">https://doi.org/10.1111/rssb.12202</a>.
 </div>
-<div id="ref-robinson2017broom" class="csl-entry">
-Robinson, David. 2017. <span>“Broom: An <span>R</span> Package for
+<div id="ref-robinson2014broom" class="csl-entry">
+Robinson, David. 2014. <span>“Broom: An <span>R</span> Package for
 Converting Statistical Analysis Objects into Tidy Data Frames.”</span>
-<em>Journal of Open Source Software</em> 2 (19): 401. <a href="https://doi.org/10.21105/joss.00401" class="external-link">https://doi.org/10.21105/joss.00401</a>.
+<em>arXiv Preprint arXiv:1412.3565</em>, ahead of print. <a href="https://doi.org/10.48550/arXiv.1412.3565" class="external-link">https://doi.org/10.48550/arXiv.1412.3565</a>.
 </div>
 <div id="ref-romano2022decafs" class="csl-entry">
 Romano, Gaetano, Guillem Rigaill, Vincent Runge, and Paul Fearnhead.
 2022. <span>“Detecting Abrupt Changes in the Presence of Local
 Fluctuations and Autocorrelated Noise.”</span> <em>Journal of the
-American Statistical Association</em> 117 (540): 2147–62.
+American Statistical Association</em> 117 (540): 2147–62. <a href="https://doi.org/10.1080/01621459.2021.1909598" class="external-link">https://doi.org/10.1080/01621459.2021.1909598</a>.
 </div>
 <div id="ref-ross2015cpm" class="csl-entry">
 Ross, Gordon J. 2015. <span>“Parametric and Nonparametric Sequential
 Change Detection in r: The Cpm Package.”</span> <em>Journal of
-Statistical Software</em> 66 (3): 1–20.
+Statistical Software</em> 66 (3): 1–20. <a href="https://doi.org/10.18637/jss.v066.i03" class="external-link">https://doi.org/10.18637/jss.v066.i03</a>.
+</div>
+<div id="ref-saha2026start" class="csl-entry">
+Saha, Aytijhya, and Aaditya Ramdas. 2026. <span>“Distribution-Free
+Changepoint Localization After Sequential Change Detection.”</span>
+<em>arXiv Preprint arXiv:2606.01256</em>, ahead of print. <a href="https://doi.org/10.48550/arXiv.2606.01256" class="external-link">https://doi.org/10.48550/arXiv.2606.01256</a>.
 </div>
 <div id="ref-van2020evaluation" class="csl-entry">
 <span class="nocase">van den Burg, Gerrit J J, and Christopher K I
@@ -2152,7 +2452,7 @@ print. <a href="https://doi.org/10.48550/arXiv.2003.06222" class="external-link"
 <div id="ref-wang2018inspect" class="csl-entry">
 Wang, Tengyao, and Richard J Samworth. 2018. <span>“High Dimensional
 Change Point Estimation via Sparse Projection.”</span> <em>Journal of
-the Royal Statistical Society: Series B</em> 80 (1): 57–83.
+the Royal Statistical Society: Series B</em> 80 (1): 57–83. <a href="https://doi.org/10.1111/rssb.12243" class="external-link">https://doi.org/10.1111/rssb.12243</a>.
 </div>
 <div id="ref-wickham2016ggplot2" class="csl-entry">
 Wickham, Hadley. 2016. <em>Ggplot2: Elegant Graphics for Data
@@ -2162,19 +2462,19 @@ Analysis</em>. Springer. <a href="https://doi.org/10.1007/978-3-319-24277-4" cla
 Zeileis, Achim, Friedrich Leisch, Kurt Hornik, and Christian Kleiber.
 2002. <span>“Strucchange: An r Package for Testing for Structural Change
 in Linear Regression Models.”</span> <em>Journal of Statistical
-Software</em> 7 (2): 1–38.
+Software</em> 7 (2): 1–38. <a href="https://doi.org/10.18637/jss.v007.i02" class="external-link">https://doi.org/10.18637/jss.v007.i02</a>.
 </div>
 <div id="ref-zhao2019beast" class="csl-entry">
 Zhao, Kaiguang, Michael A Wulder, Tongxi Hu, et al. 2019.
 <span>“Detecting Change-Point, Trend, and Seasonality in Satellite Time
 Series Data to Track Abrupt Changes and Nonlinear Dynamics: A Bayesian
 Ensemble Algorithm.”</span> <em>Remote Sensing of Environment</em> 232:
-111181.
+111181. <a href="https://doi.org/10.1016/j.rse.2019.04.034" class="external-link">https://doi.org/10.1016/j.rse.2019.04.034</a>.
 </div>
 <div id="ref-zhao2022snseg" class="csl-entry">
 Zhao, Zifeng, Feiyu Jiang, and Xiaofeng Shao. 2022. <span>“Segmenting
 Time Series via Self-Normalisation.”</span> <em>Journal of the Royal
-Statistical Society: Series B</em> 84 (5): 1699–725.
+Statistical Society: Series B</em> 84 (5): 1699–725. <a href="https://doi.org/10.1111/rssb.12552" class="external-link">https://doi.org/10.1111/rssb.12552</a>.
 </div>
 </div>
 </div>

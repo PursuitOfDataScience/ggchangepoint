@@ -21,7 +21,7 @@ and composable geoms
 [`stat_changepoint()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/stat_changepoint.md)),
 and a unified dispatcher
 [`cpt_detect()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_detect.md)
-that reaches 53 methods.
+that reaches 56 methods.
 
 **Detection engines.**
 [`cpt_detect()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_detect.md)
@@ -40,7 +40,8 @@ across ten families:
   (not), MOSUM incl. multiscale (mosum), Isolate-Detect (IDetect),
   SMUCE/HSMUCE with confidence intervals (stepR), WBS for nonstationary
   series (wbsts), genetic search under AR or ARMA errors
-  (changepointGA).
+  (changepointGA), wild contrast maximisation under autocorrelation
+  (`wcm`, breakfast).
 
 - **Inference:** Narrowest Significance Pursuit (nsp), which returns
   intervals rather than points.
@@ -48,7 +49,8 @@ across ten families:
 - **Nonparametric/kernel:** NP (changepoint.np), E-Divisive/E-Agglo
   (ecp), kernel running statistics (kcpRS), NP-MOJO (CptNonPar),
   sequential CPM (cpm), self-normalisation (SNSeg), depth ranks
-  (KWCChangepoint).
+  (KWCChangepoint), and kernel or energy segmentation of anything with a
+  distance (`kernel`, implemented here).
 
 - **Bayesian:** Barry-Hartigan posterior (bcp), online BOCPD (ocp),
   BEAST model averaging (Rbeast), formula-based regression with
@@ -56,7 +58,8 @@ across ten families:
 
 - **High-dimensional:** sparse projection (InspectChangepoint), online
   ocd (ocd), geometric mapping (changepoint.geo), sparsity-adaptive ESAC
-  and Pilliat (HDCD), and covariance, network, VAR and
+  and Pilliat (HDCD), sparsified binary segmentation for the mean and
+  the covariance (hdbinseg), and covariance, network, VAR and
   high-dimensional-regression changes (changepoints).
 
 - **Functional and network:** functional mean and covariance (fChange),
@@ -126,6 +129,10 @@ significance regions and diagnostics. Around that:
   [`cpt_abruptness()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_abruptness.md).
 
 - **Choosing K:**
+  [`cpt_calibrate()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_calibrate.md)
+  (a penalty for the noise in this series),
+  [`cpt_count_bound()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_count_bound.md)
+  (how many changes are certain),
   [`cpt_select()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_select.md)
   (BIC, Zhang-Siegmund mBIC, AIC, CROPS elbow, cross-validation,
   stability),
@@ -162,11 +169,15 @@ significance regions and diagnostics. Around that:
 
 - **Streaming:**
   [`cpt_monitor()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_monitor.md)
-  (e-detector, CUSUM and EWMA control charts, cpm, ocd),
+  (e-detector, CUSUM and EWMA control charts, FOCuS for shifts of any
+  size, cpm, ocd; with or without a baseline),
   [`cpt_update()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_update.md),
   [`alarms()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/alarms.md),
   [`cpt_replay()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_replay.md),
-  [`cpt_delay()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_delay.md).
+  [`cpt_delay()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_delay.md),
+  and
+  [`cpt_confint()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_confint.md)
+  for when the change behind an alarm began.
 
 - **Study design:**
   [`cpt_simulate()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_simulate.md),
@@ -227,6 +238,8 @@ The entry points, by group:
   [`cpt_attribute()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_attribute.md),
   [`cpt_screen()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_screen.md),
   [`cpt_select()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_select.md),
+  [`cpt_calibrate()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_calibrate.md),
+  [`cpt_count_bound()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_count_bound.md),
   [`cpt_k_weights()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_k_weights.md).
 
 - **What if:**

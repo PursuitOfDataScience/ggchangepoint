@@ -27,7 +27,13 @@ model search.
 ## Usage
 
 ``` r
-trend_wrapper(x, test = c("pettitt", "buishand", "snht"), alpha = 0.05, ...)
+trend_wrapper(
+  x,
+  test = c("pettitt", "buishand", "snht"),
+  alpha = 0.05,
+  seed = NULL,
+  ...
+)
 ```
 
 ## Arguments
@@ -46,6 +52,11 @@ trend_wrapper(x, test = c("pettitt", "buishand", "snht"), alpha = 0.05, ...)
   to `0.05`. A test that does not reject returns an empty result rather
   than an unsupported location.
 
+- seed:
+
+  Optional seed for the simulated p-values of `"buishand"` and `"snht"`.
+  The seed is scoped to this call: `.Random.seed` is saved and restored.
+
 - ...:
 
   Additional arguments passed to the trend function.
@@ -56,6 +67,14 @@ A `ggcpt` object with the test's `p_value` and `statistic` on the
 changepoints tibble. The per-position test statistic is available
 through
 [`cpt_statistic()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_statistic.md).
+
+## Details
+
+The p-values of `"buishand"` and `"snht"` are simulated: the engine
+draws `m` null series (20,000 by default) at every call, so the last
+digits move from one call to the next. A borderline series can therefore
+cross `alpha`; set `seed` to pin the answer or raise `m` to steady it.
+`"pettitt"` uses a formula and does not move.
 
 ## References
 
@@ -102,6 +121,7 @@ Other changepoint engines:
 [`idetect_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/idetect_wrapper.md),
 [`inspect_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/inspect_wrapper.md),
 [`kcp_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/kcp_wrapper.md),
+[`kernel_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/kernel_wrapper.md),
 [`kwc_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/kwc_wrapper.md),
 [`mcp_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/mcp_wrapper.md),
 [`mosum_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/mosum_wrapper.md),
@@ -111,6 +131,7 @@ Other changepoint engines:
 [`nsp_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/nsp_wrapper.md),
 [`ocd_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/ocd_wrapper.md),
 [`pilliat_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/pilliat_wrapper.md),
+[`sbs_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/sbs_wrapper.md),
 [`segmented_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/segmented_wrapper.md),
 [`smuce_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/smuce_wrapper.md),
 [`sn_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/sn_wrapper.md),
@@ -120,7 +141,8 @@ Other changepoint engines:
 [`var_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/var_wrapper.md),
 [`wbs2_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/wbs2_wrapper.md),
 [`wbs_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/wbs_wrapper.md),
-[`wbsts_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/wbsts_wrapper.md)
+[`wbsts_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/wbsts_wrapper.md),
+[`wcm_wrapper()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/wcm_wrapper.md)
 
 ## Examples
 

@@ -13,7 +13,7 @@ too short for either test to mean anything."><meta property="og:image" content="
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -100,8 +100,9 @@ too short for either test to mean anything.</p>
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A <code>ggcpt_gof</code> tibble with one row per segment (per segment
   and coordinate for a multivariate fit): <code>seg_id</code>, <code>start</code>,
-  <code>end</code>, <code>n</code>, <code>mean</code>, <code>sd</code>, <code>acf1</code> (lag-1
-  autocorrelation of the residuals), <code>ljung_box_p</code>,
+  <code>end</code>, <code>n</code>, <code>mean</code>, <code>sd</code> (of the residuals, so
+  that a segment's own slope is not counted as spread), <code>acf1</code>
+  (lag-1 autocorrelation of the residuals), <code>ljung_box_p</code>,
   <code>shapiro_p</code>, and <code>too_short</code> (fewer than 12 observations,
   where the tests are left <code>NA</code>). The whole-series Ljung-Box result
   is attached as the <code>"overall"</code> attribute, and <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code>
@@ -118,6 +119,7 @@ too short for either test to mean anything.</p>
 <code><a href="cpt_attribute.html">cpt_attribute()</a></code>,
 <code><a href="cpt_attribute_event.html">cpt_attribute_event()</a></code>,
 <code><a href="cpt_confint_coverage.html">cpt_confint_coverage()</a></code>,
+<code><a href="cpt_count_bound.html">cpt_count_bound()</a></code>,
 <code><a href="cpt_effect.html">cpt_effect()</a></code>,
 <code><a href="cpt_k_weights.html">cpt_k_weights()</a></code>,
 <code><a href="cpt_null_power.html">cpt_null_power()</a></code>,
@@ -133,7 +135,7 @@ too short for either test to mean anything.</p>
 <span class="r-in"><span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="cpt_detect.html">cpt_detect</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">100</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">100</span>, <span class="fl">3</span>, <span class="fl">2</span><span class="op">)</span><span class="op">)</span>, method <span class="op">=</span> <span class="st">"pelt"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">cpt_gof</span><span class="op">(</span><span class="va">fit</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> ggcpt_gof (method: pelt, 5 segment rows)</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Whole series: Ljung-Box p = 0.00075 at lag 10, lag-1 autocorrelation -0.18</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Whole series: Ljung-Box p &lt; 0.001 at lag 10, lag-1 autocorrelation -0.18</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Note: 1 segment(s) with non-Gaussian residuals</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Note: segment spreads differ by a factor of 2.2 </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>

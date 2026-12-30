@@ -15,7 +15,7 @@ not."><meta property="og:image" content="https://pursuitofdatascience.github.io/
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -102,8 +102,20 @@ permutation and resampling routes.</p></dd>
     <p>A tibble with one row per event: <code>event</code>,
   <code>event_position</code>, the nearest changepoint <code>cp</code> (and
   <code>cp_index</code>), its interval <code>ci_lower</code>/<code>ci_upper</code>,
-  <code>distance</code> (positions from the changepoint to the event),
+  <code>distance</code> (positions from the changepoint to the event; 0 and 1
+  both mean the event sits exactly at the change),
   <code>inside</code> and a plain-language <code>verdict</code>.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
+    <p>A changepoint is reported as the <em>last observation of the old
+regime</em>, while an event is usually dated on the day its effect begins,
+the first observation of the new one. An event dated on an observation
+may act on that observation or from the next one, and the data cannot
+say which, so both readings count: the event is consistent when it lies
+between <code>ci_lower</code> and <code>ci_upper + 1</code>. With a changepoint at
+100 located exactly, events on day 100 and on day 101 both agree with
+it.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
@@ -112,6 +124,7 @@ permutation and resampling routes.</p></dd>
 <code><a href="cpt_assumptions.html">cpt_assumptions()</a></code>,
 <code><a href="cpt_attribute.html">cpt_attribute()</a></code>,
 <code><a href="cpt_confint_coverage.html">cpt_confint_coverage()</a></code>,
+<code><a href="cpt_count_bound.html">cpt_count_bound()</a></code>,
 <code><a href="cpt_effect.html">cpt_effect()</a></code>,
 <code><a href="cpt_gof.html">cpt_gof()</a></code>,
 <code><a href="cpt_k_weights.html">cpt_k_weights()</a></code>,

@@ -56,9 +56,15 @@ A `ggcpt_assumptions` tibble with one row per check: `component`,
 
 - `expected_false_positives`:
 
-  how many changepoints the engine is expected to report on this much
-  pure noise: `n / arl0` for `cpm`, and the measured null-size table
-  otherwise. Flagged above one.
+  how many changepoints the method is expected to report on this much
+  pure noise: `n / arl0` for `cpm`, the target of a
+  [`cpt_calibrate()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_calibrate.md)
+  penalty, and the rate measured in
+  [`cpt_null_sizes`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_null_sizes.md)
+  otherwise: on autocorrelated noise if the residuals are
+  autocorrelated, on independent noise if not. The table holds each
+  method at its default penalty, so for a fit with a penalty or an
+  engine argument of your own the answer is `NA`. Flagged above one.
 
 - `count_plausibility`:
 
@@ -82,6 +88,7 @@ Other inference:
 [`cpt_attribute()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_attribute.md),
 [`cpt_attribute_event()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_attribute_event.md),
 [`cpt_confint_coverage()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_confint_coverage.md),
+[`cpt_count_bound()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_count_bound.md),
 [`cpt_effect()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_effect.md),
 [`cpt_gof()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_gof.md),
 [`cpt_k_weights()`](https://pursuitofdatascience.github.io/ggchangepoint/reference/cpt_k_weights.md),
@@ -100,12 +107,16 @@ cpt_assumptions(cpt_detect(ar, method = "pelt"))
 #> ggcpt_assumptions (method: pelt)
 #>  ! residual_dependence       Ljung-Box at lag 10; lag-1 autocorrelation 0.54
 #>       The residuals are autocorrelated, the commonest cause of spurious
-#>       changepoints. cpt_detect(x, method = "kcp") (0.3 spurious, 1.9 of 2
-#>       real changes found); cpt_detect(x, method = "bfast") (1.0 spurious,
-#>       1.6 of 2 real changes found); cpt_detect(x, method = "ga") (0.3
-#>       spurious, 1.2 of 2 real changes found)
+#>       changepoints. cpt_calibrate() finds a penalty that allows for it.
+#>       cpt_detect(x, method = "kcp") (0.20 false per series, 1.75 of 2 real
+#>       changes found); cpt_detect(x, method = "wcm") (0.55 false per series,
+#>       1.70 of 2 real changes found); cpt_detect(x, method = "sn") (0.98
+#>       false per series, 1.57 of 2 real changes found)
 #>    scale_sensitivity         noise sd 0.717; this engine's cost assumes unit noise
-#>    expected_false_positives  measured on pure noise at n = 1,000 (50 replicates)
+#>  ! expected_false_positives  2 per series of autocorrelated noise (lag-1 correlation 0.7) at n = 300, at the method's default penalty
+#>       This method reports changepoints on pure noise of this length.
+#>       cpt_calibrate() finds a penalty that does not; cpt_recommend(fit = )
+#>       names methods that need no such correction.
 #>  ! count_plausibility        4 changepoints in 300 observations (1.33 per hundred)
 #>       More than one changepoint per hundred observations is more often a
 #>       penalty on the wrong scale or dependent noise than a finding; check

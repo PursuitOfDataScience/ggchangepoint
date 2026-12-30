@@ -15,7 +15,7 @@ information. Reproducibility and correct attribution in one call."><meta propert
 
     <a class="navbar-brand me-2" href="../index.html">ggchangepoint</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -145,7 +145,7 @@ would be slow and unexpected inside a report).</p></dd>
 <span class="r-out co"><span class="r-pr">#&gt;</span> - Penalty: MBIC</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> - Series length: 120</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> - Changepoints found: 1</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> - Detection runtime: 0.005 s</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> - Detection runtime: 0.003 s</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> ## Changepoints</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
@@ -172,8 +172,8 @@ would be slow and unexpected inside a report).</p></dd>
 <span class="r-out co"><span class="r-pr">#&gt;</span> ggcpt_assumptions (method: pelt)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>    residual_dependence       Ljung-Box at lag 10; lag-1 autocorrelation -0.13</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>    scale_sensitivity         noise sd 1.29; this engine's cost assumes unit noise</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>    expected_false_positives  measured on pure noise at n = 1,000 (50 replicates)</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>    count_plausibility        1 changepoints in 120 observations (0.83 per hundred)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>    expected_false_positives  0 per series of independent noise at n = 300, at the method's default penalty</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>    count_plausibility        1 changepoint in 120 observations (0.83 per hundred)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>    data_type                 looks continuous; family gaussian</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> No assumption check raised a concern.</span>
